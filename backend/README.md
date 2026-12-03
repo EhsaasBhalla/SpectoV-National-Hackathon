@@ -19,11 +19,11 @@ This directory contains the shared Python ML runtime core (`infera_core/`), SQLA
 * `app/config.py` — Validated `WandbSettings`, `AuthSettings`, `ReplaySettings`, `DatabaseSettings` (URL normalization + secret masking), and `ProfileBudget` (`INFERA_DEPLOY_PROFILE=standard | render_free`).
 * `app/db/`
   * `mixins.py` — `UUIDPrimaryKeyMixin`, `TimestampMixin`, `SoftDeleteMixin`, `LatencyTrackableMixin`, and `SerializableMixin`.
-  * `models.py` — Normalized indexed tables (`inference_runs`, `run_provenance`, `recovery_simulations`, `model_audit_events`) portable across Neon PostgreSQL and SQLite.
+  * `models.py` — Normalized indexed tables (`inference_runs`, `run_provenance`, `recovery_simulations`, `model_audit_events`, `user_accounts`, `user_sessions`) portable across Neon PostgreSQL and SQLite.
   * `engine.py` — `DatabaseEngineManager` with SSL/pool tuning and automatic local SQLite fallback when a cloud DB is unreachable.
   * `repository.py` — `RunStore` transactional repository with indexed lookups and retention pruning.
 * `app/middleware/` — `require_admin_auth` (`AUTH_MODE=local_dev | token` with constant-time comparison) and bounded `AdminRateLimiter` (HTTP `429` + audit rejection logging).
-* `app/routes/` & `app/__init__.py` & `wsgi.py` — Flask app factory (`create_app`), CORS configuration, centralized exception-to-HTTP JSON mapping, and versioned blueprints under `/api/v1/*` (`health`, `datasets`, `presets`, `drives`, `samples`, `preview/{rgb|thermal|lidar|radar|imu|gps}`, `inference`, `runs`, `provenance`, `recovery`, `models`, `admin/models/{activate|refresh|rollback}`, `evaluation`).
+* `app/routes/` & `app/__init__.py` & `wsgi.py` — Flask app factory (`create_app`), CORS configuration, centralized exception-to-HTTP JSON mapping, and versioned blueprints under `/api/v1/*` (`health`, `auth`, `datasets`, `presets`, `drives`, `samples`, `preview/{rgb|thermal|lidar|radar|imu|gps}`, `inference`, `runs`, `provenance`, `recovery`, `models`, `admin/models/{activate|refresh|rollback}`, `evaluation`).
 * `app/providers/` — `ModelArtifactProvider` ABC, `LocalArtifactProvider`, and `WandbArtifactProvider` (atomic staging dirs + cached fallback scan).
 * `app/services/`
   * `artifact_verifier.py`, `contract_validator.py`, `model_loader.py`, `warmup_service.py`, `model_manager.py` — Verified artifact loading, warmup self-test, thread-safe atomic swap, rollback history (`in_memory` under `standard`, `lazy_reload` + `gc.collect()` under `render_free`), and non-crashing offline fallback.
@@ -57,6 +57,9 @@ python scripts/make_dev_bundle.py
 
 # Verify local boot, standard/render_free profiles, DB fallback, and W&B offline fallback
 python scripts/verify_local_boot.py
+
+# Run end-to-end integration verification (add --wandb once live artifact is published)
+python scripts/verify_e2e.py
 
 # Run unit & integration test suites
 python -m pytest tests -v

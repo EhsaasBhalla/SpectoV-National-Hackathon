@@ -8,7 +8,8 @@
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1 --port 4173",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "verify:security": "node scripts/verify_build_security.mjs"
   },
   "overrides": {
     "rollup": "npm:@rollup/wasm-node@^4.69.3"

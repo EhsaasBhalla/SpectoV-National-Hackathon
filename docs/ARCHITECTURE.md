@@ -38,7 +38,7 @@ INFERA separates offline multimodal training from online failure-resilient servi
 ## 3. Flask API & Security Boundaries (`backend/app/`)
 
 - **App Factory & WSGI (`app/__init__.py`, `wsgi.py`):** Exposes `create_app()` with environment-driven `AppSettings`, CORS origin filtering, `ServiceContainer` injection, non-crashing `degraded_unloaded` model startup, and Gunicorn compatibility (`gunicorn wsgi:app`).
-- **Blueprints (`app/routes/`):** Clean domain separation under `/api/v1/*` covering `health` (+ root `/` and `/healthz` probes), `datasets`, `presets`, `drives`, `samples`, multimodal shard `preview/{rgb|thermal|lidar|radar|imu|gps}`, `inference`, `runs`, `provenance`, `recovery`, `models`, `admin/models/*`, and `evaluation`.
+- **Blueprints (`app/routes/`):** Clean domain separation under `/api/v1/*` covering `health` (+ root `/` and `/healthz` probes), `auth` (`register`, `login`, `me`, `logout` with salted hashes and DB sessions), `datasets`, `presets`, `drives`, `samples`, multimodal shard `preview/{rgb|thermal|lidar|radar|imu|gps}`, `inference`, `runs`, `provenance`, `recovery`, `models`, `admin/models/*`, and `evaluation`.
 - **Admin Security (`app/middleware/auth.py`):** Enforces `AUTH_MODE=token` (`X-Admin-Token` / `Authorization: Bearer` via constant-time `hmac.compare_digest`) and bounded per-client rate limiting (`HTTP 429` + `Retry-After`) without ever exposing secrets or raw filesystem paths.
 
 ---

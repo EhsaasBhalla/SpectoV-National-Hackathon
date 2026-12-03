@@ -16,6 +16,7 @@ cd frontend
 npm install
 npm run test
 npm run build
+npm run verify:security
 npm run dev
 ```
 

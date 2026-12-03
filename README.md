@@ -60,6 +60,9 @@ python scripts/make_dev_bundle.py
 # Verify local boot, standard/render_free profiles, DB fallback, & W&B offline fallback
 python scripts/verify_local_boot.py
 
+# Run complete E2E stack verification (use --wandb once Kaggle artifact is published)
+python scripts/verify_e2e.py
+
 # Run complete unit + DB + service + HTTP API test suites
 python -m pytest tests -v
 
@@ -74,13 +77,15 @@ cd frontend
 npm install
 npm run test
 npm run build
+npm run verify:security
 
 # Start Vite dev server (http://127.0.0.1:5173, proxies /api/* to Flask :5000)
 npm run dev
 ```
 
-### Render Free Deployment Switch
-Set `INFERA_DEPLOY_PROFILE=render_free` and install `pip install -r backend/requirements-render.txt` on Render Free (`512 MB RAM`). See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for profile parameters.
+### Live W&B Artifact & Render Free Switches
+- **W&B Connection:** Once your Kaggle notebook publishes `infera-model`, set `WANDB_ENABLED=true`, `WANDB_ENTITY=<your-entity>`, `WANDB_MODEL_REF=production` (or `candidate`), and `WANDB_AUTO_FETCH_ON_START=true` in `backend/.env` or your host environment. Run `python backend/scripts/verify_e2e.py --wandb` to verify live download/checksum/warmup before serving.
+- **Render Free (`512 MB RAM`):** Set `INFERA_DEPLOY_PROFILE=render_free` and install `pip install -r backend/requirements-render.txt`. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for profile parameters.
 
 ---
 
