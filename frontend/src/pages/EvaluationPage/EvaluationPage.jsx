@@ -1,0 +1,504 @@
+import { useCallback, useEffect, useState } from "react";
+import { AlertTriangle, RefreshCw, Search, ShieldCheck, TrendingUp } from "lucide-react";
+
+import { fetchEvaluation } from "../../api/evaluation.js";
+import { SENSOR_SHORT_LABELS, sensorCssVar } from "../../utils/sensorState.js";
+import styles from "./EvaluationPage.module.css";
+
+function _fmtNum(val, digits = 3) {
+  if (val == null || val === "") return "—";
+  const n = Number(val);
+  return Number.isFinite(n) ? n.toFixed(digits) : String(val);
+}
+
+function _fmtPct(val) {
+  if (val == null || val === "") return "—";
+  const n = Number(val);
+  return Number.isFinite(n) ? `${Math.round(n * 100)}%` : String(val);
+}
+
+function _riskCurvePoints(curve, metricKey, w = 440, h = 155, pad = 24) {
+  if (!Array.isArray(curve) || curve.length === 0) return { pts: "", circles: [] };
+  const iw = w - pad * 2;
+  const ih = h - pad * 2;
+  const sorted = [...curve].sort((a, b) => Number(a.coverage ?? 0) - Number(b.coverage ?? 0));
+  const circles = sorted.map((pt, idx) => {
+    const cov = Math.max(0, Math.min(1, Number(pt.coverage ?? 0)));
+    const accRaw = pt[metricKey] ?? pt.selective_macro_f1_on_estimate ?? pt.selective_bucket_acc ?? 0;
+    const acc = Math.max(0, Math.min(1, Number(accRaw)));
+    return {
+      idx,
+      x: pad + cov * iw,
+      y: pad + (1 - acc) * ih,
+      cov,
+      acc,
+      thresh: pt.uncertainty_threshold,
+    };
+  });
+  return {
+    pts: circles.map((c) => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(" "),
+    circles,
+  };
+}
+
+export function EvaluationPage() {
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
+  const [sliceFilter, setSliceFilter] = useState("");
+
+  const loadEval = useCallback(async (signal) => {
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const res = await fetchEvaluation(signal);
+      if (!signal?.aborted) setData(res);
+    } catch (err) {
+      if (err?.name !== "AbortError") {
+        setLoadError(err?.message || "Failed loading held-out evaluation bundle.");
+      }
+    } finally {
+      if (!signal?.aborted) setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void loadEval(controller.signal);
+    return () => controller.abort();
+  }, [loadEval]);
+
+  const metrics = data?.metrics || {};
+  const exact6 = data?.exact6_metrics || {};
+  const calib = data?.calibration || {};
+  const uncal = calib?.uncalibrated_calib || {};
+  const postCal = calib?.calibrated_calib || {};
+  const groupEntries = Object.entries(calib?.group_metrics || {});
+  const riskCurve = Array.isArray(calib?.risk_coverage_curve) ? calib.risk_coverage_curve : [];
+  const curveSvg = _riskCurvePoints(riskCurve, "selective_bucket_acc");
+
+  const stress = data?.stress_tests || {};
+  const healthEval = stress?.sensor_health_eval || {};
+  const stressTests = stress?.validation_stress_tests || {};
+  const utility = stress?.counterfactual_utility || {};
+  const modalityEntries = Object.entries(utility?.modalities || {});
+
+  const needle = sliceFilter.trim().toLowerCase();
+  const drivesRows = (data?.slices?.per_drive_metrics || []).filter(
+    (r) => !needle || String(r.drive_id || "").toLowerCase().includes(needle),
+  );
+  const maskRows = (data?.slices?.per_mask_metrics || []).filter(
+    (r) =>
+      !needle ||
+      String(r.mask_name || "").toLowerCase().includes(needle) ||
+      String(r.support_tier || "").toLowerCase().includes(needle) ||
+      String(r.mask_bits || "").toLowerCase().includes(needle),
+  );
+
+  return (
+    <div className={`${styles.root} sf-animate-enter`}>
+      <div className={styles.header}>
+        <div>
+          <span className="sf-eyebrow">Frozen Test Suite &amp; Honest Calibration</span>
+          <h1 className={styles.title}>Evaluation, Calibration &amp; Slice Benchmarks</h1>
+          <p className={styles.subtitle}>
+            Inspect Core-3 and within-drive Exact-6 held-out metrics, temperature scaling ECE gains, risk–coverage
+            abstention curves, and counterfactual modality utility.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          className="sf-btn-ghost"
+          onClick={() => void loadEval()}
+          disabled={loading}
+        >
+          <RefreshCw size={14} aria-hidden="true" />
+          <span>{loading ? "Loading..." : "Refresh Report"}</span>
+        </button>
+      </div>
+
+      {loadError ? (
+        <div className={styles.errorBanner} role="alert">
+          <AlertTriangle size={16} aria-hidden="true" />
+          <span>{loadError}</span>
+        </div>
+      ) : null}
+
+      {data?.eval_scope_note ? (
+        <div className={styles.scopeBanner}>
+          <ShieldCheck size={16} className={styles.scopeIcon} aria-hidden="true" />
+          <span>{data.eval_scope_note}</span>
+        </div>
+      ) : null}
+
+      {loading && !data ? (
+        <article className="sf-card">Loading evaluation reports from GET /api/v1/evaluation...</article>
+      ) : !data ? null : (
+        <>
+          {/* Summary KPI Grid */}
+          <section className={styles.kpiGrid} aria-label="Frozen test benchmark summary">
+            <article className="sf-card">
+              <span className="sf-data-label">Core-3 Macro-F1</span>
+              <div className={styles.kpiBig}>{_fmtNum(metrics.macro_f1_supported_classes, 3)}</div>
+              <div className={styles.kpiSub}>
+                Bucket Acc: {_fmtPct(metrics.mean_bucket_acc)} · n={metrics.n_samples ?? "—"}
+              </div>
+            </article>
+
+            <article className="sf-card">
+              <span className="sf-data-label">Calibrated ECE / NLL</span>
+              <div className={styles.kpiBig}>{_fmtNum(metrics.ece, 3)}</div>
+              <div className={styles.kpiSub}>
+                NLL: {_fmtNum(metrics.nll, 3)} · Brier: {_fmtNum(metrics.brier, 3)}
+              </div>
+            </article>
+
+            <article className="sf-card">
+              <span className="sf-data-label">Selective Abstention</span>
+              <div className={styles.kpiBig}>{_fmtPct(metrics.coverage)} cov</div>
+              <div className={styles.kpiSub}>
+                Abstain: {_fmtPct(metrics.abstain_rate)} · Sel-F1: {_fmtNum(metrics.selective_macro_f1_on_estimate, 3)}
+              </div>
+            </article>
+
+            <article className="sf-card">
+              <span className="sf-data-label">Exact-6 Within-Drive</span>
+              <div className={styles.kpiBig}>
+                {exact6.macro_f1_supported_classes != null
+                  ? _fmtNum(exact6.macro_f1_supported_classes, 3)
+                  : exact6.status || "UNAVAILABLE"}
+              </div>
+              <div className={styles.kpiSub}>
+                {exact6.within_drive_warning || exact6.eval_split_used || "Evaluated strictly within-drive"}
+              </div>
+            </article>
+          </section>
+
+          {/* Calibration Comparison & Risk-Coverage Curve */}
+          <section className={styles.twoColGrid}>
+            <article className="sf-card">
+              <div className={styles.cardHead}>
+                <div>
+                  <h2 className={styles.cardTitle}>Temperature Scaling Calibration</h2>
+                  <p className={styles.cardNote}>
+                    Method: {calib.method || "temperature_scaling"} · T = {_fmtNum(calib.temperature, 3)} · τ ={" "}
+                    {_fmtNum(calib.abstain_uncertainty_threshold, 2)}
+                  </p>
+                </div>
+              </div>
+
+              {calib.status === "UNAVAILABLE" ? (
+                <div className={styles.emptyBox}>Calibration report unavailable.</div>
+              ) : (
+                <div className={styles.calibGrid}>
+                  {[
+                    { key: "ece", label: "ECE (Lower is better)" },
+                    { key: "nll", label: "NLL (Lower is better)" },
+                    { key: "brier", label: "Brier Score" },
+                  ].map((m) => {
+                    const before = Number(uncal[m.key] ?? 0);
+                    const after = Number(postCal[m.key] ?? 0);
+                    const scale = Math.max(before, after, 0.25);
+                    return (
+                      <div key={m.key} className={styles.calibRow}>
+                        <div className={styles.calibMeta}>
+                          <span>{m.label}</span>
+                          <span className="sf-mono">
+                            {_fmtNum(uncal[m.key], 3)} → <strong className={styles.accentTeal}>{_fmtNum(postCal[m.key], 3)}</strong>
+                          </span>
+                        </div>
+                        <div className={styles.dualBars}>
+                          <div className={styles.track}>
+                            <div className={styles.uncalFill} style={{ width: `${Math.round((before / scale) * 100)}%` }} />
+                          </div>
+                          <div className={styles.track}>
+                            <div className={styles.calFill} style={{ width: `${Math.round((after / scale) * 100)}%` }} />
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </article>
+
+            <article className="sf-card">
+              <div className={styles.cardHead}>
+                <div>
+                  <h2 className={styles.cardTitle}>Risk–Coverage Selective Abstention Curve</h2>
+                  <p className={styles.cardNote}>Coverage (%) vs. Selective Accuracy across uncertainty thresholds</p>
+                </div>
+                <TrendingUp size={15} className={styles.accentTeal} aria-hidden="true" />
+              </div>
+
+              {riskCurve.length === 0 ? (
+                <div className={styles.emptyBox}>No risk–coverage threshold points reported.</div>
+              ) : (
+                <div className={styles.chartWrap}>
+                  <svg
+                    viewBox="0 0 440 155"
+                    className={styles.svgChart}
+                    role="img"
+                    aria-label="Risk coverage curve comparing coverage against selective accuracy"
+                  >
+                    <line x1="24" y1="131" x2="416" y2="131" className={styles.axisLine} />
+                    <line x1="24" y1="24" x2="24" y2="131" className={styles.axisLine} />
+                    {curveSvg.pts ? (
+                      <polyline fill="none" stroke="var(--sf-teal)" strokeWidth="2.4" points={curveSvg.pts} />
+                    ) : null}
+                    {curveSvg.circles.map((c) => (
+                      <g key={c.idx}>
+                        <circle cx={c.x} cy={c.y} r="4.5" fill="var(--sf-teal)" />
+                        <text x={c.x} y={c.y - 8} textAnchor="middle" className={styles.svgTag}>
+                          τ={c.thresh} ({Math.round(c.acc * 100)}%)
+                        </text>
+                      </g>
+                    ))}
+                    <text x="220" y="149" textAnchor="middle" className={styles.svgAxisLabel}>
+                      Coverage ({curveSvg.circles.map((c) => `${Math.round(c.cov * 100)}%`).join(" → ")})
+                    </text>
+                  </svg>
+                </div>
+              )}
+            </article>
+          </section>
+
+          {/* Support Group Bars + Counterfactual Utility */}
+          <section className={styles.twoColGrid}>
+            <article className="sf-card">
+              <div className={styles.cardHead}>
+                <div>
+                  <h2 className={styles.cardTitle}>Availability Support Group Comparison</h2>
+                  <p className={styles.cardNote}>Performance grouped by surviving sensor support tiers</p>
+                </div>
+              </div>
+
+              {groupEntries.length === 0 ? (
+                <div className={styles.emptyBox}>No group metrics reported.</div>
+              ) : (
+                <div className={styles.groupList}>
+                  {groupEntries.map(([gname, g]) => {
+                    const f1 = g?.macro_f1_supported;
+                    const pct = f1 != null ? Math.round(Math.max(0, Math.min(1, Number(f1))) * 100) : 0;
+                    return (
+                      <div key={gname} className={styles.groupItem}>
+                        <div className={styles.groupHead}>
+                          <strong className="sf-mono">{gname}</strong>
+                          <span className="sf-mono">
+                            {f1 != null ? `F1 ${_fmtNum(f1, 3)} · ECE ${_fmtNum(g.ece, 3)}` : g?.status || "SKIPPED"} (n=
+                            {g?.n_samples ?? 0})
+                          </span>
+                        </div>
+                        <div className={styles.track}>
+                          <div className={styles.groupFill} style={{ width: `${pct}%` }} />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </article>
+
+            <article className="sf-card">
+              <div className={styles.cardHead}>
+                <div>
+                  <h2 className={styles.cardTitle}>Counterfactual Modality Utility (Δ)</h2>
+                  <p className={styles.cardNote}>Measured marginal value when masking individual sensors</p>
+                </div>
+              </div>
+
+              {modalityEntries.length > 0 ? (
+                <div className={styles.groupList}>
+                  {modalityEntries.map(([sid, m]) => {
+                    const drop =
+                      m?.val_macro_f1_with != null && m?.val_macro_f1_without != null
+                        ? Number(m.val_macro_f1_with) - Number(m.val_macro_f1_without)
+                        : null;
+                    return (
+                      <div key={sid} className={styles.groupItem}>
+                        <div className={styles.groupHead}>
+                          <span className={styles.modTitle} style={{ color: sensorCssVar(sid) }}>
+                            {SENSOR_SHORT_LABELS[sid] || sid}
+                          </span>
+                          <span className="sf-mono">
+                            {m?.status === "EVALUATED"
+                              ? `ΔNLL ${_fmtNum(m.mean_delta_nll, 4)} · ΔF1 ${_fmtNum(drop, 3)} (n=${m.n_eligible_eval_samples})`
+                              : m?.status || "SKIPPED"}
+                          </span>
+                        </div>
+                        <div className={styles.track}>
+                          <div
+                            className={styles.groupFill}
+                            style={{
+                              width: `${Math.round(Math.max(0, Math.min(1, Number(m?.helpful_fraction ?? 0))) * 100)}%`,
+                              background: sensorCssVar(sid),
+                            }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className={styles.scalarUtility}>
+                  <div>
+                    <span className="sf-data-label">Fusion vs. RGB-Only F1 Gain</span>
+                    <div className={styles.kpiBig}>+{_fmtNum(utility.fusion_vs_rgb_only_f1_gain, 3)}</div>
+                  </div>
+                  <div>
+                    <span className="sf-data-label">Fusion vs. LiDAR-Only F1 Gain</span>
+                    <div className={styles.kpiBig}>+{_fmtNum(utility.fusion_vs_lidar_only_f1_gain, 3)}</div>
+                  </div>
+                  <div>
+                    <span className="sf-data-label">Missing-LiDAR Macro-F1</span>
+                    <div className={styles.kpiBig}>{_fmtNum(utility.missing_lidar_macro_f1, 3)}</div>
+                  </div>
+                </div>
+              )}
+            </article>
+          </section>
+
+          {/* Sensor Health Detection Benchmark & Stress Tests */}
+          <section className={styles.twoColGrid}>
+            <article className="sf-card">
+              <h2 className={styles.cardTitle}>Sensor Health Detection Benchmark</h2>
+              <div className={styles.kvGrid}>
+                {healthEval.precision != null ? (
+                  <>
+                    <div>
+                      <span className="sf-data-label">Precision</span>
+                      <div className={styles.kvVal}>{_fmtPct(healthEval.precision)}</div>
+                    </div>
+                    <div>
+                      <span className="sf-data-label">Recall</span>
+                      <div className={styles.kvVal}>{_fmtPct(healthEval.recall)}</div>
+                    </div>
+                    <div>
+                      <span className="sf-data-label">False Alarm Rate</span>
+                      <div className={styles.kvVal}>{_fmtPct(healthEval.false_alarm_rate)}</div>
+                    </div>
+                    <div>
+                      <span className="sf-data-label">Recovery Steps (K)</span>
+                      <div className={styles.kvVal}>
+                        {healthEval.measured_time_to_recover_steps ?? healthEval.configured_recovery_valid_samples_K ?? "—"}
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div>
+                      <span className="sf-data-label">Missing Detected</span>
+                      <div className={styles.kvVal}>{_fmtPct(healthEval.missing_detected_rate)}</div>
+                    </div>
+                    <div>
+                      <span className="sf-data-label">Degraded Detected</span>
+                      <div className={styles.kvVal}>{_fmtPct(healthEval.degraded_detected_rate)}</div>
+                    </div>
+                    <div>
+                      <span className="sf-data-label">Recovery K</span>
+                      <div className={styles.kvVal}>{healthEval.recovery_k_required ?? "—"}</div>
+                    </div>
+                    <div>
+                      <span className="sf-data-label">Degrade Window N</span>
+                      <div className={styles.kvVal}>{healthEval.degraded_enter_windows_n ?? "—"}</div>
+                    </div>
+                  </>
+                )}
+              </div>
+            </article>
+
+            <article className="sf-card">
+              <h2 className={styles.cardTitle}>Validation Stress Checks</h2>
+              <pre className={styles.stressPre}>{JSON.stringify(stressTests, null, 2)}</pre>
+            </article>
+          </section>
+
+          {/* Searchable Per-Drive & Per-Mask Slice Tables */}
+          <article className="sf-card">
+            <div className={styles.tableToolbar}>
+              <div>
+                <h2 className={styles.cardTitle}>Per-Drive &amp; Per-Mask Evaluation Slices</h2>
+                <p className={styles.cardNote}>Parsed from per_drive_metrics.csv &amp; per_mask_metrics.csv</p>
+              </div>
+              <div className={styles.searchBox}>
+                <Search size={14} aria-hidden="true" />
+                <input
+                  type="search"
+                  className={styles.searchInput}
+                  placeholder="Filter drives or masks..."
+                  aria-label="Filter evaluation slices"
+                  value={sliceFilter}
+                  onChange={(e) => setSliceFilter(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className={styles.sliceTables}>
+              <div>
+                <h3 className={styles.subTitle}>Per-Drive Breakdown ({drivesRows.length})</h3>
+                <div className="sf-table-wrap">
+                  <table className="sf-table">
+                    <thead>
+                      <tr>
+                        <th>Drive ID</th>
+                        <th>Samples</th>
+                        <th>Macro-F1</th>
+                        <th>Bucket Acc</th>
+                        <th>ECE</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {drivesRows.map((r) => (
+                        <tr key={r.drive_id}>
+                          <td className="sf-mono">{r.drive_id}</td>
+                          <td className="sf-mono">{r.n_samples}</td>
+                          <td className="sf-mono">{_fmtNum(r.macro_f1_supported ?? r.macro_f1, 3)}</td>
+                          <td className="sf-mono">{_fmtPct(r.mean_bucket_acc)}</td>
+                          <td className="sf-mono">{_fmtNum(r.ece, 3)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div>
+                <h3 className={styles.subTitle}>Per-Mask Breakdown ({maskRows.length})</h3>
+                <div className="sf-table-wrap">
+                  <table className="sf-table">
+                    <thead>
+                      <tr>
+                        <th>Mask</th>
+                        <th>Tier / Bits</th>
+                        <th>Samples</th>
+                        <th>Macro-F1</th>
+                        <th>Abstain</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {maskRows.map((r) => (
+                        <tr key={r.mask_name}>
+                          <td className="sf-mono">{r.mask_name}</td>
+                          <td className="sf-mono">{r.support_tier || r.mask_bits || "—"}</td>
+                          <td className="sf-mono">{r.n_samples}</td>
+                          <td className="sf-mono">{_fmtNum(r.macro_f1_supported ?? r.macro_f1, 3)}</td>
+                          <td className="sf-mono">{_fmtPct(r.abstain_rate)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <details className={styles.devDrawer}>
+            <summary className={styles.devSummary}>Raw Evaluation Summary JSON (Developer Inspector)</summary>
+            <pre className={styles.devPre}>{JSON.stringify(data, null, 2)}</pre>
+          </details>
+        </>
+      )}
+    </div>
+  );
+}

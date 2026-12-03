@@ -39,7 +39,7 @@ E:\SpectoV\
       utils/                        # Canonical sensor aliases, 8-state health helpers
       state/                        # Shared InferaContext connecting live API & DB state
       components/                   # AppShell, Constellation, IntegrityMeter, GateAllocationPanel, ProvenanceTable, etc.
-      pages/                        # Landing, Login, Overview, SensorMonitor, Profiles, FailureLab, Provenance, & modules
+      pages/                        # Landing, Login, Overview, SensorMonitor, Profiles, FailureLab, Provenance, Recovery, Models, Eval, Diagnostics
       test/                         # Vitest + React Testing Library UI integration tests
 ```
 

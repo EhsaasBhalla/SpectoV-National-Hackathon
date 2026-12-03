@@ -1,0 +1,157 @@
+.root {
+  display: grid;
+  gap: 1.25rem;
+  min-width: 0;
+}
+
+.root > *,
+.diagGrid > * {
+  min-width: 0;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.title {
+  margin: 0.4rem 0 0;
+  color: var(--sf-ink);
+  font-size: clamp(1.45rem, 2.5vw, 1.95rem);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+
+.subtitle {
+  max-width: 48rem;
+  margin: 0.45rem 0 0;
+  color: var(--sf-ink-soft);
+  font-size: 0.85rem;
+  line-height: 1.55;
+}
+
+.errorBanner {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.8rem 1rem;
+  border: 1px solid color-mix(in oklab, var(--sf-coral) 45%, var(--sf-line));
+  border-radius: var(--radius);
+  background: color-mix(in oklab, var(--sf-coral) 9%, var(--sf-surface-muted));
+  color: var(--sf-coral);
+  font-size: 0.78rem;
+}
+
+.warnBanner {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.8rem 1rem;
+  border: 1px solid color-mix(in oklab, var(--sf-brass) 45%, var(--sf-line));
+  border-radius: var(--radius);
+  background: color-mix(in oklab, var(--sf-brass) 9%, var(--sf-surface-muted));
+  color: var(--sf-brass);
+  font-size: 0.78rem;
+}
+
+.diagGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.9rem;
+}
+
+.cardTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.teal {
+  color: var(--sf-teal);
+}
+
+.blue {
+  color: var(--sf-blue);
+}
+
+.brass {
+  color: var(--sf-brass);
+}
+
+.bigVal {
+  margin-top: 0.45rem;
+  color: var(--sf-ink);
+  font-family: var(--font-mono);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.kvList {
+  margin: 0.6rem 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.25rem;
+  color: var(--sf-ink-soft);
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.cardTitle {
+  margin: 0 0 0.85rem;
+  color: var(--sf-ink);
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.emptyBox {
+  padding: 0.9rem;
+  border: 1px dashed var(--sf-line-strong);
+  border-radius: 0.45rem;
+  color: var(--sf-muted);
+  font-size: 0.78rem;
+}
+
+.devDrawer {
+  border: 1px solid var(--sf-line);
+  border-radius: 0.5rem;
+  background: var(--sf-surface-muted);
+}
+
+.devSummary {
+  padding: 0.65rem 0.85rem;
+  color: var(--sf-ink-soft);
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  cursor: pointer;
+}
+
+.devPre {
+  margin: 0;
+  padding: 0.75rem 0.85rem;
+  border-top: 1px solid var(--sf-line);
+  color: var(--sf-ink-soft);
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  line-height: 1.5;
+  overflow-x: auto;
+  max-height: 18rem;
+}
+
+@media (max-width: 1120px) {
+  .diagGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .diagGrid {
+    grid-template-columns: 1fr;
+  }
+}

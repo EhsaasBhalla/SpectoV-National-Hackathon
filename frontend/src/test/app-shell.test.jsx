@@ -689,18 +689,354 @@ describe("INFERA frontend observatory, Sensor Monitor, Profiles & API integratio
     expect(screen.getAllByText("OFFLINE").length).toBeGreaterThanOrEqual(2);
   });
 
-  it("renders upcoming module route cleanly via router", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => new Response(JSON.stringify({ status: "ok", api_ready: true }), { status: 200 })),
-    );
+  it("renders RecoveryPage with simulation playback, SVG curve, and step stepping", async () => {
+    let simBody = null;
+    const mockFetch = vi.fn(async (url, init) => {
+      const target = String(url);
+      const method = init?.method || "GET";
+      const jsonOk = (data) =>
+        new Response(JSON.stringify(data), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+
+      if (target.endsWith("/api/v1/health")) {
+        return jsonOk({
+          status: "ok",
+          api_ready: true,
+          model_ready: true,
+          budget: { max_recovery_steps: 10 },
+          database: { mode: "sqlite", connected: true },
+        });
+      }
+      if (target.endsWith("/api/v1/datasets")) return jsonOk({ dataset_profiles: [] });
+      if (target.endsWith("/api/v1/presets")) return jsonOk({ corruption_presets: {} });
+      if (target.endsWith("/api/v1/drives")) {
+        return jsonOk({ drives: [{ drive_id: "drive_night_rain_2", sample_count: 12, has_recovery_clip: true }] });
+      }
+      if (target.endsWith("/api/v1/models")) return jsonOk({ models: [] });
+      if (target.startsWith("/api/v1/runs")) return jsonOk({ runs: [] });
+      if (target.startsWith("/api/v1/samples?")) return jsonOk({ total: 0, samples: [] });
+      if (target.endsWith("/api/v1/recovery/simulate") && method === "POST") {
+        simBody = JSON.parse(init.body);
+        return jsonOk({
+          sim_id: "sim_test_42",
+          clip_drive_id: "drive_night_rain_2",
+          faulty_sensor: "rgb",
+          fault_mode: "MISSING",
+          outage_start: 1,
+          outage_end: 2,
+          recovery_valid_samples_K: 4,
+          recovered_steps: 2,
+          total_latency_ms: 14.2,
+          steps: [
+            {
+              step_index: 0,
+              sample_id: "frame_0",
+              in_outage: false,
+              faulty_sensor_state: "HEALTHY",
+              faulty_sensor_quality: 0.91,
+              faulty_sensor_gate_weight: 0.38,
+              decision: "ESTIMATE",
+              support_tier: "full_core",
+              uncertainty_score: 0.24,
+              latency_ms: 4.1,
+              scene_state: { Car: { count_bucket: "1", presence_prob: 0.85, status: "INFERRED" } },
+              sensor_states: { rgb: { state: "HEALTHY", gate_weight: 0.38 } },
+            },
+            {
+              step_index: 1,
+              sample_id: "frame_1",
+              in_outage: true,
+              faulty_sensor_state: "MISSING",
+              faulty_sensor_quality: 0.0,
+              faulty_sensor_gate_weight: 0.0,
+              decision: "ESTIMATE",
+              support_tier: "partial_core",
+              uncertainty_score: 0.52,
+              latency_ms: 4.5,
+              scene_state: { Car: { count_bucket: "1", presence_prob: 0.72, status: "INFERRED" } },
+              sensor_states: { rgb: { state: "MISSING", gate_weight: 0.0 } },
+            },
+            {
+              step_index: 2,
+              sample_id: "frame_2",
+              in_outage: false,
+              faulty_sensor_state: "RECOVERING",
+              faulty_sensor_quality: 0.22,
+              faulty_sensor_gate_weight: 0.14,
+              decision: "ESTIMATE",
+              support_tier: "full_core",
+              uncertainty_score: 0.39,
+              latency_ms: 4.3,
+              scene_state: { Car: { count_bucket: "1", presence_prob: 0.81, status: "INFERRED" } },
+              sensor_states: { rgb: { state: "RECOVERING", gate_weight: 0.14 } },
+            },
+          ],
+        });
+      }
+      return jsonOk({});
+    });
+
+    vi.stubGlobal("fetch", mockFetch);
 
     const router = createMemoryRouter(routesConfig, { initialEntries: ["/recovery"] });
     render(<App router={router} />);
 
     await waitFor(() => {
-      expect(screen.getByRole("heading", { name: "Recovery Timeline" })).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: /Recovery Timeline/i })).toBeInTheDocument();
     });
-    expect(screen.getByText(/POST \/api\/v1\/recovery\/simulate/i)).toBeInTheDocument();
+
+    const simBtn = screen.getByRole("button", { name: /Simulate Recovery Clip/i });
+    await waitFor(() => expect(simBtn).toBeEnabled());
+    fireEvent.click(simBtn);
+
+    await waitFor(() => {
+      expect(screen.getByText(/Sim: sim_test_42/i)).toBeInTheDocument();
+    });
+
+    expect(simBody.faulty_sensor).toBe("rgb");
+    expect(screen.getByRole("tab", { name: /t=1.*MISSING/i })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /t=2.*RECOVERING/i })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("tab", { name: /t=2.*RECOVERING/i }));
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: /Active Frame t=2 · frame_2/i })).toBeInTheDocument();
+    });
+  });
+
+  it("renders EvaluationPage with calibration, risk-coverage curve, counterfactual utility, and slice filter", async () => {
+    const mockFetch = vi.fn(async (url) => {
+      const target = String(url);
+      const jsonOk = (data) =>
+        new Response(JSON.stringify(data), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+
+      if (target.endsWith("/api/v1/health")) {
+        return jsonOk({ status: "ok", api_ready: true, model_ready: true, database: { mode: "sqlite", connected: true } });
+      }
+      if (target.endsWith("/api/v1/datasets")) return jsonOk({ dataset_profiles: [] });
+      if (target.endsWith("/api/v1/presets")) return jsonOk({ corruption_presets: {} });
+      if (target.endsWith("/api/v1/drives")) return jsonOk({ drives: [] });
+      if (target.endsWith("/api/v1/models")) return jsonOk({ models: [] });
+      if (target.startsWith("/api/v1/runs")) return jsonOk({ runs: [] });
+      if (target.startsWith("/api/v1/samples?")) return jsonOk({ total: 0, samples: [] });
+      if (target.endsWith("/api/v1/evaluation")) {
+        return jsonOk({
+          eval_scope_note: "Evaluated with strict Core-3 and within-drive Exact-6 separation.",
+          metrics: {
+            n_samples: 12,
+            macro_f1_supported_classes: 0.76,
+            mean_bucket_acc: 0.84,
+            ece: 0.08,
+            nll: 0.65,
+            brier: 0.31,
+            coverage: 0.92,
+            abstain_rate: 0.08,
+            selective_macro_f1_on_estimate: 0.81,
+          },
+          exact6_metrics: { macro_f1_supported_classes: 0.83, within_drive_warning: "Within-drive dusk_clear_0 subset." },
+          calibration: {
+            method: "temperature_scaling",
+            temperature: 1.24,
+            abstain_uncertainty_threshold: 0.9,
+            uncalibrated_calib: { ece: 0.19, nll: 0.82, brier: 0.41 },
+            calibrated_calib: { ece: 0.08, nll: 0.65, brier: 0.31 },
+            risk_coverage_curve: [
+              { uncertainty_threshold: 0.75, coverage: 0.82, selective_bucket_acc: 0.89 },
+              { uncertainty_threshold: 0.92, coverage: 0.95, selective_bucket_acc: 0.84 },
+            ],
+            group_metrics: {
+              all_core: { n_samples: 12, ece: 0.08, macro_f1_supported: 0.78 },
+              exact_six: { status: "NO_ELIGIBLE_SUPPORT", n_samples: 0 },
+            },
+          },
+          stress_tests: {
+            sensor_health_eval: { precision: 0.97, recall: 0.94, false_alarm_rate: 0.02, measured_time_to_recover_steps: 4 },
+            validation_stress_tests: { zero_evidence_abstain_rate: 1.0 },
+            counterfactual_utility: {
+              modalities: {
+                rgb: { status: "EVALUATED", n_eligible_eval_samples: 12, mean_delta_nll: 0.092, val_macro_f1_with: 0.76, val_macro_f1_without: 0.61, helpful_fraction: 0.83 },
+                radar_cmht: { status: "SKIPPED_NO_ELIGIBLE_SUPPORT", n_eligible_eval_samples: 0 },
+              },
+            },
+          },
+          slices: {
+            per_drive_metrics: [
+              { drive_id: "dusk_clear_0", n_samples: 6, macro_f1_supported: 0.83, mean_bucket_acc: 0.87, ece: 0.06 },
+              { drive_id: "night_rain_2", n_samples: 12, macro_f1_supported: 0.71, mean_bucket_acc: 0.80, ece: 0.09 },
+            ],
+            per_mask_metrics: [
+              { mask_name: "all_core", support_tier: "full_core", n_samples: 18, macro_f1: 0.78, abstain_rate: 0.04 },
+            ],
+          },
+        });
+      }
+      return jsonOk({});
+    });
+
+    vi.stubGlobal("fetch", mockFetch);
+
+    const router = createMemoryRouter(routesConfig, { initialEntries: ["/evaluation"] });
+    render(<App router={router} />);
+
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: /Evaluation, Calibration & Slice Benchmarks/i })).toBeInTheDocument();
+    });
+    expect(screen.getByText("0.760")).toBeInTheDocument();
+    expect(screen.getByText("SKIPPED_NO_ELIGIBLE_SUPPORT")).toBeInTheDocument();
+    expect(screen.getByText("night_rain_2")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Filter evaluation slices"), { target: { value: "dusk" } });
+    expect(screen.getByText("dusk_clear_0")).toBeInTheDocument();
+    expect(screen.queryByText("night_rain_2")).not.toBeInTheDocument();
+  });
+
+  it("renders ModelManagerPage with session token drawer, activation, rollback, and unauthorized rejection", async () => {
+    const mockFetch = vi.fn(async (url, init) => {
+      const target = String(url);
+      const method = init?.method || "GET";
+      const jsonRes = (data, status = 200) =>
+        new Response(JSON.stringify(data), {
+          status,
+          headers: { "Content-Type": "application/json" },
+        });
+
+      if (target.endsWith("/api/v1/health")) {
+        return jsonRes({
+          status: "ok",
+          api_ready: true,
+          model_ready: true,
+          auth: { mode: "token", admin_token_configured: true },
+          permissions: { requires_admin_token: true },
+          wandb: { artifact_name: "infera-model", allowed_refs: ["production", "candidate"] },
+          active_model: { model_ref: "infera-model:candidate", artifact_name: "infera-model" },
+        });
+      }
+      if (target.endsWith("/api/v1/datasets")) return jsonRes({ dataset_profiles: [] });
+      if (target.endsWith("/api/v1/presets")) return jsonRes({ corruption_presets: {} });
+      if (target.endsWith("/api/v1/drives")) return jsonRes({ drives: [] });
+      if (target.startsWith("/api/v1/runs")) return jsonRes({ runs: [] });
+      if (target.startsWith("/api/v1/samples?")) return jsonRes({ total: 0, samples: [] });
+      if (target.endsWith("/api/v1/models")) {
+        return jsonRes({
+          model_source: "local",
+          can_rollback: true,
+          rollback_mode: "in_memory",
+          active_model: { model_ref: "infera-model:candidate", artifact_name: "infera-model" },
+          models: [
+            { artifact_name: "infera-model", reference: "candidate", version: "v1", source_kind: "local", active: true },
+            { artifact_name: "infera-model", reference: "production", version: "v2", source_kind: "local", active: false },
+          ],
+        });
+      }
+      if (target.endsWith("/api/v1/models/active")) {
+        return jsonRes({
+          ready: true,
+          model_source: "local",
+          active_model: { model_ref: "infera-model:candidate", calibration_ref: "cal-v1", contract_version: "infera-inference-v1" },
+        });
+      }
+      if (target.startsWith("/api/v1/models/audit")) {
+        return jsonRes({
+          events: [{ action: "ACTIVATE", reference: "candidate", actor: "startup", status: "ACTIVATED", source_kind: "local", detail: "Loaded ok" }],
+        });
+      }
+      if (target.endsWith("/api/v1/admin/models/activate") && method === "POST") {
+        const tok = init?.headers?.get("X-Admin-Token");
+        if (tok !== "valid-ops-token") {
+          return jsonRes({ error: "unauthorized", detail: "Missing or invalid admin token." }, 401);
+        }
+        return jsonRes({ status: "activated", active_model: { model_ref: "infera-model:production" } });
+      }
+      if (target.endsWith("/api/v1/admin/models/rollback") && method === "POST") {
+        return jsonRes({ status: "rolled_back", active_model: { model_ref: "infera-model:candidate" } });
+      }
+      return jsonRes({});
+    });
+
+    vi.stubGlobal("fetch", mockFetch);
+
+    const router = createMemoryRouter(routesConfig, { initialEntries: ["/models"] });
+    render(<App router={router} />);
+
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: /Model Registry & Version Manager/i })).toBeInTheDocument();
+    });
+
+    // Without token -> unauthorized 401 surfaced cleanly
+    const activateProdBtn = screen.getByRole("button", { name: "Activate" });
+    fireEvent.click(activateProdBtn);
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent(/HTTP 401.*Missing or invalid admin token/i);
+    });
+
+    // Save session token -> authorized activation + rollback succeed cleanly
+    fireEvent.change(screen.getByLabelText("Runtime Admin Token"), { target: { value: "valid-ops-token" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save Token" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Activate" }));
+    await waitFor(() => {
+      expect(screen.getByText(/Activate production succeeded/i)).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Rollback Previous/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/Rollback Model succeeded/i)).toBeInTheDocument();
+    });
+  });
+
+  it("renders DiagnosticsPage with sanitized DB/W&B state, deploy budget, and audit table", async () => {
+    const mockFetch = vi.fn(async (url) => {
+      const target = String(url);
+      const jsonOk = (data) =>
+        new Response(JSON.stringify(data), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+
+      if (target.endsWith("/api/v1/health")) {
+        return jsonOk({
+          status: "ok",
+          api_ready: true,
+          model_ready: true,
+          replay_available: true,
+          deploy_profile: "render_free",
+          model_source: "local_fallback",
+          budget: { keep_live_rollback_in_memory: false, replay_shard_lru_max: 8, preview_lru_max: 16, torch_num_threads: 1, max_recovery_steps: 10, run_retention_limit: 100 },
+          database: { dialect: "postgresql", mode: "postgres", connected: true, target_masked: "postgresql://u:***@db.host/neondb", fallback_to_sqlite: true, pool_pre_ping: true },
+          wandb: { enabled: true, project: "infera", artifact_name: "infera-model", configured_ref: "production", api_key_configured: true, allow_latest: false, fallback_enabled: true },
+          auth: { mode: "token", admin_token_configured: true, rate_limit_per_min: 30 },
+          active_model: { model_ref: "infera-model:v1", calibration_ref: "cal-v1", contract_version: "infera-inference-v1" },
+        });
+      }
+      if (target.startsWith("/api/v1/models/audit")) {
+        return jsonOk({
+          events: [{ action: "STARTUP_DEGRADED", reference: "production", actor: "system", status: "ACTIVATED", detail: "Fallback active" }],
+        });
+      }
+      if (target.endsWith("/api/v1/datasets")) return jsonOk({ dataset_profiles: [] });
+      if (target.endsWith("/api/v1/presets")) return jsonOk({ corruption_presets: {} });
+      if (target.endsWith("/api/v1/drives")) return jsonOk({ drives: [] });
+      if (target.endsWith("/api/v1/models")) return jsonOk({ models: [] });
+      if (target.startsWith("/api/v1/runs")) return jsonOk({ runs: [] });
+      if (target.startsWith("/api/v1/samples?")) return jsonOk({ total: 0, samples: [] });
+      return jsonOk({});
+    });
+
+    vi.stubGlobal("fetch", mockFetch);
+
+    const router = createMemoryRouter(routesConfig, { initialEntries: ["/diagnostics"] });
+    render(<App router={router} />);
+
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: /System Diagnostics & Runtime Audit/i })).toBeInTheDocument();
+    });
+    expect(screen.getByText("RENDER_FREE")).toBeInTheDocument();
+    expect(screen.getByText(/Lazy Disk Reload/i)).toBeInTheDocument();
+    expect(screen.getByText(/API Key Configured: true/i)).toBeInTheDocument();
+    expect(screen.getByText("Fallback active")).toBeInTheDocument();
   });
 });

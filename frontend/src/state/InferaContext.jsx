@@ -156,7 +156,7 @@ export function InferaProvider({ children }) {
     [selectedSampleId],
   );
 
-  const runQuickRecoveryProbe = useCallback(async () => {
+  const runRecoverySimulation = useCallback(async (payload = {}) => {
     setSimulatingRecovery(true);
     setActionError(null);
     try {
@@ -165,6 +165,7 @@ export function InferaProvider({ children }) {
         fault_mode: "MISSING",
         outage_start: 1,
         outage_end: 3,
+        ...payload,
       });
       setLatestRecovery(sim);
       return sim;
@@ -175,6 +176,8 @@ export function InferaProvider({ children }) {
       setSimulatingRecovery(false);
     }
   }, []);
+
+  const runQuickRecoveryProbe = useCallback(() => runRecoverySimulation(), [runRecoverySimulation]);
 
   const missions = [
     { id: "inspect", label: "Inspect live stream audit", done: Boolean(sensorStatusData), xp: 20 },
@@ -218,6 +221,7 @@ export function InferaProvider({ children }) {
     setAdminToken: updateAdminToken,
     refreshConnection,
     executeInference,
+    runRecoverySimulation,
     runQuickRecoveryProbe,
   };
 
