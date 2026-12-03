@@ -19,11 +19,11 @@ export function DiagnosticsPage() {
   const [auditEvents, setAuditEvents] = useState([]);
   const [auditError, setAuditError] = useState(null);
 
-  const loadAudit = useCallback(async (signal) => {
+  const loadAudit = useCallback(async () => {
     setAuditError(null);
     try {
-      const res = await fetchModelAudit(30, signal);
-      if (!signal?.aborted) setAuditEvents(res?.events || []);
+      const res = await fetchModelAudit(30);
+      setAuditEvents(res?.events || []);
     } catch (err) {
       if (err?.name !== "AbortError") {
         setAuditError(err?.message || "Unable to fetch model audit log.");
@@ -32,10 +32,21 @@ export function DiagnosticsPage() {
   }, []);
 
   useEffect(() => {
-    const controller = new AbortController();
-    void loadAudit(controller.signal);
-    return () => controller.abort();
-  }, [loadAudit]);
+    let active = true;
+    setAuditError(null);
+    fetchModelAudit(30)
+      .then((res) => {
+        if (active) setAuditEvents(res?.events || []);
+      })
+      .catch((err) => {
+        if (active && err?.name !== "AbortError") {
+          setAuditError(err?.message || "Unable to fetch model audit log.");
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const db = health?.database || {};
   const wb = health?.wandb || {};

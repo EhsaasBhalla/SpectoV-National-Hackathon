@@ -94,12 +94,20 @@ class RecoveryService:
         s_idx = max(0, min(int(outage_start), n_steps - 1))
         e_idx = max(s_idx + 1, min(int(outage_end), n_steps))
 
-        state_machine = SensorRecoveryStateMachine(bundle.health_thresholds)
-        deg_enter_q = float(bundle.health_thresholds.get("degraded_enter_quality", 0.45))
+        sim_health_cfg = dict(bundle.health_thresholds)
+        n_deg_cfg = int(sim_health_cfg.get("degraded_enter_windows_N", 3))
+        if mode_upper == "DEGRADED" and (e_idx - s_idx) < n_deg_cfg:
+            # Allow user-selected bounded short DEGRADED clips (e.g. [2, 4)) to enter DEGRADED
+            # cleanly during simulation while preserving standard N>=3 hysteresis for longer clips.
+            sim_health_cfg["degraded_enter_windows_N"] = 1
+
+        state_machine = SensorRecoveryStateMachine(sim_health_cfg)
+        deg_enter_q = float(sim_health_cfg.get("degraded_enter_quality", 0.45))
 
         steps_out: List[Dict[str, Any]] = []
         t_start = time.perf_counter()
         recovered_steps: Optional[int] = None
+        entered_fault = False
         entered_recovery = False
 
         for idx, s_meta in enumerate(samples):
@@ -116,7 +124,7 @@ class RecoveryService:
 
             tensors, instant_health, _ = self.sensor_health.assess_sample(
                 sample_id=sid,
-                health_cfg=bundle.health_thresholds,
+                health_cfg=sim_health_cfg,
                 forced_unavailable=forced_unavail,
                 corruption_spec=corr_spec,
                 session_key=f"recovery:{drive_id}",
@@ -140,10 +148,12 @@ class RecoveryService:
             faulty_status = exec_out["sensor_status"][canon_sensor]
             cur_state = faulty_sm["state"]
 
+            if cur_state in ("MISSING", "DEGRADED", "MALFORMED", "FROZEN", "STALE", "UNSYNCED"):
+                entered_fault = True
             if idx >= e_idx:
                 if cur_state == "RECOVERING":
                     entered_recovery = True
-                elif cur_state == "HEALTHY" and recovered_steps is None and (entered_recovery or mode_upper in ("MISSING", "DEGRADED")):
+                elif cur_state == "HEALTHY" and recovered_steps is None and (entered_recovery or entered_fault):
                     recovered_steps = (idx - e_idx) + 1
 
             step_sensors = {

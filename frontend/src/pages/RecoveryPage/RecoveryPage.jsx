@@ -272,21 +272,40 @@ export function RecoveryPage() {
       <article className="sf-card">
         <div className={styles.lifecycleHeader}>
           <div className={styles.lifecycleChain} aria-label="Hysteresis state sequence">
-            <span className="sf-badge" data-tone="healthy">
-              HEALTHY
-            </span>
-            <span className={styles.arrow}>→</span>
-            <span className="sf-badge" data-tone={faultMode.toLowerCase()}>
-              {faultMode}
-            </span>
-            <span className={styles.arrow}>→</span>
-            <span className="sf-badge" data-tone="recovering">
-              RECOVERING (K={latestRecovery?.recovery_valid_samples_K ?? 4})
-            </span>
-            <span className={styles.arrow}>→</span>
-            <span className="sf-badge" data-tone="healthy">
-              HEALTHY
-            </span>
+            {(() => {
+              const observedTransitions = [];
+              for (const st of steps) {
+                const name = String(st.faulty_sensor_state || "").toUpperCase();
+                if (name && observedTransitions[observedTransitions.length - 1] !== name) {
+                  observedTransitions.push(name);
+                }
+              }
+              const chain =
+                observedTransitions.length > 0
+                  ? observedTransitions
+                  : ["HEALTHY", faultMode, `RECOVERING (K=${latestRecovery?.recovery_valid_samples_K ?? 4})`, "HEALTHY"];
+              return chain.map((label, i) => {
+                const raw = label.split(" ")[0];
+                const tone =
+                  raw === "RECOVERING"
+                    ? "recovering"
+                    : raw === "MISSING" || raw === "DEGRADED"
+                      ? raw.toLowerCase()
+                      : "healthy";
+                const text =
+                  label === "RECOVERING"
+                    ? `RECOVERING (K=${latestRecovery?.recovery_valid_samples_K ?? 4})`
+                    : label;
+                return (
+                  <span key={`${label}-${i}`} style={{ display: "inline-flex", alignItems: "center", gap: "0.45rem" }}>
+                    {i > 0 ? <span className={styles.arrow}>→</span> : null}
+                    <span className="sf-badge" data-tone={tone}>
+                      {text}
+                    </span>
+                  </span>
+                );
+              });
+            })()}
           </div>
 
           {latestRecovery ? (

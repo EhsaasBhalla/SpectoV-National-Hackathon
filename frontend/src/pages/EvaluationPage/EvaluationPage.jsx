@@ -17,27 +17,46 @@ function _fmtPct(val) {
   return Number.isFinite(n) ? `${Math.round(n * 100)}%` : String(val);
 }
 
-function _riskCurvePoints(curve, metricKey, w = 440, h = 155, pad = 24) {
+function _riskCurvePoints(curve, metricKey, w = 460, h = 180, padX = 34, padTop = 30, padBottom = 34) {
   if (!Array.isArray(curve) || curve.length === 0) return { pts: "", circles: [] };
-  const iw = w - pad * 2;
-  const ih = h - pad * 2;
+  const iw = w - padX * 2;
+  const ih = h - padTop - padBottom;
   const sorted = [...curve].sort((a, b) => Number(a.coverage ?? 0) - Number(b.coverage ?? 0));
-  const circles = sorted.map((pt, idx) => {
+  const rawCircles = sorted.map((pt, idx) => {
     const cov = Math.max(0, Math.min(1, Number(pt.coverage ?? 0)));
     const accRaw = pt[metricKey] ?? pt.selective_macro_f1_on_estimate ?? pt.selective_bucket_acc ?? 0;
     const acc = Math.max(0, Math.min(1, Number(accRaw)));
+    const x = padX + cov * iw;
+    const y = padTop + (1 - acc) * ih;
+    const anchor = x < padX + 55 ? "start" : x > w - padX - 55 ? "end" : "middle";
     return {
       idx,
-      x: pad + cov * iw,
-      y: pad + (1 - acc) * ih,
+      x,
+      y,
       cov,
       acc,
       thresh: pt.uncertainty_threshold,
+      anchor,
+      labelY: Math.max(14, y - 10),
+      placedBelow: false,
     };
   });
+
+  // Stagger colliding labels vertically so close thresholds never overlap horizontally
+  for (let i = 1; i < rawCircles.length; i += 1) {
+    const cur = rawCircles[i];
+    const prev = rawCircles[i - 1];
+    if (Math.abs(cur.x - prev.x) < 110 && Math.abs(cur.labelY - prev.labelY) < 18) {
+      cur.placedBelow = !prev.placedBelow;
+      cur.labelY = cur.placedBelow
+        ? Math.min(h - padBottom - 4, cur.y + 18)
+        : Math.max(14, cur.y - 11);
+    }
+  }
+
   return {
-    pts: circles.map((c) => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(" "),
-    circles,
+    pts: rawCircles.map((c) => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(" "),
+    circles: rawCircles,
   };
 }
 
@@ -47,26 +66,41 @@ export function EvaluationPage() {
   const [loadError, setLoadError] = useState(null);
   const [sliceFilter, setSliceFilter] = useState("");
 
-  const loadEval = useCallback(async (signal) => {
+  const loadEval = useCallback(async () => {
     setLoading(true);
     setLoadError(null);
     try {
-      const res = await fetchEvaluation(signal);
-      if (!signal?.aborted) setData(res);
+      const res = await fetchEvaluation();
+      setData(res);
     } catch (err) {
       if (err?.name !== "AbortError") {
         setLoadError(err?.message || "Failed loading held-out evaluation bundle.");
       }
     } finally {
-      if (!signal?.aborted) setLoading(false);
+      setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    const controller = new AbortController();
-    void loadEval(controller.signal);
-    return () => controller.abort();
-  }, [loadEval]);
+    let active = true;
+    setLoading(true);
+    setLoadError(null);
+    fetchEvaluation()
+      .then((res) => {
+        if (active) setData(res);
+      })
+      .catch((err) => {
+        if (active && err?.name !== "AbortError") {
+          setLoadError(err?.message || "Failed loading held-out evaluation bundle.");
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const metrics = data?.metrics || {};
   const exact6 = data?.exact6_metrics || {};
@@ -237,25 +271,25 @@ export function EvaluationPage() {
               ) : (
                 <div className={styles.chartWrap}>
                   <svg
-                    viewBox="0 0 440 155"
+                    viewBox="0 0 460 180"
                     className={styles.svgChart}
                     role="img"
                     aria-label="Risk coverage curve comparing coverage against selective accuracy"
                   >
-                    <line x1="24" y1="131" x2="416" y2="131" className={styles.axisLine} />
-                    <line x1="24" y1="24" x2="24" y2="131" className={styles.axisLine} />
+                    <line x1="34" y1="146" x2="426" y2="146" className={styles.axisLine} />
+                    <line x1="34" y1="30" x2="34" y2="146" className={styles.axisLine} />
                     {curveSvg.pts ? (
                       <polyline fill="none" stroke="var(--sf-teal)" strokeWidth="2.4" points={curveSvg.pts} />
                     ) : null}
                     {curveSvg.circles.map((c) => (
                       <g key={c.idx}>
                         <circle cx={c.x} cy={c.y} r="4.5" fill="var(--sf-teal)" />
-                        <text x={c.x} y={c.y - 8} textAnchor="middle" className={styles.svgTag}>
+                        <text x={c.x} y={c.labelY} textAnchor={c.anchor} className={styles.svgTag}>
                           τ={c.thresh} ({Math.round(c.acc * 100)}%)
                         </text>
                       </g>
                     ))}
-                    <text x="220" y="149" textAnchor="middle" className={styles.svgAxisLabel}>
+                    <text x="230" y="168" textAnchor="middle" className={styles.svgAxisLabel}>
                       Coverage ({curveSvg.circles.map((c) => `${Math.round(c.cov * 100)}%`).join(" → ")})
                     </text>
                   </svg>

@@ -330,6 +330,14 @@ def test_recovery_service_transitions_and_render_free_budget(tmp_path: Path, dev
     assert "DEGRADED" in states_deg[1:5]
     assert states_deg[5:8] == ["RECOVERING", "RECOVERING", "RECOVERING"]
     assert states_deg[8] == "HEALTHY"
+
+    # 2b) Short bounded DEGRADED outage [2, 4) (2 frames < N=3) -> must still demonstrate DEGRADED -> RECOVERING -> HEALTHY
+    sim_short_deg = recovery.simulate(faulty_sensor="lidar", fault_mode="DEGRADED", outage_start=2, outage_end=4)
+    short_states = [st["faulty_sensor_state"] for st in sim_short_deg["steps"]]
+    assert short_states[2:4] == ["DEGRADED", "DEGRADED"]
+    assert short_states[4:7] == ["RECOVERING", "RECOVERING", "RECOVERING"]
+    assert short_states[7] == "HEALTHY"
+    assert sim_short_deg["recovered_steps"] == 4
     db_mgr.dispose()
 
     # 3) render_free step budget strictly capped at max_recovery_steps=10

@@ -122,7 +122,10 @@ textarea:focus-visible {
 
 .sf-select,
 .sf-input {
+  box-sizing: border-box;
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
   min-height: 2.35rem;
   padding: 0.42rem 0.7rem;
   border: 1px solid var(--sf-line-strong);

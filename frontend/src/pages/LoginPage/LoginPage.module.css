@@ -110,6 +110,8 @@
 
 .field {
   display: grid;
+  min-width: 0;
+  width: 100%;
   gap: 0.4rem;
   color: var(--sf-muted);
   font-family: var(--font-mono);
@@ -120,6 +122,9 @@
 
 .inputRow {
   display: flex;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
   align-items: center;
   gap: 0.6rem;
   padding: 0 0.8rem;
@@ -139,8 +144,9 @@
 }
 
 .inputRow input {
+  width: 0;
   min-width: 0;
-  flex: 1;
+  flex: 1 1 0%;
   padding: 0.76rem 0;
   border: 0;
   outline: 0;
@@ -200,8 +206,16 @@
 
 .twoColFields {
   display: grid;
+  width: 100%;
+  min-width: 0;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.65rem;
+  gap: 0.75rem;
+}
+
+.twoColFields select {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
 }
 
 .pwChecklist {
@@ -316,5 +330,11 @@
   .panelColumn {
     min-height: 100vh;
     padding: 1.65rem;
+  }
+}
+
+@media (max-width: 640px) {
+  .twoColFields {
+    grid-template-columns: 1fr;
   }
 }

@@ -31,6 +31,7 @@ export function ProvenancePage() {
     latestInference,
     latestProvenance,
     error,
+    refreshConnection,
   } = useInfera();
 
   const [provenanceData, setProvenanceData] = useState(null);
@@ -63,37 +64,41 @@ export function ProvenancePage() {
       return undefined;
     }
 
-    const controller = new AbortController();
+    let active = true;
     setLoading(true);
     setLoadError(null);
 
-    fetchRunProvenance(activeRunId, controller.signal)
+    fetchRunProvenance(activeRunId)
       .then((res) => {
-        if (controller.signal.aborted) return;
+        if (!active) return;
         setProvenanceData(res);
         setSelectedField(null);
       })
       .catch((err) => {
-        if (err?.name === "AbortError") return;
+        if (!active || err?.name === "AbortError") return;
         setLoadError(err?.message || `Failed to load provenance for run '${activeRunId}'.`);
       })
       .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
+        if (active) setLoading(false);
       });
 
-    return () => controller.abort();
+    return () => {
+      active = false;
+    };
   }, [activeRunId, latestProvenance]);
 
   const fields = Array.isArray(provenanceData?.fields) ? provenanceData.fields : [];
   const sensorStatus = provenanceData?.sensor_status || {};
 
   const reloadActiveProvenance = async () => {
-    if (!activeRunId) return;
     setLoading(true);
     setLoadError(null);
     try {
-      const fresh = await fetchRunProvenance(activeRunId);
-      setProvenanceData(fresh);
+      await refreshConnection();
+      if (activeRunId) {
+        const fresh = await fetchRunProvenance(activeRunId);
+        setProvenanceData(fresh);
+      }
     } catch (err) {
       setLoadError(err?.message || "Failed refreshing provenance ledger.");
     } finally {
@@ -122,7 +127,7 @@ export function ProvenancePage() {
             type="button"
             className="sf-btn-ghost"
             onClick={() => void reloadActiveProvenance()}
-            disabled={!activeRunId || loading}
+            disabled={loading}
           >
             <RefreshCw size={14} aria-hidden="true" />
             <span>{loading ? "Loading..." : "Refresh Ledger"}</span>
