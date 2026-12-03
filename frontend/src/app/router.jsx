@@ -1,17 +1,20 @@
 import { Navigate, createBrowserRouter } from "react-router-dom";
 
 import { AppShell } from "../components/AppShell/AppShell.jsx";
+import { LandingPage } from "../pages/LandingPage/LandingPage.jsx";
+import { LoginPage } from "../pages/LoginPage/LoginPage.jsx";
 import { SystemWorkbenchPage } from "../pages/SystemWorkbenchPage/SystemWorkbenchPage.jsx";
 import { UpcomingModulePage } from "../pages/UpcomingModulePage/UpcomingModulePage.jsx";
 
 export const routesConfig = [
+  { path: "/", element: <LandingPage /> },
+  { path: "/login", element: <LoginPage /> },
   {
-    path: "/",
     element: <AppShell />,
     children: [
-      { index: true, element: <SystemWorkbenchPage /> },
+      { path: "/overview", element: <SystemWorkbenchPage /> },
       {
-        path: "sensor-monitor",
+        path: "/sensor-monitor",
         element: (
           <UpcomingModulePage
             title="Sensor Monitor"
@@ -21,7 +24,7 @@ export const routesConfig = [
         ),
       },
       {
-        path: "failure-lab",
+        path: "/failure-lab",
         element: (
           <UpcomingModulePage
             title="Failure Laboratory"
@@ -31,7 +34,7 @@ export const routesConfig = [
         ),
       },
       {
-        path: "provenance",
+        path: "/provenance",
         element: (
           <UpcomingModulePage
             title="Evidence & Epistemic Provenance"
@@ -41,7 +44,7 @@ export const routesConfig = [
         ),
       },
       {
-        path: "recovery",
+        path: "/recovery",
         element: (
           <UpcomingModulePage
             title="Recovery Timeline"
@@ -51,7 +54,7 @@ export const routesConfig = [
         ),
       },
       {
-        path: "models",
+        path: "/models",
         element: (
           <UpcomingModulePage
             title="Model Registry & Switcher"
@@ -61,7 +64,7 @@ export const routesConfig = [
         ),
       },
       {
-        path: "evaluation",
+        path: "/evaluation",
         element: (
           <UpcomingModulePage
             title="Evaluation & Calibration Dashboard"
@@ -71,7 +74,7 @@ export const routesConfig = [
         ),
       },
       {
-        path: "diagnostics",
+        path: "/diagnostics",
         element: (
           <UpcomingModulePage
             title="System Diagnostics & Audit Trail"
@@ -80,9 +83,9 @@ export const routesConfig = [
           />
         ),
       },
-      { path: "*", element: <Navigate to="/" replace /> },
     ],
   },
+  { path: "*", element: <Navigate to="/" replace /> },
 ];
 
 export function createInferaRouter() {

@@ -1,0 +1,60 @@
+.meter {
+  --m: var(--sf-healthy);
+  position: relative;
+  width: 144px;
+  aspect-ratio: 1;
+  margin: 0 auto;
+}
+
+.meter[data-tier="PARTIAL REQUEST"] {
+  --m: var(--sf-degraded);
+}
+
+.meter[data-tier="LOW INPUT"],
+.meter[data-tier="NONE REQUESTED"] {
+  --m: var(--sf-coral);
+}
+
+.svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.track {
+  fill: none;
+  stroke: var(--sf-line);
+  stroke-width: 5.5;
+}
+
+.fill {
+  fill: none;
+  stroke: var(--m);
+  stroke-width: 5.5;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 380ms var(--ease-out-expo), stroke 220ms ease;
+}
+
+.center {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  gap: 0.22rem;
+  text-align: center;
+}
+
+.value {
+  color: var(--sf-ink);
+  font-size: 1.65rem;
+  font-weight: 650;
+  line-height: 1;
+}
+
+.tier {
+  color: var(--m);
+  font-family: var(--font-mono);
+  font-size: 0.52rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}

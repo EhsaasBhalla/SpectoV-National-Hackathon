@@ -1,0 +1,87 @@
+.row {
+  display: grid;
+  grid-template-columns: minmax(6rem, 1.05fr) auto 4.8rem minmax(4.2rem, 0.85fr) auto;
+  align-items: center;
+  gap: 0.52rem;
+  padding: 0.62rem 0.68rem;
+  border-bottom: 1px solid var(--sf-line);
+  font-size: 0.7rem;
+}
+
+.row:last-child {
+  border-bottom: 0;
+}
+
+.sensorCol {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.dot {
+  width: 0.46rem;
+  height: 0.46rem;
+  flex: 0 0 auto;
+  border-radius: 0.14rem;
+  background: var(--sensor-c);
+}
+
+.name {
+  overflow: hidden;
+  color: var(--sf-ink);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.syncGrade {
+  color: var(--sf-ink-soft);
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  text-transform: uppercase;
+}
+
+.deltaCell {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.deltaTrack {
+  flex: 1;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--sf-line);
+}
+
+.deltaFill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--sf-teal);
+  transition: width 280ms ease;
+}
+
+.deltaFill[data-over="true"] {
+  background: var(--sf-coral);
+}
+
+.deltaText {
+  min-width: 3.4rem;
+  color: var(--sf-muted);
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  text-align: right;
+}
+
+@media (max-width: 780px) {
+  .row {
+    grid-template-columns: 1fr auto;
+    gap: 0.45rem;
+  }
+  .syncGrade,
+  .deltaCell {
+    grid-column: 1 / -1;
+  }
+}

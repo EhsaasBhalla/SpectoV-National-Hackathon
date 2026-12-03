@@ -1,0 +1,136 @@
+.panel {
+  display: grid;
+  gap: 0.85rem;
+  padding: 0.95rem;
+  border: 1px solid var(--sf-line);
+  border-radius: 0.5rem;
+  background: var(--sf-surface-muted);
+}
+
+.panel[data-decision="abstain"] {
+  border-color: color-mix(in oklab, var(--sf-coral) 42%, var(--sf-line));
+}
+
+.empty {
+  padding: 1rem;
+  border: 1px dashed var(--sf-line-strong);
+  border-radius: 0.5rem;
+  color: var(--sf-muted);
+  font-size: 0.78rem;
+  line-height: 1.55;
+}
+
+.topRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.decisionGroup {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.tealIcon {
+  color: var(--sf-teal);
+}
+
+.coralIcon {
+  color: var(--sf-coral);
+}
+
+.label {
+  display: block;
+  color: var(--sf-muted);
+  font-family: var(--font-mono);
+  font-size: 0.55rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.decisionVal {
+  color: var(--sf-ink);
+  font-size: 1.05rem;
+  font-weight: 650;
+}
+
+.abstainNote {
+  padding: 0.65rem 0.8rem;
+  border: 1px solid color-mix(in oklab, var(--sf-coral) 38%, var(--sf-line));
+  border-radius: 0.42rem;
+  background: color-mix(in oklab, var(--sf-coral) 8%, transparent);
+  color: var(--sf-ink-soft);
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+.gaugeBlock {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.gaugeHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.entropyVal {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: var(--sf-teal);
+}
+
+.entropyVal[data-band="medium"] {
+  color: var(--sf-brass);
+}
+
+.entropyVal[data-band="high"] {
+  color: var(--sf-coral);
+}
+
+.track {
+  height: 7px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--sf-line);
+}
+
+.fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--sf-teal);
+  transition: width 380ms var(--ease-out-expo);
+}
+
+.fill[data-band="medium"] {
+  background: var(--sf-brass);
+}
+
+.fill[data-band="high"] {
+  background: var(--sf-coral);
+}
+
+.metaGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.65rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--sf-line);
+}
+
+.metaText {
+  color: var(--sf-ink-soft);
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+  .metaGrid {
+    grid-template-columns: 1fr;
+  }
+}

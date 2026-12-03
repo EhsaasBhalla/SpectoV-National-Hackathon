@@ -32,6 +32,13 @@ export function InferaProvider({ children }) {
   const [error, setError] = useState(null);
   const [actionError, setActionError] = useState(null);
   const [adminToken, setAdminTokenState] = useState(() => getAdminToken());
+  const [exploredAbstain, setExploredAbstain] = useState(false);
+  const [switchedDrive, setSwitchedDrive] = useState(false);
+
+  const selectDrive = useCallback((driveId) => {
+    setSelectedDriveId(driveId);
+    setSwitchedDrive(true);
+  }, []);
 
   const updateAdminToken = useCallback((nextToken) => {
     persistAdminToken(nextToken);
@@ -131,6 +138,7 @@ export function InferaProvider({ children }) {
         ]);
         if (prov) setLatestProvenance(prov);
         if (runsRes?.runs) setRuns(runsRes.runs);
+        if (res?.decision === "ABSTAIN") setExploredAbstain(true);
         return res;
       } catch (err) {
         setActionError(err?.message || "Inference execution failed.");
@@ -162,6 +170,19 @@ export function InferaProvider({ children }) {
     }
   }, []);
 
+  const missions = [
+    { id: "inspect", label: "Inspect live stream audit", done: Boolean(sensorStatusData), xp: 20 },
+    { id: "estimate", label: "Run calibrated inference", done: Boolean(latestInference || runs.length > 0), xp: 30 },
+    {
+      id: "abstain",
+      label: "Verify zero-evidence abstain",
+      done: exploredAbstain || runs.some((r) => r.decision === "ABSTAIN"),
+      xp: 30,
+    },
+    { id: "recovery", label: "Probe recovery clip", done: Boolean(latestRecovery), xp: 25 },
+    { id: "drive", label: "Switch replay drive context", done: switchedDrive, xp: 15 },
+  ];
+
   const value = {
     health,
     datasets,
@@ -170,8 +191,9 @@ export function InferaProvider({ children }) {
     samples,
     modelsCatalog,
     runs,
+    missions,
     selectedDriveId,
-    setSelectedDriveId,
+    setSelectedDriveId: selectDrive,
     selectedSampleId,
     setSelectedSampleId,
     sensorStatusData,

@@ -36,9 +36,10 @@ E:\SpectoV\
       app/                          # App.jsx & React Router v7 routes
       api/                          # Modular /api/v1 fetch clients (zero VITE_* secrets)
       styles/                       # Vanilla CSS obsidian design tokens, base grid, & animations
+      utils/                        # Canonical sensor aliases, 8-state health helpers
       state/                        # Shared InferaContext connecting live API & DB state
-      components/AppShell/          # Fixed desktop sidebar shell + responsive drawer + context topbar
-      pages/                        # SystemWorkbenchPage live probe + upcoming module route scaffolds
+      components/                   # AppShell, Constellation, IntegrityMeter, SceneStateCard, etc.
+      pages/                        # LandingPage, LoginPage, Overview Workbench, & module scaffolds
       test/                         # Vitest + React Testing Library UI integration tests
 ```
 

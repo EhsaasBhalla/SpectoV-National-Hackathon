@@ -2,10 +2,15 @@ import { useState } from "react";
 import { Activity, AlertTriangle, CheckCircle2, Cpu, Database, Eye, Play, ShieldAlert } from "lucide-react";
 
 import { getSamplePreviewUrl } from "../../api/samples.js";
+import { IntegrityMeter } from "../../components/IntegrityMeter/IntegrityMeter.jsx";
+import { SceneStateCard } from "../../components/SceneStateCard/SceneStateCard.jsx";
+import { SensorConstellation } from "../../components/SensorConstellation/SensorConstellation.jsx";
+import { SensorStatusCard } from "../../components/SensorStatusCard/SensorStatusCard.jsx";
+import { TimestampHealthRow } from "../../components/TimestampHealthRow/TimestampHealthRow.jsx";
+import { UncertaintyPanel } from "../../components/UncertaintyPanel/UncertaintyPanel.jsx";
 import { useInfera } from "../../state/InferaContext.jsx";
+import { SENSOR_IDS, SENSOR_SHORT_LABELS } from "../../utils/sensorState.js";
 import styles from "./SystemWorkbenchPage.module.css";
-
-const SENSORS = ["rgb", "thermal", "lidar", "radar_cmht", "imu", "gps"];
 
 function _tone(val) {
   return String(val || "unknown").toLowerCase();
@@ -35,11 +40,23 @@ export function SystemWorkbenchPage() {
   } = useInfera();
 
   const [previewBlur, setPreviewBlur] = useState(false);
+  const [focusedSensor, setFocusedSensor] = useState("rgb");
 
   const dbInfo = health?.database || {};
   const activeModel = health?.active_model;
-  const sensorMap = sensorStatusData?.sensor_status || {};
+  const activeSensorMap = latestInference?.sensor_status || sensorStatusData?.sensor_status || {};
   const sceneState = latestInference?.scene_state || {};
+
+  const constellationSensors = SENSOR_IDS.map((id) => {
+    const st = activeSensorMap[id];
+    return {
+      id,
+      label: SENSOR_SHORT_LABELS[id],
+      state: st?.state || "UNKNOWN",
+      statusLabel: st?.state || "UNKNOWN",
+    };
+  });
+  const availableCount = SENSOR_IDS.filter((id) => Boolean(activeSensorMap[id]?.available)).length;
 
   const rgbUrl = selectedSampleId
     ? getSamplePreviewUrl(selectedSampleId, "rgb", previewBlur ? { corruptionType: "blur", severity: 3 } : {})
@@ -50,11 +67,11 @@ export function SystemWorkbenchPage() {
     <div className={`${styles.root} sf-animate-enter`}>
       <div className={styles.header}>
         <div>
-          <span className="sf-eyebrow">INFERA Live Stack Integration Workbench</span>
-          <h1 className={styles.title}>Backend · Neon PostgreSQL · Multimodal Inference Probe</h1>
+          <span className="sf-eyebrow">INFERA Live Stack Observatory</span>
+          <h1 className={styles.title}>Multimodal Sensor Fusion · Neon DB · Epistemic Console</h1>
           <p className={styles.subtitle}>
-            Inspect live Flask readiness, PostgreSQL persistence, held-out shard streams, calibrated uncertainty, and
-            strict epistemic boundaries end-to-end.
+            Inspect synchronized shard telemetry, live constellation health, calibrated probabilities, and PostgreSQL
+            provenance trails in real time.
           </p>
         </div>
         <div className={styles.headerActions}>
@@ -64,7 +81,7 @@ export function SystemWorkbenchPage() {
             onClick={() => void executeInference({ mode: "accuracy_first" })}
             disabled={!selectedSampleId || inferring || !health?.model_ready}
           >
-            <Play size={15} />
+            <Play size={15} aria-hidden="true" />
             <span>{inferring ? "Running Inference..." : "Run Calibrated Inference"}</span>
           </button>
           <button
@@ -72,13 +89,13 @@ export function SystemWorkbenchPage() {
             className="sf-btn-ghost"
             onClick={() =>
               void executeInference({
-                requested_availability_mask: Object.fromEntries(SENSORS.map((s) => [s, false])),
+                requested_availability_mask: Object.fromEntries(SENSOR_IDS.map((s) => [s, false])),
                 compare_baseline: false,
               })
             }
             disabled={!selectedSampleId || inferring || !health?.model_ready}
           >
-            <ShieldAlert size={15} />
+            <ShieldAlert size={15} aria-hidden="true" />
             <span>Verify Zero-Evidence ABSTAIN</span>
           </button>
           <button
@@ -87,7 +104,7 @@ export function SystemWorkbenchPage() {
             onClick={() => void runQuickRecoveryProbe()}
             disabled={simulatingRecovery || !health?.model_ready}
           >
-            <Activity size={15} />
+            <Activity size={15} aria-hidden="true" />
             <span>{simulatingRecovery ? "Simulating..." : "Probe Recovery Clip"}</span>
           </button>
         </div>
@@ -95,7 +112,7 @@ export function SystemWorkbenchPage() {
 
       {(error || actionError) && (
         <div className={styles.errorBanner} role="alert">
-          <AlertTriangle size={16} />
+          <AlertTriangle size={16} aria-hidden="true" />
           <span>{error || actionError}</span>
         </div>
       )}
@@ -105,7 +122,7 @@ export function SystemWorkbenchPage() {
         <article className="sf-card">
           <div className={styles.kpiHead}>
             <span className="sf-data-label">Database Engine</span>
-            <Database size={15} className={styles.accentTeal} />
+            <Database size={15} className={styles.accentTeal} aria-hidden="true" />
           </div>
           <div className={styles.kpiValue}>{dbInfo.connected ? String(dbInfo.mode).toUpperCase() : "OFFLINE"}</div>
           <div className={styles.kpiMeta}>{dbInfo.target_masked || (loading ? "Checking connection..." : "Not available")}</div>
@@ -114,7 +131,7 @@ export function SystemWorkbenchPage() {
         <article className="sf-card">
           <div className={styles.kpiHead}>
             <span className="sf-data-label">Active Model Bundle</span>
-            <Cpu size={15} className={styles.accentBlue} />
+            <Cpu size={15} className={styles.accentBlue} aria-hidden="true" />
           </div>
           <div className={styles.kpiValue}>{activeModel?.model_ref || "STANDBY"}</div>
           <div className={styles.kpiMeta}>
@@ -125,7 +142,7 @@ export function SystemWorkbenchPage() {
         <article className="sf-card">
           <div className={styles.kpiHead}>
             <span className="sf-data-label">Deploy Profile Switch</span>
-            <CheckCircle2 size={15} className={styles.accentBrass} />
+            <CheckCircle2 size={15} className={styles.accentBrass} aria-hidden="true" />
           </div>
           <div className={styles.kpiValue}>{String(health?.deploy_profile || "standard").toUpperCase()}</div>
           <div className={styles.kpiMeta}>
@@ -137,7 +154,7 @@ export function SystemWorkbenchPage() {
         <article className="sf-card">
           <div className={styles.kpiHead}>
             <span className="sf-data-label">Persisted DB Runs</span>
-            <Activity size={15} className={styles.accentTeal} />
+            <Activity size={15} className={styles.accentTeal} aria-hidden="true" />
           </div>
           <div className={styles.kpiValue}>{runs.length}</div>
           <div className={styles.kpiMeta}>
@@ -187,8 +204,68 @@ export function SystemWorkbenchPage() {
         </div>
       </section>
 
-      {/* Live Replay Streams + 6-Sensor Health */}
+      {/* Live Hexagonal Sensor Constellation + Integrity Gauge */}
+      <section className={`${styles.constellationGrid} sf-animate-stagger-2`}>
+        <article className="sf-card">
+          <div className={styles.cardHead}>
+            <div>
+              <h2 className={styles.cardTitle}>Live Multimodal Network Topology</h2>
+              <p className={styles.cardNote}>
+                Support Tier:{" "}
+                <strong className={styles.accentTeal}>
+                  {latestInference?.support_tier || sensorStatusData?.support_tier || "awaiting sample"}
+                </strong>
+              </p>
+            </div>
+          </div>
+          <SensorConstellation
+            sensors={constellationSensors}
+            focused={focusedSensor}
+            onNodeClick={(id) => setFocusedSensor(id)}
+            legendNote="Live states reflect current Flask health + fault masks · click any sensor to focus card"
+          />
+        </article>
+
+        <article className="sf-card">
+          <div className={styles.cardHead}>
+            <div>
+              <h2 className={styles.cardTitle}>Modality Support & Timestamp Alignment</h2>
+              <p className={styles.cardNote}>Focused stream: {focusedSensor}</p>
+            </div>
+          </div>
+          <div className={styles.meterWrap}>
+            <IntegrityMeter armed={availableCount} total={SENSOR_IDS.length} />
+          </div>
+          <div className={styles.railGrid}>
+            {SENSOR_IDS.map((sid) => (
+              <SensorStatusCard
+                key={sid}
+                sensorId={sid}
+                status={activeSensorMap[sid]}
+                selected={focusedSensor === sid}
+                onSelect={setFocusedSensor}
+              />
+            ))}
+          </div>
+        </article>
+      </section>
+
+      {/* Timestamp Synchrony Table + Visual Shards */}
       <section className={`${styles.twoColGrid} sf-animate-stagger-2`}>
+        <article className="sf-card">
+          <div className={styles.cardHead}>
+            <div>
+              <h2 className={styles.cardTitle}>Timestamp Alignment & Telemetry Boundaries</h2>
+              <p className={styles.cardNote}>Anchor offset relative to 150 ms max-age contract</p>
+            </div>
+          </div>
+          <div className={styles.syncTable}>
+            {SENSOR_IDS.map((sid) => (
+              <TimestampHealthRow key={sid} sensorId={sid} status={activeSensorMap[sid]} />
+            ))}
+          </div>
+        </article>
+
         <article className="sf-card">
           <div className={styles.cardHead}>
             <div>
@@ -201,7 +278,7 @@ export function SystemWorkbenchPage() {
               onClick={() => setPreviewBlur((prev) => !prev)}
               disabled={!selectedSampleId}
             >
-              <Eye size={14} />
+              <Eye size={14} aria-hidden="true" />
               <span>{previewBlur ? "Show Clean RGB" : "Preview Blur Sev-3"}</span>
             </button>
           </div>
@@ -210,8 +287,8 @@ export function SystemWorkbenchPage() {
             <figure className={styles.mediaBox}>
               <figcaption className={styles.mediaCaption}>
                 <span>RGB Stream {previewBlur ? "(Blurred Sev-3 Preview)" : "(Raw Unnormalized)"}</span>
-                <span className="sf-badge" data-tone={previewBlur ? "degraded" : _tone(sensorMap.rgb?.state)}>
-                  {previewBlur ? "PREVIEW FAULT" : sensorMap.rgb?.state || "LOADING"}
+                <span className="sf-badge" data-tone={previewBlur ? "degraded" : _tone(activeSensorMap.rgb?.state)}>
+                  {previewBlur ? "PREVIEW FAULT" : activeSensorMap.rgb?.state || "LOADING"}
                 </span>
               </figcaption>
               {rgbUrl ? (
@@ -224,8 +301,8 @@ export function SystemWorkbenchPage() {
             <figure className={styles.mediaBox}>
               <figcaption className={styles.mediaCaption}>
                 <span>Thermal IR (Pseudo-Colormap)</span>
-                <span className="sf-badge" data-tone={_tone(sensorMap.thermal?.state)}>
-                  {sensorMap.thermal?.state || "LOADING"}
+                <span className="sf-badge" data-tone={_tone(activeSensorMap.thermal?.state)}>
+                  {activeSensorMap.thermal?.state || "LOADING"}
                 </span>
               </figcaption>
               {thermalUrl ? (
@@ -236,124 +313,40 @@ export function SystemWorkbenchPage() {
             </figure>
           </div>
         </article>
-
-        <article className="sf-card">
-          <div className={styles.cardHead}>
-            <div>
-              <h2 className={styles.cardTitle}>Pre-Normalization 6-Stream Audit</h2>
-              <p className={styles.cardNote}>
-                Support Tier:{" "}
-                <strong className={styles.accentTeal}>{sensorStatusData?.support_tier || "awaiting sample"}</strong>
-              </p>
-            </div>
-          </div>
-
-          <div className="sf-table-wrap">
-            <table className="sf-table">
-              <thead>
-                <tr>
-                  <th>Stream</th>
-                  <th>Health</th>
-                  <th>Sync Grade</th>
-                  <th>Delta ms</th>
-                  <th>Quality</th>
-                  <th>Boundary</th>
-                </tr>
-              </thead>
-              <tbody>
-                {SENSORS.map((sensor) => {
-                  const st = sensorMap[sensor];
-                  return (
-                    <tr key={sensor}>
-                      <td className="sf-mono">{sensor}</td>
-                      <td>
-                        <span className="sf-badge" data-tone={_tone(st?.state)}>
-                          {st?.state || "UNKNOWN"}
-                        </span>
-                      </td>
-                      <td className="sf-mono">{st?.synchrony_grade || "-"}</td>
-                      <td className="sf-mono">{st?.delta_ms != null ? st.delta_ms : "-"}</td>
-                      <td className="sf-mono">{st?.quality != null ? Number(st.quality).toFixed(2) : "-"}</td>
-                      <td>
-                        <span className="sf-badge" data-tone={_tone(st?.telemetry_status)}>
-                          {st?.telemetry_status || "UNAVAILABLE"}
-                        </span>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </article>
       </section>
 
-      {/* Inference Output + Persisted Neon DB History */}
+      {/* Scene Estimates + Uncertainty + Persisted Neon DB Trail */}
       <section className={`${styles.twoColGrid} sf-animate-stagger-3`}>
         <article className={`sf-card ${styles.fullWidthCard}`}>
           <div className={styles.cardHead}>
             <div>
-              <h2 className={styles.cardTitle}>Live Inference Output & Epistemic Provenance</h2>
+              <h2 className={styles.cardTitle}>Calibrated Scene State & Uncertainty Summary</h2>
               <p className={styles.cardNote}>
                 {latestInference
-                  ? `Run ${latestInference.run_id} · ${latestInference.latency_ms} ms · ${latestInference.support_tier}`
-                  : "Trigger Run Calibrated Inference above to verify PyTorch + DB save."}
+                  ? `Run ${latestInference.run_id} · Provenance fields verified in DB: ${latestProvenance?.fields?.length || 0}`
+                  : "Execute Run Calibrated Inference to view structured count-bucket probabilities."}
               </p>
             </div>
-            {latestInference && (
-              <span className="sf-badge" data-tone={_tone(latestInference.decision)}>
-                {latestInference.decision}
-              </span>
-            )}
           </div>
 
-          {latestInference ? (
-            <>
-              {latestInference.abstain_reason && (
-                <div className={styles.abstainBox}>
-                  <strong>Abstention Triggered:</strong> {latestInference.abstain_reason}
-                </div>
-              )}
-              <div className={styles.classGrid}>
-                {Object.entries(sceneState).map(([cls, info]) => (
-                  <div key={cls} className={styles.classItem}>
-                    <div className={styles.classTop}>
-                      <strong>{cls}</strong>
-                      <span className="sf-badge" data-tone={_tone(info.status)}>
-                        {info.status}
-                      </span>
-                    </div>
-                    <div className={styles.classBucket}>
-                      Bucket: <strong className="sf-mono">{info.count_bucket}</strong> · P(present):{" "}
-                      <span className="sf-mono">
-                        {info.presence_prob != null ? Number(info.presence_prob).toFixed(2) : "ABSTAINED"}
-                      </span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-              {latestProvenance && (
-                <div className={styles.provFooter}>
-                  Persisted provenance fields verified in DB: <strong>{latestProvenance.fields?.length || 0}</strong> ·
-                  Entropy: <strong>{latestInference.uncertainty_score}</strong>
-                </div>
-              )}
-            </>
-          ) : (
-            <div className={styles.emptyPanel}>
-              No live inference executed in this browser session yet. Click <strong>Run Calibrated Inference</strong> or{" "}
-              <strong>Verify Zero-Evidence ABSTAIN</strong> above.
-            </div>
-          )}
+          <UncertaintyPanel inference={latestInference} />
 
-          {latestRecovery && (
+          {latestInference ? (
+            <div className={styles.classGrid}>
+              {Object.entries(sceneState).map(([cls, info]) => (
+                <SceneStateCard key={cls} classNameLabel={cls} entry={info} />
+              ))}
+            </div>
+          ) : null}
+
+          {latestRecovery ? (
             <div className={styles.recoveryBox}>
               <strong>Recovery Simulation ({latestRecovery.sim_id}):</strong> {latestRecovery.faulty_sensor}{" "}
               {latestRecovery.fault_mode} outage [{latestRecovery.outage_start}, {latestRecovery.outage_end}) → recovered
               in <strong>{latestRecovery.recovered_steps ?? "N/A"}</strong> steps ({latestRecovery.total_latency_ms}{" "}
               ms)
             </div>
-          )}
+          ) : null}
         </article>
 
         <article className={`sf-card ${styles.fullWidthCard}`}>

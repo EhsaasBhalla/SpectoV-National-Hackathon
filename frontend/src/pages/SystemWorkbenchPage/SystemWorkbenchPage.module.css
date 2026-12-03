@@ -7,6 +7,7 @@
 .root > *,
 .header > *,
 .kpiGrid > *,
+.constellationGrid > *,
 .twoColGrid > * {
   min-width: 0;
 }
@@ -85,7 +86,7 @@
   margin-top: 0.35rem;
   color: var(--sf-muted);
   font-family: var(--font-mono);
-  font-size: 0.62rem;
+  font-size: 0.6rem;
   line-height: 1.45;
   overflow-wrap: anywhere;
 }
@@ -118,6 +119,24 @@
   flex: 1 1 18rem;
 }
 
+.constellationGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.15fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.meterWrap {
+  margin-bottom: 1rem;
+  padding: 0.5rem 0;
+}
+
+.railGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
 .twoColGrid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -145,6 +164,13 @@
   color: var(--sf-muted);
   font-family: var(--font-mono);
   font-size: 0.62rem;
+}
+
+.syncTable {
+  border: 1px solid var(--sf-line);
+  border-radius: 0.5rem;
+  background: var(--sf-surface-muted);
+  overflow: hidden;
 }
 
 .mediaGrid {
@@ -190,48 +216,16 @@
   font-size: 0.75rem;
 }
 
-.abstainBox {
-  margin-bottom: 0.8rem;
-  padding: 0.7rem 0.85rem;
-  border: 1px solid color-mix(in oklab, var(--sf-coral) 45%, var(--sf-line));
-  border-radius: 0.45rem;
-  background: color-mix(in oklab, var(--sf-coral) 8%, var(--sf-surface-muted));
-  color: var(--sf-ink);
-  font-size: 0.75rem;
-}
-
 .classGrid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.65rem;
+  gap: 0.75rem;
+  margin-top: 0.9rem;
 }
 
-.classItem {
-  padding: 0.7rem 0.8rem;
-  border: 1px solid var(--sf-line);
-  border-radius: 0.45rem;
-  background: var(--sf-surface-muted);
-}
-
-.classTop {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  color: var(--sf-ink);
-  font-size: 0.82rem;
-}
-
-.classBucket {
-  margin-top: 0.4rem;
-  color: var(--sf-ink-soft);
-  font-size: 0.72rem;
-}
-
-.provFooter,
 .recoveryBox {
-  margin-top: 0.85rem;
-  padding: 0.65rem 0.8rem;
+  margin-top: 0.9rem;
+  padding: 0.68rem 0.85rem;
   border: 1px solid var(--sf-line);
   border-radius: 0.45rem;
   background: var(--sf-surface-muted);
@@ -250,21 +244,22 @@
   line-height: 1.55;
 }
 
-@media (max-width: 1120px) {
+@media (max-width: 1180px) {
   .kpiGrid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .twoColGrid,
-  .classGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+  .constellationGrid,
   .twoColGrid {
     grid-template-columns: 1fr;
+  }
+  .classGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @media (max-width: 640px) {
   .kpiGrid,
+  .railGrid,
   .mediaGrid,
   .classGrid {
     grid-template-columns: 1fr;

@@ -1,0 +1,124 @@
+.card {
+  width: 100%;
+  min-width: 0;
+  display: grid;
+  gap: 0.65rem;
+  padding: 0.85rem;
+  border: 1px solid var(--sf-line);
+  border-radius: 0.5rem;
+  background: var(--sf-surface-muted);
+  color: var(--sf-ink);
+  text-align: left;
+  transition: border-color 180ms ease, background-color 180ms ease, transform 180ms ease;
+}
+
+button.card {
+  cursor: pointer;
+}
+
+button.card:hover {
+  border-color: var(--sensor-c);
+  transform: translateY(-1px);
+}
+
+.card[data-selected="true"] {
+  border-color: var(--sensor-c);
+  background: color-mix(in oklab, var(--sensor-c) 8%, var(--sf-raised));
+}
+
+.card[data-state="missing"] {
+  border-style: dashed;
+  opacity: 0.82;
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.nameGroup {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.swatch {
+  width: 0.5rem;
+  height: 0.5rem;
+  flex: 0 0 auto;
+  border-radius: 0.14rem;
+  background: var(--sensor-c);
+}
+
+.name {
+  overflow: hidden;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.4rem;
+  font-family: var(--font-mono);
+}
+
+.metricLabel {
+  display: block;
+  color: var(--sf-muted);
+  font-size: 0.52rem;
+  text-transform: uppercase;
+}
+
+.metricVal {
+  color: var(--sf-ink-soft);
+  font-size: 0.64rem;
+}
+
+.qualityRow {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.track {
+  flex: 1;
+  height: 5px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--sf-line);
+}
+
+.fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--sensor-c);
+  transition: width 320ms var(--ease-out-expo);
+}
+
+.qualityText {
+  color: var(--sf-ink-soft);
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.reason {
+  overflow: hidden;
+  color: var(--sf-muted);
+  font-family: var(--font-mono);
+  font-size: 0.55rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

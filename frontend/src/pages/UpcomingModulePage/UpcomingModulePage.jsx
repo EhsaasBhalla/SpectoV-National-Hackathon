@@ -29,9 +29,9 @@ export function UpcomingModulePage({ title, endpointHint, summary }) {
       </div>
 
       <div className={styles.actions}>
-        <Link to="/" className="sf-btn-primary">
+        <Link to="/overview" className="sf-btn-primary">
           <ArrowLeft size={15} />
-          <span>Return to Live Workbench</span>
+          <span>Return to Overview Console</span>
         </Link>
       </div>
     </section>

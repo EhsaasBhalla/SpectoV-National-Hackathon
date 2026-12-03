@@ -1,0 +1,42 @@
+.badge {
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  gap: 0.34rem;
+  padding: 0.24rem 0.48rem;
+  border: 1px solid color-mix(in oklab, currentColor 28%, transparent);
+  border-radius: 0.32rem;
+  font-family: var(--font-mono);
+  font-size: 0.57rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 1.2;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.badge[data-kind="observed"] {
+  background: color-mix(in oklab, var(--sf-teal) 10%, transparent);
+  color: var(--sf-teal);
+}
+
+.badge[data-kind="inferred"] {
+  background: color-mix(in oklab, var(--sf-blue) 11%, transparent);
+  color: var(--sf-blue);
+}
+
+.badge[data-kind="uncertain"],
+.badge[data-kind="stale"] {
+  background: color-mix(in oklab, var(--sf-brass) 11%, transparent);
+  color: var(--sf-brass);
+}
+
+.badge[data-kind="abstained"] {
+  background: color-mix(in oklab, var(--sf-coral) 13%, transparent);
+  color: var(--sf-coral);
+}
+
+.badge[data-kind="unavailable"] {
+  background: color-mix(in oklab, var(--sf-missing) 9%, transparent);
+  color: var(--sf-muted);
+}

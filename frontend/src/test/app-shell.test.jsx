@@ -22,7 +22,7 @@ function _walkFiles(dir) {
   return out;
 }
 
-describe("INFERA Phase 5 frontend scaffold & live integration client", () => {
+describe("INFERA Phase 6 frontend shell, telemetry primitives, Landing & Login", () => {
   afterEach(() => {
     vi.restoreAllMocks();
     window.sessionStorage.clear();
@@ -47,7 +47,38 @@ describe("INFERA Phase 5 frontend scaffold & live integration client", () => {
     expect(err.status).toBe(401);
   });
 
-  it("connects to Flask API health, drives, samples, sensor-status, and DB runs cleanly", async () => {
+  it("renders interactive LandingPage with local SensorConstellation cycle and self-contained graphics", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify({ api_ready: false }), { status: 200 })),
+    );
+
+    const router = createMemoryRouter(routesConfig, { initialEntries: ["/"] });
+    render(<App router={router} />);
+
+    expect(screen.getByText(/What happens when a sensor goes silent\?/i)).toBeInTheDocument();
+    expect(screen.getByText("Current implementation")).toBeInTheDocument();
+
+    const lidarNode = screen.getByRole("button", { name: /Cycle simulated state of LiDAR/i });
+    fireEvent.click(lidarNode);
+    expect(screen.getByRole("button", { name: /Cycle simulated state of LiDAR/i })).toHaveAttribute("data-state", "missing");
+  });
+
+  it("renders split-panel LoginPage without checking or persisting secrets", () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify({ api_ready: false }), { status: 200 })),
+    );
+
+    const router = createMemoryRouter(routesConfig, { initialEntries: ["/login"] });
+    render(<App router={router} />);
+
+    expect(screen.getByRole("heading", { name: /Enter the observatory\./i })).toBeInTheDocument();
+    expect(screen.getByText(/One core\. Changing evidence\./i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Enter Console/i })).toBeInTheDocument();
+  });
+
+  it("renders Overview telemetry primitives (Constellation, IntegrityMeter, SceneStateCard, UncertaintyPanel, MissionTracker)", async () => {
     const mockFetch = vi.fn(async (url, init) => {
       const target = String(url);
       const method = init?.method || "GET";
@@ -83,10 +114,24 @@ describe("INFERA Phase 5 frontend scaffold & live integration client", () => {
         });
       }
       if (target.includes("/sensor-status")) {
+        const st = (s) => ({
+          state: "HEALTHY",
+          available: true,
+          synchrony_grade: "EXACT",
+          delta_ms: 4,
+          quality: 0.92,
+          telemetry_status: "OBSERVED",
+          reason: "ok",
+        });
         return jsonOk({
           support_tier: "exact_six",
           sensor_status: {
-            rgb: { state: "HEALTHY", synchrony_grade: "EXACT", delta_ms: 4, quality: 0.92, telemetry_status: "OBSERVED" },
+            rgb: st("rgb"),
+            thermal: st("thermal"),
+            lidar: st("lidar"),
+            radar_cmht: st("radar_cmht"),
+            imu: st("imu"),
+            gps: st("gps"),
           },
         });
       }
@@ -110,10 +155,19 @@ describe("INFERA Phase 5 frontend scaffold & live integration client", () => {
           sample_id: "drive_dusk_clear_0_test_0000",
           decision: "ESTIMATE",
           support_tier: "exact_six",
+          calibration_ref: "cal-v1:T=1.0",
+          mode: "accuracy_first",
           uncertainty_score: 0.28,
           latency_ms: 8.1,
           scene_state: {
-            Car: { count_bucket: "1", presence_prob: 0.89, status: "INFERRED" },
+            Car: {
+              count_bucket: "1",
+              presence_prob: 0.89,
+              bucket_probs: { "0": 0.11, "1": 0.72, "2+": 0.17 },
+              status: "INFERRED",
+              uncertainty: "LOW",
+              sources: ["rgb", "lidar"],
+            },
           },
         });
       }
@@ -125,22 +179,25 @@ describe("INFERA Phase 5 frontend scaffold & live integration client", () => {
 
     vi.stubGlobal("fetch", mockFetch);
 
-    const router = createMemoryRouter(routesConfig, { initialEntries: ["/"] });
+    const router = createMemoryRouter(routesConfig, { initialEntries: ["/overview"] });
     render(<App router={router} />);
 
     await waitFor(() => {
       expect(screen.getByText("API + DB READY")).toBeInTheDocument();
+      expect(screen.getByText("ALL REQUESTED")).toBeInTheDocument();
     });
     expect(screen.getByText("POSTGRES")).toBeInTheDocument();
     expect(screen.getByText("run_persisted_1")).toBeInTheDocument();
+    expect(screen.getByText(/LVL /i)).toBeInTheDocument();
 
     const runBtn = screen.getByRole("button", { name: /Run Calibrated Inference/i });
     await waitFor(() => expect(runBtn).toBeEnabled());
     fireEvent.click(runBtn);
 
     await waitFor(() => {
-      expect(screen.getByText(/Persisted provenance fields verified in DB/i)).toBeInTheDocument();
+      expect(screen.getByText(/Calibrated Scene Entropy/i)).toBeInTheDocument();
     });
+    expect(screen.getByText(/72%/)).toBeInTheDocument();
   });
 
   it("attaches X-Admin-Token only on admin actions and builds preview/recovery/eval calls cleanly", async () => {
@@ -170,7 +227,7 @@ describe("INFERA Phase 5 frontend scaffold & live integration client", () => {
     expect(calls[2].headers.get("X-Admin-Token")).toBe("ops-secret-token");
   });
 
-  it("renders offline alert banner cleanly when backend is unreachable", async () => {
+  it("renders offline alert banner cleanly on /overview when backend is unreachable", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => {
@@ -178,7 +235,7 @@ describe("INFERA Phase 5 frontend scaffold & live integration client", () => {
       }),
     );
 
-    const router = createMemoryRouter(routesConfig, { initialEntries: ["/"] });
+    const router = createMemoryRouter(routesConfig, { initialEntries: ["/overview"] });
     render(<App router={router} />);
 
     await waitFor(() => {

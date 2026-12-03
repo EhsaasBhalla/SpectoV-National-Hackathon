@@ -1,0 +1,298 @@
+.wrap {
+  width: 100%;
+}
+
+.constellation {
+  position: relative;
+  width: 100%;
+  max-width: 500px;
+  aspect-ratio: 1;
+  margin: 0 auto;
+}
+
+.svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.grid > line {
+  stroke: color-mix(in oklab, var(--sf-line) 45%, transparent);
+  stroke-width: 0.7;
+}
+
+.tick {
+  stroke: var(--sf-line-strong);
+  stroke-width: 1;
+}
+
+.orbit {
+  fill: none;
+  stroke: var(--sf-line);
+  stroke-width: 0.8;
+  stroke-dasharray: 2 7;
+}
+
+.signalPath {
+  --state: var(--sf-missing);
+  fill: none;
+  stroke: var(--state);
+  stroke-width: 1.35;
+  stroke-dasharray: 2 8;
+  opacity: 0.78;
+  transition: opacity 240ms ease, stroke 240ms ease;
+}
+
+.signalPath[data-state="healthy"] {
+  --state: var(--sf-healthy);
+  stroke-dasharray: 4 9;
+  animation: sf-signal-flow 2.8s linear infinite;
+}
+
+.signalPath[data-state="degraded"] {
+  --state: var(--sf-degraded);
+  stroke-dasharray: 2 12;
+  animation: sf-signal-flow 5s linear infinite;
+}
+
+.signalPath[data-state="stale"] {
+  --state: var(--sf-stale);
+  stroke-dasharray: 1 11;
+  opacity: 0.52;
+}
+
+.signalPath[data-state="malformed"] {
+  --state: var(--sf-malformed);
+  stroke-dasharray: 8 5 1 5;
+}
+
+.signalPath[data-state="unsynced"] {
+  --state: var(--sf-unsynced);
+  stroke-dasharray: 7 7;
+  opacity: 0.62;
+}
+
+.signalPath[data-state="recovering"] {
+  --state: var(--sf-recovering);
+  stroke-dasharray: 3 10;
+  animation: sf-signal-flow 4s linear infinite reverse;
+}
+
+.signalPath[data-state="missing"],
+.signalPath[data-state="unknown"] {
+  opacity: 0.2;
+  stroke-dasharray: 1 15;
+}
+
+.coreArc {
+  fill: none;
+  stroke: var(--sf-teal);
+  stroke-width: 1.1;
+  stroke-dasharray: 3 10;
+  opacity: 0.58;
+  transform-origin: center;
+  transform-box: view-box;
+  animation: sf-core-rotate 24s linear infinite;
+}
+
+.coreHex {
+  fill: color-mix(in oklab, var(--sf-teal) 5%, var(--sf-surface-muted));
+  stroke: var(--sf-teal);
+  stroke-width: 1.25;
+}
+
+.coreHexInner {
+  fill: color-mix(in oklab, var(--sf-blue) 4%, var(--sf-surface-muted));
+  stroke: var(--sf-blue);
+  stroke-width: 0.85;
+  opacity: 0.75;
+}
+
+.coreDot {
+  fill: var(--sf-teal);
+}
+
+.coreSatellite {
+  fill: var(--sf-blue);
+}
+
+.coreTitle {
+  fill: var(--sf-ink);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 1.4px;
+}
+
+.coreSubtitle {
+  fill: var(--sf-muted);
+  font-family: var(--font-mono);
+  font-size: 6px;
+  letter-spacing: 0.8px;
+}
+
+.node {
+  --state: var(--sf-missing);
+  position: absolute;
+  min-width: 92px;
+  display: grid;
+  gap: 0.26rem;
+  padding: 0.48rem 0.58rem;
+  transform: translate(-50%, -50%);
+  border: 1px solid color-mix(in oklab, var(--c) 68%, var(--sf-line));
+  border-radius: 0.48rem;
+  background: color-mix(in oklab, var(--sf-raised) 96%, transparent);
+  color: var(--sf-ink);
+  font-family: var(--font-mono);
+  text-align: left;
+  box-shadow: 0 8px 22px -14px oklch(0 0 0 / 0.95);
+  transition: border-color 180ms ease, opacity 180ms ease, transform 180ms ease;
+}
+
+button.node {
+  cursor: pointer;
+}
+
+button.node:hover {
+  transform: translate(-50%, -50%) scale(1.05);
+  border-color: var(--c);
+}
+
+.node[data-focus="true"] {
+  outline: 2px solid var(--c);
+  outline-offset: 2px;
+}
+
+.nodeTop {
+  display: flex;
+  align-items: center;
+  gap: 0.36rem;
+  color: var(--c);
+}
+
+.nodeLabel {
+  color: var(--sf-ink);
+  font-size: 0.65rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+
+.nodeState {
+  display: flex;
+  align-items: center;
+  gap: 0.28rem;
+  color: var(--state);
+  font-size: 0.52rem;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.node[data-state="healthy"],
+.stateBadge[data-state="healthy"] {
+  --state: var(--sf-healthy);
+}
+
+.node[data-state="degraded"],
+.stateBadge[data-state="degraded"] {
+  --state: var(--sf-degraded);
+}
+
+.node[data-state="missing"],
+.stateBadge[data-state="missing"] {
+  --state: var(--sf-missing);
+}
+
+.node[data-state="missing"] {
+  border-style: dashed;
+  opacity: 0.7;
+}
+
+.node[data-state="stale"],
+.stateBadge[data-state="stale"] {
+  --state: var(--sf-stale);
+}
+
+.node[data-state="malformed"],
+.stateBadge[data-state="malformed"] {
+  --state: var(--sf-malformed);
+}
+
+.node[data-state="unsynced"],
+.stateBadge[data-state="unsynced"] {
+  --state: var(--sf-unsynced);
+}
+
+.node[data-state="unsynced"] {
+  border-style: dashed;
+}
+
+.node[data-state="recovering"],
+.stateBadge[data-state="recovering"] {
+  --state: var(--sf-recovering);
+}
+
+.node[data-state="unknown"],
+.stateBadge[data-state="unknown"] {
+  --state: var(--sf-muted);
+}
+
+.legend {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  margin-top: 0.4rem;
+}
+
+.legendStates {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.4rem;
+}
+
+.stateBadge {
+  --state: var(--sf-missing);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.22rem 0.42rem;
+  border: 1px solid color-mix(in oklab, var(--state) 32%, transparent);
+  border-radius: 0.28rem;
+  background: color-mix(in oklab, var(--state) 8%, transparent);
+  color: var(--state);
+  font-family: var(--font-mono);
+  font-size: 0.55rem;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.legendNote {
+  margin: 0;
+  color: var(--sf-muted);
+  font-family: var(--font-mono);
+  font-size: 0.56rem;
+  line-height: 1.5;
+  text-align: center;
+}
+
+@media (max-width: 560px) {
+  .node {
+    min-width: 74px;
+    padding: 0.34rem 0.4rem;
+  }
+  .nodeLabel {
+    font-size: 0.55rem;
+  }
+  .nodeState {
+    font-size: 0.44rem;
+  }
+  .coreTitle {
+    font-size: 8px;
+  }
+  .coreSubtitle {
+    font-size: 5px;
+  }
+}

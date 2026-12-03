@@ -16,8 +16,8 @@
   height: 100vh;
   display: flex;
   flex-direction: column;
-  gap: 1.4rem;
-  padding: 1.35rem 0.9rem 1rem;
+  gap: 1.1rem;
+  padding: 1.25rem 0.85rem 0.95rem;
   overflow-y: auto;
   border-right: 1px solid var(--sf-line);
   background: color-mix(in oklab, var(--sf-surface-muted) 97%, transparent);
@@ -27,53 +27,13 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
+  gap: 0.65rem;
 }
 
 .brandLink {
-  display: flex;
   min-width: 0;
-  align-items: center;
-  gap: 0.72rem;
   color: inherit;
   text-decoration: none;
-}
-
-.brandMark {
-  width: 2.2rem;
-  height: 2.2rem;
-  flex: 0 0 auto;
-  display: grid;
-  place-items: center;
-  border: 1px solid color-mix(in oklab, var(--sf-teal) 42%, var(--sf-line));
-  border-radius: 0.55rem;
-  background: color-mix(in oklab, var(--sf-teal) 8%, var(--sf-surface-muted));
-  color: var(--sf-teal);
-}
-
-.brandCopy {
-  min-width: 0;
-  display: grid;
-  gap: 0.18rem;
-}
-
-.brandName {
-  color: var(--sf-ink);
-  font-size: 1rem;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  line-height: 1;
-}
-
-.brandSubtitle {
-  overflow: hidden;
-  color: var(--sf-muted);
-  font-family: var(--font-mono);
-  font-size: 0.54rem;
-  letter-spacing: 0.03em;
-  text-overflow: ellipsis;
-  text-transform: uppercase;
-  white-space: nowrap;
 }
 
 .mobileMenuBtn {
@@ -95,7 +55,7 @@
   padding: 0 0.65rem;
   color: var(--sf-muted);
   font-family: var(--font-mono);
-  font-size: 0.6rem;
+  font-size: 0.58rem;
   font-weight: 500;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -103,20 +63,20 @@
 
 .sideNav {
   display: grid;
-  gap: 0.25rem;
+  gap: 0.22rem;
 }
 
 .navLink {
   position: relative;
   display: flex;
-  min-height: 2.45rem;
+  min-height: 2.38rem;
   align-items: center;
-  gap: 0.7rem;
-  padding: 0 0.75rem;
+  gap: 0.68rem;
+  padding: 0 0.72rem;
   border: 1px solid transparent;
   border-radius: 0.48rem;
   color: var(--sf-ink-soft);
-  font-size: 0.8rem;
+  font-size: 0.79rem;
   text-decoration: none;
   transition: border-color 160ms ease, background-color 160ms ease, color 160ms ease;
 }
@@ -151,15 +111,18 @@
   color: var(--sf-teal);
 }
 
-.sideFoot {
+.missionWrap {
   margin-top: auto;
+}
+
+.sideFoot {
   display: grid;
-  gap: 0.35rem;
-  padding: 0.85rem 0.65rem 0;
+  gap: 0.45rem;
+  padding: 0.75rem 0.6rem 0;
   border-top: 1px solid var(--sf-line);
   color: var(--sf-muted);
   font-family: var(--font-mono);
-  font-size: 0.56rem;
+  font-size: 0.55rem;
   letter-spacing: 0.04em;
 }
 
@@ -173,11 +136,22 @@
   color: var(--sf-ink-soft);
 }
 
-.tagline {
-  margin: 0.25rem 0 0;
+.footLinks {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.footLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
   color: var(--sf-teal);
-  font-size: 0.56rem;
-  line-height: 1.45;
+  text-decoration: none;
+}
+
+.footLink:hover {
+  text-decoration: underline;
 }
 
 .main {
@@ -218,7 +192,7 @@
   overflow: hidden;
   color: var(--sf-ink-soft);
   font-family: var(--font-mono);
-  font-size: 0.7rem;
+  font-size: 0.69rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -226,38 +200,7 @@
 .topbarRight {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-}
-
-.statusPill {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.48rem;
-  padding: 0.35rem 0.65rem;
-  border: 1px solid var(--sf-line);
-  border-radius: 999px;
-  background: var(--sf-surface-muted);
-  color: var(--sf-muted);
-  font-family: var(--font-mono);
-  font-size: 0.6rem;
-  letter-spacing: 0.05em;
-  white-space: nowrap;
-}
-
-.statusPill[data-connected="true"] {
-  border-color: color-mix(in oklab, var(--sf-healthy) 42%, var(--sf-line));
-  color: var(--sf-ink-soft);
-}
-
-.statusLight {
-  width: 0.45rem;
-  height: 0.45rem;
-  border-radius: 50%;
-  background: var(--sf-missing);
-}
-
-.statusPill[data-connected="true"] .statusLight {
-  background: var(--sf-healthy);
+  gap: 0.7rem;
 }
 
 .spinning {
@@ -290,14 +233,13 @@
   }
 
   .navBlock,
+  .missionWrap,
   .sideFoot {
     display: none;
   }
 
-  .sidebar[data-open="true"] .navBlock {
-    display: grid;
-  }
-
+  .sidebar[data-open="true"] .navBlock,
+  .sidebar[data-open="true"] .missionWrap,
   .sidebar[data-open="true"] .sideFoot {
     display: grid;
   }

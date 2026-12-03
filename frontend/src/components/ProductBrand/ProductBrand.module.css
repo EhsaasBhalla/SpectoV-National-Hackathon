@@ -1,0 +1,48 @@
+.brand {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.72rem;
+}
+
+.mark {
+  width: 2.25rem;
+  height: 2.25rem;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  border: 1px solid color-mix(in oklab, var(--sf-teal) 44%, var(--sf-line));
+  border-radius: 0.55rem;
+  background: color-mix(in oklab, var(--sf-teal) 8%, var(--sf-surface-muted));
+  color: var(--sf-teal);
+}
+
+.markCompact {
+  width: 2rem;
+  height: 2rem;
+}
+
+.copy {
+  min-width: 0;
+  display: grid;
+  gap: 0.18rem;
+}
+
+.name {
+  color: var(--sf-ink);
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  line-height: 1;
+}
+
+.subtitle {
+  overflow: hidden;
+  color: var(--sf-muted);
+  font-family: var(--font-mono);
+  font-size: 0.55rem;
+  letter-spacing: 0.04em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}

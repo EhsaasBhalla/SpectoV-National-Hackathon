@@ -1,0 +1,91 @@
+.box {
+  padding: 0.78rem;
+  border: 1px solid var(--sf-line);
+  border-radius: 0.55rem;
+  background: var(--sf-surface-muted);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+}
+
+.level {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: var(--sf-brass);
+  font-weight: 600;
+}
+
+.xp {
+  color: var(--sf-muted);
+}
+
+.bar {
+  height: 3px;
+  margin: 0.55rem 0 0.7rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--sf-line);
+}
+
+.barFill {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--sf-teal), var(--sf-blue));
+  transition: width 380ms var(--ease-out-expo);
+}
+
+.list {
+  display: grid;
+  gap: 0.38rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--sf-ink-soft);
+  font-size: 0.64rem;
+}
+
+.check {
+  width: 14px;
+  height: 14px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--sf-line-strong);
+  border-radius: 0.25rem;
+  color: var(--sf-canvas);
+}
+
+.item[data-done="true"] .check {
+  border-color: var(--sf-healthy);
+  background: var(--sf-healthy);
+}
+
+.item[data-done="true"] .label {
+  color: var(--sf-muted);
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in oklab, var(--sf-muted) 45%, transparent);
+}
+
+.label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.itemXp {
+  color: var(--sf-brass);
+  font-family: var(--font-mono);
+  font-size: 0.53rem;
+}

@@ -7,6 +7,7 @@ import {
   Eye,
   FlaskConical,
   GitBranch,
+  Home,
   Layers,
   Menu,
   RefreshCw,
@@ -16,10 +17,13 @@ import {
 } from "lucide-react";
 
 import { useInfera } from "../../state/InferaContext.jsx";
+import { MissionTracker } from "../MissionTracker/MissionTracker.jsx";
+import { ModelHealthBadge } from "../ModelHealthBadge/ModelHealthBadge.jsx";
+import { ProductBrand } from "../ProductBrand/ProductBrand.jsx";
 import styles from "./AppShell.module.css";
 
 const NAV_ITEMS = [
-  { to: "/", label: "Workbench Overview", icon: Layers, end: true },
+  { to: "/overview", label: "Overview", icon: Layers, end: true },
   { to: "/sensor-monitor", label: "Sensor Monitor", icon: Eye },
   { to: "/failure-lab", label: "Failure Lab", icon: FlaskConical },
   { to: "/provenance", label: "Provenance", icon: GitBranch },
@@ -31,7 +35,7 @@ const NAV_ITEMS = [
 
 export function AppShell() {
   const [mobileOpen, setMobileOpen] = useState(false);
-  const { health, selectedDriveId, selectedSampleId, connected, loading, refreshConnection } = useInfera();
+  const { health, selectedDriveId, selectedSampleId, connected, loading, missions, refreshConnection } = useInfera();
 
   const activeModel = health?.active_model;
   const dbMode = health?.database?.mode || "connecting";
@@ -42,17 +46,8 @@ export function AppShell() {
     <div className={styles.shell}>
       <aside className={styles.sidebar} data-open={mobileOpen ? "true" : "false"} aria-label="INFERA navigation">
         <div className={styles.sidebarTop}>
-          <NavLink to="/" className={styles.brandLink} onClick={() => setMobileOpen(false)}>
-            <div className={styles.brandMark} aria-hidden="true">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-                <polygon points="12,2 21,7 21,17 12,22 3,17 3,7" stroke="currentColor" strokeWidth="1.8" />
-                <circle cx="12" cy="12" r="3" fill="currentColor" />
-              </svg>
-            </div>
-            <div className={styles.brandCopy}>
-              <span className={styles.brandName}>INFERA</span>
-              <span className={styles.brandSubtitle}>SenseFusion · SNH-AI-04</span>
-            </div>
+          <NavLink to="/" className={styles.brandLink} onClick={() => setMobileOpen(false)} title="Return to Landing">
+            <ProductBrand compact subtitle="SenseFusion · SNH-AI-04" />
           </NavLink>
 
           <button
@@ -81,7 +76,7 @@ export function AppShell() {
                     isActive ? `${styles.navLink} ${styles.navLinkActive}` : styles.navLink
                   }
                 >
-                  <Icon size={16} />
+                  <Icon size={16} aria-hidden="true" />
                   <span>{item.label}</span>
                 </NavLink>
               );
@@ -89,19 +84,26 @@ export function AppShell() {
           </nav>
         </div>
 
+        <div className={styles.missionWrap}>
+          <MissionTracker missions={missions} />
+        </div>
+
         <div className={styles.sideFoot}>
           <div className={styles.footRow}>
-            <Database size={13} />
+            <Database size={13} aria-hidden="true" />
             <span>
-              DB: <strong>{dbConnected ? dbMode : "offline"}</strong>
+              DB: <strong>{dbConnected ? dbMode : "offline"}</strong> · Profile: <strong>{profile}</strong>
             </span>
           </div>
-          <div className={styles.footRow}>
-            <span>
-              Profile: <strong>{profile}</strong>
-            </span>
+          <div className={styles.footLinks}>
+            <NavLink to="/" onClick={() => setMobileOpen(false)} className={styles.footLink}>
+              <Home size={11} aria-hidden="true" />
+              <span>Platform Home</span>
+            </NavLink>
+            <NavLink to="/login" onClick={() => setMobileOpen(false)} className={styles.footLink}>
+              <span>Demo Sign in</span>
+            </NavLink>
           </div>
-          <p className={styles.tagline}>Perception Beyond Sensor Failure.</p>
         </div>
       </aside>
 
@@ -130,13 +132,10 @@ export function AppShell() {
               disabled={loading}
               title="Refresh Flask & DB status"
             >
-              <RefreshCw size={14} className={loading ? styles.spinning : ""} />
+              <RefreshCw size={14} className={loading ? styles.spinning : ""} aria-hidden="true" />
               <span>Sync</span>
             </button>
-            <div className={styles.statusPill} data-connected={connected ? "true" : "false"}>
-              <span className={`${styles.statusLight} ${connected ? "sf-pulse-live" : ""}`} />
-              <span>{connected ? (health?.status === "ok" ? "API + DB READY" : "DEGRADED STANDBY") : "OFFLINE"}</span>
-            </div>
+            <ModelHealthBadge health={health} connected={connected} />
           </div>
         </header>
 

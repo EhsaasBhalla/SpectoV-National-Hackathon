@@ -1,0 +1,98 @@
+/**
+ * Canonical INFERA sensor metadata, alias helpers, and 8-state health taxonomy.
+ */
+
+export const PROJECT_NAME = "INFERA";
+export const CHALLENGE_LABEL = "SenseFusion — SNH-AI-04";
+export const PRODUCT_TAGLINE = "Perception Beyond Sensor Failure.";
+
+export const SENSOR_IDS = ["rgb", "thermal", "lidar", "radar_cmht", "imu", "gps"];
+
+export const SENSOR_LABELS = {
+  rgb: "RGB Camera",
+  thermal: "Thermal IR",
+  lidar: "LiDAR 3D",
+  radar_cmht: "mmWave Radar",
+  radar: "mmWave Radar",
+  imu: "IMU Inertial",
+  gps: "GPS / GNSS",
+};
+
+export const SENSOR_SHORT_LABELS = {
+  rgb: "RGB",
+  thermal: "Thermal",
+  lidar: "LiDAR",
+  radar_cmht: "Radar",
+  radar: "Radar",
+  imu: "IMU",
+  gps: "GPS",
+};
+
+export const SENSOR_VISUAL_STATES = [
+  "healthy",
+  "degraded",
+  "missing",
+  "stale",
+  "malformed",
+  "unsynced",
+  "recovering",
+  "unknown",
+];
+
+export const SENSOR_STATE_LABELS = {
+  healthy: "Healthy",
+  degraded: "Degraded",
+  missing: "Missing",
+  stale: "Stale",
+  malformed: "Malformed",
+  unsynced: "Unsynchronised",
+  recovering: "Recovering",
+  unknown: "Not reported",
+};
+
+const DEMONSTRATION_SEQUENCE = [
+  "healthy",
+  "degraded",
+  "missing",
+  "stale",
+  "unsynced",
+  "malformed",
+  "recovering",
+];
+
+export function canonicalSensorId(id) {
+  const key = String(id || "").trim().toLowerCase();
+  if (key === "radar") return "radar_cmht";
+  if (key === "ir") return "thermal";
+  return key;
+}
+
+export function sensorCssVar(id) {
+  const canon = canonicalSensorId(id);
+  return `var(--sf-sensor-${canon}, var(--sf-teal))`;
+}
+
+export function normalizeSensorState(status) {
+  const value = String(status || "").trim().toLowerCase();
+  if (!value) return "unknown";
+  if (value.includes("unsync")) return "unsynced";
+  if (value.includes("malform") || value.includes("frozen") || value.includes("jump") || value.includes("invalid")) {
+    return "malformed";
+  }
+  if (value.includes("degrad") || value.includes("unreliable")) return "degraded";
+  if (value.includes("stale") || value.includes("outdated")) return "stale";
+  if (value.includes("recover") || value.includes("reconnect")) return "recovering";
+  if (value.includes("missing") || value.includes("unavailable") || value.includes("offline") || value === "off") {
+    return "missing";
+  }
+  if (value.includes("healthy") || value.includes("active") || value === "ok" || value === "online") {
+    return "healthy";
+  }
+  return "unknown";
+}
+
+export function nextDemonstrationState(state) {
+  const norm = normalizeSensorState(state);
+  const idx = DEMONSTRATION_SEQUENCE.indexOf(norm);
+  return DEMONSTRATION_SEQUENCE[(idx + 1) % DEMONSTRATION_SEQUENCE.length] || "healthy";
+}

@@ -1,0 +1,152 @@
+.card {
+  min-width: 0;
+  display: grid;
+  gap: 0.65rem;
+  padding: 0.85rem;
+  border: 1px solid var(--sf-line);
+  border-radius: 0.5rem;
+  background: var(--sf-surface-muted);
+  transition: border-color 180ms ease;
+}
+
+.card[data-abstained="true"] {
+  border-style: dashed;
+  border-color: color-mix(in oklab, var(--sf-coral) 38%, var(--sf-line));
+}
+
+.head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.title {
+  margin: 0;
+  color: var(--sf-ink);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.bucketRow {
+  display: block;
+  margin-top: 0.2rem;
+  color: var(--sf-ink-soft);
+  font-size: 0.68rem;
+}
+
+.presenceBox {
+  display: grid;
+  gap: 0.28rem;
+}
+
+.presenceLabelRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.metaLabel {
+  color: var(--sf-muted);
+  font-family: var(--font-mono);
+  font-size: 0.54rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.presenceVal {
+  color: var(--sf-teal);
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+}
+
+.card[data-abstained="true"] .presenceVal {
+  color: var(--sf-coral);
+}
+
+.presenceTrack {
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--sf-line);
+}
+
+.presenceFill {
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--sf-blue), var(--sf-teal));
+  transition: width 360ms var(--ease-out-expo);
+}
+
+.bucketList {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.bucketItem {
+  display: grid;
+  grid-template-columns: 1.6rem minmax(0, 1fr) 2.4rem;
+  align-items: center;
+  gap: 0.45rem;
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  color: var(--sf-muted);
+}
+
+.bucketItem[data-winner="true"] {
+  color: var(--sf-ink);
+}
+
+.bucketTrack {
+  height: 5px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--sf-line) 70%, transparent);
+}
+
+.bucketFill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--sf-blue);
+  transition: width 340ms var(--ease-out-expo);
+}
+
+.bucketItem[data-winner="true"] .bucketFill {
+  background: var(--sf-teal);
+}
+
+.bucketPct {
+  text-align: right;
+}
+
+.sourcesRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  padding-top: 0.35rem;
+  border-top: 1px solid var(--sf-line);
+}
+
+.sourcePills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.sourceChip {
+  padding: 0.14rem 0.36rem;
+  border: 1px solid var(--sf-line);
+  border-radius: 0.25rem;
+  background: var(--sf-raised);
+  color: var(--sf-ink-soft);
+  font-family: var(--font-mono);
+  font-size: 0.52rem;
+}
+
+.noSource {
+  color: var(--sf-muted);
+  font-family: var(--font-mono);
+  font-size: 0.55rem;
+}
