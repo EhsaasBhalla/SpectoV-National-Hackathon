@@ -1,38 +1,58 @@
 # INFERA — Adaptive Multimodal Intelligence for Missing-Sensor Reconstruction
 
-- **Project:** INFERA
 - **Challenge:** SenseFusion — SNH-AI-04
 - **Tagline:** *Perception Beyond Sensor Failure.*
+
+INFERA detects sensor degradation and synchronization failures (`MISSING`, `DEGRADED`, `STALE`, `MALFORMED`, `UNSYNCED`, `RECOVERING`), fuses remaining reliable evidence with hard-masked learned gates, separates **OBSERVED** telemetry from **INFERRED** estimates, calibrates scene uncertainty, and explicitly **ABSTAINs** when evidence is insufficient.
 
 ---
 
 ## Repository Structure
 
-* [`notebook/INFERA_One_Notebook_Training_Pipeline.ipynb`](notebook/INFERA_One_Notebook_Training_Pipeline.ipynb) — Single resumable Kaggle training, calibration, stress-test, and export pipeline (`Section 00`–`14`) outputting `model_export/`, `evaluation/`, and `replay_bundle/`.
-* [`backend/`](backend/README.md) — Shared PyTorch/sensor-health core (`infera_core/`), W&B & local artifact providers, SHA-256 contract verification, warmup smoke tests, and thread-safe `ModelManager` with offline fallback and rollback.
-* Engineering Specifications:
-  1. [`00_MASTER_IMPLEMENTATION_PROMPT.md`](00_MASTER_IMPLEMENTATION_PROMPT.md) — Engineering brief, roles, and requirements.
-  2. [`01_SYSTEM_ARCHITECTURE_AND_REQUIREMENTS.md`](01_SYSTEM_ARCHITECTURE_AND_REQUIREMENTS.md) — Architecture, synchronization contract, provenance, abstention, and recovery rules.
-  3. [`02_DATASET_SELECTION_AND_AUDIT.md`](02_DATASET_SELECTION_AND_AUDIT.md) — Dataset selection (`CMHT`, optional `RADIATE`, `DENSE`, `MAVD`) and audit rules.
-  4. [`03_SINGLE_KAGGLE_NOTEBOOK_PIPELINE.md`](03_SINGLE_KAGGLE_NOTEBOOK_PIPELINE.md) — Notebook stage map, durable state, and W&B artifacts.
-  5. [`04_TRAINING_EVALUATION_AND_EXPERIMENTS.md`](04_TRAINING_EVALUATION_AND_EXPERIMENTS.md) — Targets, splits, calibration, abstention, and evaluation metrics.
-  6. [`05_BACKEND_FRONTEND_WANDB_MODEL_DELIVERY.md`](05_BACKEND_FRONTEND_WANDB_MODEL_DELIVERY.md) — Artifact delivery, Flask endpoints, React dashboard specification, and switch/rollback tests.
-  7. [`06_MASTER_PROMPT_FOR_IMPLEMENTATION.md`](06_MASTER_PROMPT_FOR_IMPLEMENTATION.md) — Execution rules, coding standards, and delivery checklist.
+```text
+E:\SpectoV\
+  README.md
+  docs/
+    ARCHITECTURE.md                 # System contract, sync rules, & deployment profiles
+  notebook/
+    INFERA_One_Notebook_Training_Pipeline.ipynb
+  backend/
+    infera_core/                    # Enums, PyTorch fusion models, health engine, preprocessing, provenance
+    app/
+      config.py                     # Env config + standard/render_free deploy profile switch
+      db/                           # SQLAlchemy mixins, enums, ORM models, Neon Postgres / SQLite engine & RunStore
+      providers/                    # ModelArtifactProvider (W&B + local)
+      services/                     # Verifier, validator, loader, warmup, ModelManager, Replay, Health, Inf, Rec, Eval
+    scripts/                        # Local dev bundle generator & startup checks
+    tests/                          # Unit & integration test suites (pytest)
+    requirements.txt                # Standard dependencies
+    requirements-render.txt         # CPU-only lightweight dependencies for Render Free (512 MB)
+```
 
 ---
 
-## Backend Quickstart (Local Fixture & Tests)
+## Backend Setup & Verification
 
 ```bash
-python -m pip install -r backend/requirements.txt
-cp backend/.env.example backend/.env
-python backend/scripts/make_dev_bundle.py
-python backend/scripts/verify_local_boot.py
-python -m pytest backend/tests -v
+cd backend
+python -m pip install -r requirements.txt
+cp .env.example .env
+
+# Generate local dev model_export/ and replay_bundle/ into git-ignored local_artifacts/
+python scripts/make_dev_bundle.py
+
+# Verify local boot & W&B offline fallback behavior
+python scripts/verify_local_boot.py
+
+# Run complete unit + database + registry + service test suites
+python -m pytest tests -v
 ```
+
+### Render Free Deployment Switch
+Set `INFERA_DEPLOY_PROFILE=render_free` and install `pip install -r backend/requirements-render.txt` on Render Free (`512 MB RAM`). See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for profile parameters.
 
 ---
 
 ## Credential & Secret Handling
 
-Store `WANDB_API_KEY` only in Kaggle **Add-ons → Secrets** (`WANDB_API_KEY`) for training and in the backend host's secret manager or a git-ignored `backend/.env` file for inference. Never hard-code, print, log, or commit any API key in `.md`, `.py`, `.ipynb`, `.json`, `.env.example`, or frontend `VITE_*` variables. If a key is ever committed to a public repository or exposed in a public artifact, rotate it immediately.
+Store `WANDB_API_KEY` only in Kaggle **Add-ons → Secrets** for notebook training, and store `WANDB_API_KEY`, `DATABASE_URL` (Neon PostgreSQL), and `ADMIN_API_TOKEN` only in your host's secret manager or git-ignored `backend/.env`. Never hard-code or commit any credential in source files, notebooks, `.env.example`, or frontend `VITE_*` variables.

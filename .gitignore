@@ -16,20 +16,24 @@ env/
 *.pem
 *.key
 
-# Runtime caches & generated binary bundles
+# Runtime caches, SQLite local DB, & generated binary bundles
 backend/model_cache/
 backend/local_artifacts/
 model_cache/
 wandb/
 infera_work/
 checkpoints/
+*.db
+*.sqlite
+*.sqlite3
 
 # Frontend build / deps (for upcoming UI work)
 node_modules/
 frontend/dist/
 frontend/.vite/
 
-# Local third-party reference UI clone (not part of app deliverables)
+# Internal prompt drafts & third-party reference UI clone (local-only, never pushed)
+docs_prompts/
 reference/
 
 # OS / IDE clutter
