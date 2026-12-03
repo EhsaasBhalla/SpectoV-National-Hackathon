@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional
 from sqlalchemy import desc, select, func
+from sqlalchemy.orm import selectinload
 
 from app.db.engine import DatabaseEngineManager
 from app.db.models import (
@@ -96,7 +97,9 @@ class RunStore:
         """O(log N) lookup of ordered field provenance records for a run."""
         with self.db.session() as sess:
             run_row = sess.scalar(
-                select(InferenceRunRecord).where(
+                select(InferenceRunRecord)
+                .options(selectinload(InferenceRunRecord.provenance_items))
+                .where(
                     InferenceRunRecord.run_id == run_id,
                     InferenceRunRecord.deleted_at.is_(None),
                 )

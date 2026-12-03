@@ -6,6 +6,7 @@ from flask import Blueprint, g, jsonify, request
 
 from app.extensions import get_container
 from app.middleware.auth import require_admin_auth
+from app.routes._request import parse_json_object
 
 model_bp = Blueprint("models", __name__, url_prefix="/api/v1")
 
@@ -43,9 +44,7 @@ def list_model_audit():
 @require_admin_auth
 def activate_model():
     c = get_container()
-    body = request.get_json(silent=True)
-    if not isinstance(body, dict):
-        return jsonify({"error": "invalid_request", "detail": "Request body must be a JSON object."}), 400
+    body = parse_json_object(allow_empty=False)
 
     artifact_name = str(body.get("artifact_name") or c.settings.wandb.artifact_name).strip()
     reference = str(body.get("reference") or "").strip()

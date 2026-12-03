@@ -32,3 +32,19 @@ INFERA separates offline multimodal training from online failure-resilient servi
 | **Shard / PNG LRU Cache** | 64 shards / 128 previews | 8 shards / 16 previews |
 | **DB Pool Size** | Pool 5 / Overflow 10 | Pool 2 / Overflow 2 |
 | **Recovery Clip Horizon** | Up to 30 frames | Capped at 10 frames per simulation request |
+
+---
+
+## 3. Flask API & Security Boundaries (`backend/app/`)
+
+- **App Factory & WSGI (`app/__init__.py`, `wsgi.py`):** Exposes `create_app()` with environment-driven `AppSettings`, CORS origin filtering, `ServiceContainer` injection, non-crashing `degraded_unloaded` model startup, and Gunicorn compatibility (`gunicorn wsgi:app`).
+- **Blueprints (`app/routes/`):** Clean domain separation under `/api/v1/*` covering `health` (+ root `/` and `/healthz` probes), `datasets`, `presets`, `drives`, `samples`, multimodal shard `preview/{rgb|thermal|lidar|radar|imu|gps}`, `inference`, `runs`, `provenance`, `recovery`, `models`, `admin/models/*`, and `evaluation`.
+- **Admin Security (`app/middleware/auth.py`):** Enforces `AUTH_MODE=token` (`X-Admin-Token` / `Authorization: Bearer` via constant-time `hmac.compare_digest`) and bounded per-client rate limiting (`HTTP 429` + `Retry-After`) without ever exposing secrets or raw filesystem paths.
+
+---
+
+## 4. Frontend Client & Design Architecture (`frontend/src/`)
+
+- **Pure JavaScript + Vanilla CSS Modules:** Zero TypeScript, zero Tailwind CSS, zero shadcn/ui, and zero secrets in `VITE_*` variables.
+- **Obsidian Telemetry System (`styles/tokens.css`, `global.css`, `animations.css`):** Preserves semantic identity colors across all 6 streams (supporting `radar` / `radar_cmht` aliases), 8 runtime sensor states, and `prefers-reduced-motion` accessibility safeguards.
+- **Domain API Layer (`src/api/*.js`) & Shared Context (`src/state/InferaContext.jsx`):** Connects live Flask `/api/v1/*` endpoints, runtime-only `sessionStorage` admin token helpers, and Neon PostgreSQL persisted run history with a fixed-sidebar responsive `AppShell` and `SystemWorkbenchPage`.

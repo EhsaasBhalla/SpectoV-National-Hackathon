@@ -74,6 +74,7 @@ def get_sample_sensor_status(sample_id: str):
             "synchrony_grade": health_info[s]["synchrony_grade"],
             "delta_ms": health_info[s]["delta_ms"],
             "quality": health_info[s]["quality"],
+            "gate_weight": None,
             "reason": health_info[s]["reason"],
             "telemetry_status": classify_telemetry_status(health_info[s]),
         }

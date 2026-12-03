@@ -5,6 +5,7 @@ from __future__ import annotations
 from flask import Blueprint, jsonify, request
 
 from app.extensions import get_container
+from app.routes._request import optional_dict_field, parse_json_object
 from infera_core.enums import InferenceMode
 
 inference_bp = Blueprint("inference", __name__, url_prefix="/api/v1")
@@ -13,15 +14,11 @@ inference_bp = Blueprint("inference", __name__, url_prefix="/api/v1")
 @inference_bp.post("/inference/<sample_id>")
 def run_sample_inference(sample_id: str):
     c = get_container()
-    body = request.get_json(silent=True)
-    if body is None:
-        body = {}
-    if not isinstance(body, dict):
-        return jsonify({"error": "invalid_request", "detail": "Request body must be a JSON object."}), 400
+    body = parse_json_object(allow_empty=True)
 
-    availability_mask = body.get("requested_availability_mask") or body.get("availability_mask")
-    failure_mask = body.get("failure_mask")
-    corruption_preset = body.get("corruption_preset")
+    availability_mask = optional_dict_field(body, "requested_availability_mask", "availability_mask")
+    failure_mask = optional_dict_field(body, "failure_mask")
+    corruption_preset = optional_dict_field(body, "corruption_preset")
     mode = body.get("mode", InferenceMode.ACCURACY_FIRST.value)
     compare_baseline = bool(body.get("compare_baseline", True))
     seed = int(body.get("seed", 42))

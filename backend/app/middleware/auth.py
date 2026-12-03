@@ -91,14 +91,9 @@ def require_admin_auth(fn: Callable):
         expected = auth_cfg.admin_token or ""
         if not presented or not expected or not hmac.compare_digest(presented.encode("utf-8"), expected.encode("utf-8")):
             logger.warning("Rejected unauthorized admin request to %s from %s", request.path, client_ip)
-            container.model_manager._record_audit(
-                action="activate_rejected",
+            container.model_manager.record_security_audit(
                 actor="unauthorized_client",
-                artifact_name=container.settings.wandb.artifact_name,
                 reference=request.path,
-                version=None,
-                status="rejected",
-                source_kind="auth_guard",
                 detail=f"Unauthorized admin attempt on {request.path}",
             )
             return jsonify({"error": "unauthorized", "detail": "Valid X-Admin-Token or Bearer token is required."}), 401

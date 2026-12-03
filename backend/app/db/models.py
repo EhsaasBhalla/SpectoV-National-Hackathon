@@ -63,7 +63,7 @@ class InferenceRunRecord(Base, UUIDPrimaryKeyMixin, TimestampMixin, SoftDeleteMi
     provenance_items: Mapped[List["ProvenanceRecord"]] = relationship(
         back_populates="run",
         cascade="all, delete-orphan",
-        lazy="selectin",
+        lazy="select",
     )
 
 

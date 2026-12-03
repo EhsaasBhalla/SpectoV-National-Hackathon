@@ -12,7 +12,7 @@ from app.config import ConfigurationError, mask_database_url
 from app.providers.base import ArtifactRefRejectedError, ArtifactResolutionError
 from app.routes.dataset_routes import dataset_bp
 from app.routes.evaluation_routes import evaluation_bp
-from app.routes.health_routes import health_bp
+from app.routes.health_routes import health_bp, root_probe_bp
 from app.routes.inference_routes import inference_bp
 from app.routes.model_routes import model_bp
 from app.routes.recovery_routes import recovery_bp
@@ -46,8 +46,9 @@ _ERROR_TABLE: Tuple[Tuple[Type[Exception], int, str], ...] = (
 
 
 def register_blueprints(app: Flask) -> None:
-    """Attach all /api/v1 blueprints and centralized exception handlers."""
+    """Attach root health probes, all /api/v1 blueprints, and centralized exception handlers."""
     for bp in (
+        root_probe_bp,
         health_bp,
         dataset_bp,
         sample_bp,

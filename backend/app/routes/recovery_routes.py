@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, jsonify
 
 from app.extensions import get_container
+from app.routes._request import parse_json_object
 
 recovery_bp = Blueprint("recovery", __name__, url_prefix="/api/v1")
 
@@ -12,9 +13,7 @@ recovery_bp = Blueprint("recovery", __name__, url_prefix="/api/v1")
 @recovery_bp.post("/recovery/simulate")
 def simulate_recovery():
     c = get_container()
-    body = request.get_json(silent=True) or {}
-    if not isinstance(body, dict):
-        return jsonify({"error": "invalid_request", "detail": "Request body must be a JSON object."}), 400
+    body = parse_json_object(allow_empty=True)
 
     res = c.recovery_service.simulate(
         faulty_sensor=body.get("faulty_sensor", "rgb"),

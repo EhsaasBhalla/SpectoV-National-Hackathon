@@ -8,6 +8,21 @@ from app.extensions import get_container
 from infera_core.constants import CHALLENGE_LABEL, PROJECT_NAME, TAGLINE
 
 health_bp = Blueprint("health", __name__, url_prefix="/api/v1")
+root_probe_bp = Blueprint("root_probe", __name__)
+
+
+@root_probe_bp.get("/")
+@root_probe_bp.get("/healthz")
+def root_health_probe():
+    c = get_container()
+    return jsonify(
+        {
+            "service": PROJECT_NAME,
+            "status": "ok" if (c.model_manager.is_ready() and c.db_manager.health_check()["connected"]) else "degraded",
+            "api_ready": True,
+            "deploy_profile": c.settings.budget.profile.value,
+        }
+    )
 
 
 @health_bp.get("/health")

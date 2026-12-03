@@ -7,6 +7,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../app/App.jsx";
 import { routesConfig } from "../app/router.jsx";
 import { InferaApiError, getAdminToken, setAdminToken } from "../api/client.js";
+import { fetchEvaluation } from "../api/evaluation.js";
+import { activateModel } from "../api/models.js";
+import { simulateRecovery } from "../api/recovery.js";
+import { getSamplePreviewUrl } from "../api/samples.js";
 
 function _walkFiles(dir) {
   const out = [];
@@ -137,5 +141,64 @@ describe("INFERA Phase 5 frontend scaffold & live integration client", () => {
     await waitFor(() => {
       expect(screen.getByText(/Persisted provenance fields verified in DB/i)).toBeInTheDocument();
     });
+  });
+
+  it("attaches X-Admin-Token only on admin actions and builds preview/recovery/eval calls cleanly", async () => {
+    setAdminToken("ops-secret-token");
+    const calls = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url, init) => {
+        calls.push({ url: String(url), headers: init?.headers });
+        return new Response(JSON.stringify({ ok: true }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }),
+    );
+
+    expect(getSamplePreviewUrl("s1", "rgb", { corruptionType: "blur", severity: 3 })).toContain(
+      "/api/v1/samples/s1/preview/rgb?corruption_type=blur&severity=3",
+    );
+
+    await fetchEvaluation();
+    await simulateRecovery({ faulty_sensor: "rgb" });
+    await activateModel({ reference: "production" });
+
+    expect(calls[0].headers.get("X-Admin-Token")).toBeNull();
+    expect(calls[1].headers.get("X-Admin-Token")).toBeNull();
+    expect(calls[2].headers.get("X-Admin-Token")).toBe("ops-secret-token");
+  });
+
+  it("renders offline alert banner cleanly when backend is unreachable", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new TypeError("Failed to fetch");
+      }),
+    );
+
+    const router = createMemoryRouter(routesConfig, { initialEntries: ["/"] });
+    render(<App router={router} />);
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent(/could not be reached/i);
+    });
+    expect(screen.getAllByText("OFFLINE").length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("renders upcoming module route cleanly via router", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify({ status: "ok", api_ready: true }), { status: 200 })),
+    );
+
+    const router = createMemoryRouter(routesConfig, { initialEntries: ["/recovery"] });
+    render(<App router={router} />);
+
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: "Recovery Timeline" })).toBeInTheDocument();
+    });
+    expect(screen.getByText(/POST \/api\/v1\/recovery\/simulate/i)).toBeInTheDocument();
   });
 });

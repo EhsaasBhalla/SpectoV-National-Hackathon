@@ -245,6 +245,20 @@ class ModelManager:
         with self._lock:
             return list(self._audit_log)
 
+    def record_security_audit(self, actor: str, reference: str, detail: str) -> None:
+        """Public hook for auth/middleware layers to record rejected administrative attempts."""
+        with self._lock:
+            self._record_audit(
+                action=AuditAction.ACTIVATE_REJECTED.value,
+                actor=actor,
+                artifact_name=self.settings.wandb.artifact_name,
+                reference=reference,
+                version=None,
+                status=AuditStatus.REJECTED.value,
+                source_kind="auth_guard",
+                detail=detail,
+            )
+
     def list_models(self) -> Dict[str, Any]:
         """Return approved candidate catalog plus active/rollback metadata without exposing secrets."""
         active = self.get_active_bundle()

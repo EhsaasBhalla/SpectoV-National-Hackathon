@@ -67,6 +67,11 @@ def test_http_health_datasets_samples_and_previews(tmp_path: Path, dev_bundle_di
     client = app.test_client()
 
     try:
+        # Root & Render healthz probes
+        for probe_path in ("/", "/healthz"):
+            pr = client.get(probe_path)
+            assert pr.status_code == 200 and pr.get_json()["api_ready"] is True
+
         # Health endpoint exposes status & budget without any secret leaks
         resp = client.get("/api/v1/health", headers={"Origin": "http://localhost:5173"})
         assert resp.status_code == 200
@@ -145,6 +150,12 @@ def test_http_inference_provenance_recovery_and_evaluation(tmp_path: Path, dev_b
         inf_data = inf_resp.get_json()
         assert inf_data["decision"] == "ESTIMATE"
         run_id = inf_data["run_id"]
+
+        # Malformed JSON & wrong field types cleanly return HTTP 400
+        bad_json = client.post(f"/api/v1/inference/{sid}", data=b"{not-json", content_type="application/json")
+        assert bad_json.status_code == 400
+        bad_mask = client.post(f"/api/v1/inference/{sid}", json={"failure_mask": ["rgb"]})
+        assert bad_mask.status_code == 400
 
         runs_resp = client.get("/api/v1/runs?limit=10")
         assert runs_resp.status_code == 200
