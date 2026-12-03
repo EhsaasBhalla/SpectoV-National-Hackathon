@@ -84,6 +84,24 @@
   font-size: 0.72rem;
 }
 
+.verdictBanner {
+  padding: 0.78rem 1rem;
+  border: 1px solid color-mix(in oklab, var(--sf-blue) 36%, var(--sf-line));
+  border-radius: var(--radius);
+  background: color-mix(in oklab, var(--sf-blue) 7%, var(--sf-surface-muted));
+  color: var(--sf-ink-soft);
+  font-size: 0.78rem;
+  line-height: 1.55;
+}
+
+.verdictBanner p {
+  margin: 0;
+}
+
+.verdictBanner strong {
+  color: var(--sf-ink);
+}
+
 .emptyState {
   display: grid;
   justify-items: start;

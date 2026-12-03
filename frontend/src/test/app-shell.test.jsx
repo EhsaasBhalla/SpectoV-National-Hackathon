@@ -65,7 +65,7 @@ describe("INFERA frontend observatory, Sensor Monitor, Profiles & API integratio
     render(<App router={router} />);
 
     expect(screen.getByText(/What happens when a sensor goes silent\?/i)).toBeInTheDocument();
-    expect(screen.getByText("Current implementation")).toBeInTheDocument();
+    expect(screen.getByText("All 6 Synchronized")).toBeInTheDocument();
 
     const lidarNode = screen.getByRole("button", { name: /Cycle simulated state of LiDAR/i });
     fireEvent.click(lidarNode);
@@ -134,7 +134,7 @@ describe("INFERA frontend observatory, Sensor Monitor, Profiles & API integratio
     const router = createMemoryRouter(routesConfig, { initialEntries: ["/login"] });
     render(<App router={router} />);
 
-    expect(screen.getByRole("heading", { name: /Enter the observatory\./i })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /Sign in to INFERA\./i })).toBeInTheDocument();
     expect(screen.getByText(/One core\. Changing evidence\./i)).toBeInTheDocument();
 
     // 1) Client-side validation catches empty/bad email before network request
@@ -230,7 +230,7 @@ describe("INFERA frontend observatory, Sensor Monitor, Profiles & API integratio
     });
   });
 
-  it("renders Overview telemetry primitives (Constellation, IntegrityMeter, SceneStateCard, UncertaintyPanel, MissionTracker)", async () => {
+  it("renders Overview outcome-first telemetry primitives and navigation guide", async () => {
     const mockFetch = vi.fn(async (url, init) => {
       const target = String(url);
       const method = init?.method || "GET";
@@ -340,7 +340,9 @@ describe("INFERA frontend observatory, Sensor Monitor, Profiles & API integratio
     });
     expect(screen.getByText("POSTGRES")).toBeInTheDocument();
     expect(screen.getByText("run_persisted_1")).toBeInTheDocument();
-    expect(screen.getByText(/LVL /i)).toBeInTheDocument();
+    expect(screen.getByText("Scene Verdict")).toBeInTheDocument();
+    expect(screen.getByText("AWAITING RUN")).toBeInTheDocument();
+    expect(screen.queryByText(/LVL /i)).toBeNull();
 
     const runBtn = screen.getByRole("button", { name: /Run Calibrated Inference/i });
     await waitFor(() => expect(runBtn).toBeEnabled());
@@ -1040,6 +1042,7 @@ describe("INFERA frontend observatory, Sensor Monitor, Profiles & API integratio
     expect(screen.getByText("0.760")).toBeInTheDocument();
     expect(screen.getByText("SKIPPED_NO_ELIGIBLE_SUPPORT")).toBeInTheDocument();
     expect(screen.getByText("night_rain_2")).toBeInTheDocument();
+    expect(screen.getByText(/zero evidence abstain rate/i)).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText("Filter evaluation slices"), { target: { value: "dusk" } });
     expect(screen.getByText("dusk_clear_0")).toBeInTheDocument();

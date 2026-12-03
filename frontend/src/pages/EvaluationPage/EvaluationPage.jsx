@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { AlertTriangle, RefreshCw, Search, ShieldCheck, TrendingUp } from "lucide-react";
 
 import { fetchEvaluation, previewRiskPolicy } from "../../api/evaluation.js";
@@ -182,15 +183,25 @@ export function EvaluationPage() {
           </p>
         </div>
 
-        <button
-          type="button"
-          className="sf-btn-ghost"
-          onClick={() => void loadEval()}
-          disabled={loading}
-        >
-          <RefreshCw size={14} aria-hidden="true" />
-          <span>{loading ? "Loading..." : "Refresh Report"}</span>
-        </button>
+        <div className={styles.headerActions}>
+          <nav className="sf-subnav" aria-label="Evaluation and Data views">
+            <Link to="/evaluation" className="sf-subtab-active">
+              Benchmarks &amp; Policy
+            </Link>
+            <Link to="/profiles" className="sf-subtab">
+              Dataset Contracts
+            </Link>
+          </nav>
+          <button
+            type="button"
+            className="sf-btn-ghost"
+            onClick={() => void loadEval()}
+            disabled={loading}
+          >
+            <RefreshCw size={14} aria-hidden="true" />
+            <span>{loading ? "Loading..." : "Refresh Report"}</span>
+          </button>
+        </div>
       </div>
 
       {loadError ? (
@@ -485,7 +496,36 @@ export function EvaluationPage() {
 
             <article className="sf-card">
               <h2 className={styles.cardTitle}>Validation Stress Checks</h2>
-              <pre className={styles.stressPre}>{JSON.stringify(stressTests, null, 2)}</pre>
+              <p className={styles.cardNote}>
+                Automated safety invariants executed across isolated held-out corruption &amp; zero-evidence slices
+              </p>
+              {Object.keys(stressTests).length === 0 ? (
+                <div className={styles.emptyBox}>No automated stress-check metrics reported.</div>
+              ) : (
+                <div className={styles.stressGrid}>
+                  {Object.entries(stressTests).map(([k, v]) => {
+                    const displayVal =
+                      typeof v === "boolean"
+                        ? v
+                          ? "PASS"
+                          : "FAIL"
+                        : typeof v === "number"
+                          ? v <= 1 && v >= 0 && k.includes("rate")
+                            ? _fmtPct(v)
+                            : _fmtNum(v, 3)
+                          : String(v);
+                    const tone = v === false ? "abstained" : "healthy";
+                    return (
+                      <div key={k} className={styles.stressItem}>
+                        <span className="sf-data-label">{k.replace(/_/g, " ")}</span>
+                        <span className="sf-badge" data-tone={tone}>
+                          {displayVal}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </article>
           </section>
 

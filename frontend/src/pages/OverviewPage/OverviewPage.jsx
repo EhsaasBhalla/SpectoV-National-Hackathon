@@ -58,8 +58,10 @@ export function OverviewPage() {
 
   const dbInfo = health?.database || {};
   const activeModel = health?.active_model;
-  const activeSensorMap = latestInference?.sensor_status || sensorStatusData?.sensor_status || {};
-  const sceneState = latestInference?.scene_state || {};
+  const frameInference = latestInference?.sample_id === selectedSampleId ? latestInference : null;
+  const frameStatus = sensorStatusData?.sample_id === selectedSampleId ? sensorStatusData : null;
+  const activeSensorMap = frameInference?.sensor_status || frameStatus?.sensor_status || {};
+  const sceneState = frameInference?.scene_state || latestInference?.scene_state || {};
 
   const constellationSensors = SENSOR_IDS.map((id) => {
     const st = activeSensorMap[id];
@@ -71,6 +73,9 @@ export function OverviewPage() {
     };
   });
   const availableCount = SENSOR_IDS.filter((id) => Boolean(activeSensorMap[id]?.available)).length;
+  const supportTier = frameInference?.support_tier || frameStatus?.support_tier || "pending";
+  const decomp = latestInference?.uncertainty_decomposition || null;
+  const uncertaintyNum = latestInference?.uncertainty_score != null ? Number(latestInference.uncertainty_score) : null;
 
   const rgbUrl = selectedSampleId
     ? getSamplePreviewUrl(selectedSampleId, "rgb", previewBlur ? { corruptionType: "blur", severity: 3 } : {})
@@ -89,11 +94,11 @@ export function OverviewPage() {
     <div className={`${styles.root} sf-animate-enter`}>
       <div className={styles.header}>
         <div>
-          <span className="sf-eyebrow">INFERA Live Stack Observatory</span>
-          <h1 className={styles.title}>Multimodal Sensor Fusion · Neon DB · Epistemic Console</h1>
+          <span className="sf-eyebrow">Live Autonomous Perception Console</span>
+          <h1 className={styles.title}>Multimodal Scene State &amp; Sensor Resilience</h1>
           <p className={styles.subtitle}>
-            Inspect synchronized shard telemetry, live constellation health, calibrated probabilities, and PostgreSQL
-            provenance trails in real time.
+            Audit physical stream health, fuse surviving modalities, quantify calibrated scene uncertainty, and enforce
+            explicit abstention when evidence collapses.
           </p>
         </div>
         <div className={styles.headerActions}>
@@ -132,6 +137,19 @@ export function OverviewPage() {
         </div>
       </div>
 
+      {/* Compact Interactive Judge Guide */}
+      <div className={styles.guideBar} aria-label="Quick verification guide">
+        <span className={styles.guideStep}>
+          <strong>1. Baseline:</strong> Run calibrated scene prediction on {selectedSampleId || "current frame"}
+        </span>
+        <Link to="/failure-lab" className={styles.guideAction}>
+          <span>2. Inject Sensor Fault →</span>
+        </Link>
+        <Link to="/recovery" className={styles.guideAction}>
+          <span>3. Simulate Hysteresis Recovery →</span>
+        </Link>
+      </div>
+
       {(error || actionError) && (
         <div className={styles.errorBanner} role="alert">
           <AlertTriangle size={16} aria-hidden="true" />
@@ -139,90 +157,66 @@ export function OverviewPage() {
         </div>
       )}
 
-      {/* Telemetry & Database Readiness Cards */}
-      <section className={`${styles.kpiGrid} sf-animate-stagger-1`} aria-label="Runtime connectivity status">
+      {/* Outcome-First Perception & Safety KPIs */}
+      <section className={`${styles.kpiGrid} sf-animate-stagger-1`} aria-label="Perception safety status">
         <article className="sf-card">
           <div className={styles.kpiHead}>
-            <span className="sf-data-label">Database Engine</span>
+            <span className="sf-data-label">Scene Verdict</span>
+            <CheckCircle2 size={15} className={styles.accentTeal} aria-hidden="true" />
+          </div>
+          <div className={styles.kpiValue}>{latestInference?.decision || "AWAITING RUN"}</div>
+          <div className={styles.kpiMeta}>
+            {latestInference?.abstain_reason || (selectedSampleId ? `Frame: ${selectedSampleId}` : loading ? "Syncing..." : "Select sample")}
+          </div>
+        </article>
+
+        <article className="sf-card">
+          <div className={styles.kpiHead}>
+            <span className="sf-data-label">Sensor Integrity</span>
+            <Activity size={15} className={styles.accentBrass} aria-hidden="true" />
+          </div>
+          <div className={styles.kpiValue}>
+            {availableCount} / {SENSOR_IDS.length} Eligible
+          </div>
+          <div className={styles.kpiMeta}>
+            Support tier: {supportTier} · Drives indexed: {drives.length}
+          </div>
+        </article>
+
+        <article className="sf-card">
+          <div className={styles.kpiHead}>
+            <span className="sf-data-label">Calibrated Entropy (H)</span>
             <Database size={15} className={styles.accentTeal} aria-hidden="true" />
           </div>
-          <div className={styles.kpiValue}>{dbInfo.connected ? String(dbInfo.mode).toUpperCase() : "OFFLINE"}</div>
-          <div className={styles.kpiMeta}>{dbInfo.target_masked || (loading ? "Checking connection..." : "Not available")}</div>
+          <div className={styles.kpiValue}>{uncertaintyNum != null ? uncertaintyNum.toFixed(4) : "—"}</div>
+          <div className={styles.kpiMeta}>
+            {decomp?.cross_modal_conflict != null
+              ? `JSD Conflict: ${Number(decomp.cross_modal_conflict).toFixed(3)} (${decomp.highest_conflict_sensor || "none"})`
+              : `Logged runs: ${runs.length} (${dbInfo.mode || "db"})`}
+          </div>
         </article>
 
         <article className="sf-card">
           <div className={styles.kpiHead}>
-            <span className="sf-data-label">Active Model Bundle</span>
+            <span className="sf-data-label">Model &amp; Latency</span>
             <Cpu size={15} className={styles.accentBlue} aria-hidden="true" />
           </div>
-          <div className={styles.kpiValue}>{activeModel?.model_ref || "STANDBY"}</div>
+          <div className={styles.kpiValue}>
+            {latestInference?.latency_ms != null ? `${latestInference.latency_ms} ms` : activeModel?.model_ref || "STANDBY"}
+          </div>
           <div className={styles.kpiMeta}>
-            Source: {health?.model_source || "unknown"} · Calib: {activeModel?.calibration_ref || "n/a"}
-          </div>
-        </article>
-
-        <article className="sf-card">
-          <div className={styles.kpiHead}>
-            <span className="sf-data-label">Deploy Profile Switch</span>
-            <CheckCircle2 size={15} className={styles.accentBrass} aria-hidden="true" />
-          </div>
-          <div className={styles.kpiValue}>{String(health?.deploy_profile || "standard").toUpperCase()}</div>
-          <div className={styles.kpiMeta}>
-            Rollback: {health?.budget?.keep_live_rollback_in_memory ? "In-Memory" : "Lazy Reload (Render Free)"} · LRU{" "}
-            {health?.budget?.replay_shard_lru_max ?? "-"}
-          </div>
-        </article>
-
-        <article className="sf-card">
-          <div className={styles.kpiHead}>
-            <span className="sf-data-label">Persisted DB Runs</span>
-            <Activity size={15} className={styles.accentTeal} aria-hidden="true" />
-          </div>
-          <div className={styles.kpiValue}>{runs.length}</div>
-          <div className={styles.kpiMeta}>
-            Auth: {health?.auth?.mode || "n/a"} · Drives indexed: {drives.length}
+            {activeModel ? `${activeModel.model_ref} · ${health?.model_source || "local"}` : "Model in standby"}
           </div>
         </article>
       </section>
 
-      {/* Dataset Context Controls */}
+      {/* Quick Navigation Links Strip (Global Drive/Frame live in sticky header) */}
       <section className={`${styles.selectorRow} sf-animate-stagger-2`}>
         <div className={styles.selectorField}>
-          <label className="sf-data-label" htmlFor="drive-select">
-            Held-out Replay Drive
-          </label>
-          <select
-            id="drive-select"
-            className="sf-select"
-            value={selectedDriveId}
-            onChange={(e) => setSelectedDriveId(e.target.value)}
-          >
-            {drives.length === 0 && <option value="">No drives loaded</option>}
-            {drives.map((d) => (
-              <option key={d.drive_id} value={d.drive_id}>
-                {d.drive_id} ({d.sample_count} samples{d.has_recovery_clip ? " · recovery clip" : ""})
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className={styles.selectorField}>
-          <label className="sf-data-label" htmlFor="sample-select">
-            Synchronized Frame Sample
-          </label>
-          <select
-            id="sample-select"
-            className="sf-select"
-            value={selectedSampleId}
-            onChange={(e) => setSelectedSampleId(e.target.value)}
-          >
-            {samples.length === 0 && <option value="">No samples available</option>}
-            {samples.map((s) => (
-              <option key={s.sample_id} value={s.sample_id}>
-                {s.sample_id}
-              </option>
-            ))}
-          </select>
+          <span className="sf-data-label">Current Replay Scope</span>
+          <div className="sf-mono" style={{ fontSize: "0.75rem", color: "var(--sf-ink-soft)" }}>
+            {selectedDriveId || "Awaiting drive"} · {selectedSampleId || "Awaiting frame"}
+          </div>
         </div>
 
         <div className={styles.quickLinks}>
@@ -246,7 +240,7 @@ export function OverviewPage() {
               <p className={styles.cardNote}>
                 Support Tier:{" "}
                 <strong className={styles.accentTeal}>
-                  {latestInference?.support_tier || sensorStatusData?.support_tier || "awaiting sample"}
+                  {supportTier}
                 </strong>
               </p>
             </div>
@@ -376,7 +370,9 @@ export function OverviewPage() {
               <h2 className={styles.cardTitle}>Calibrated Scene State &amp; Uncertainty Summary</h2>
               <p className={styles.cardNote}>
                 {latestInference
-                  ? `Run ${latestInference.run_id} · Provenance fields verified in DB: ${latestProvenance?.fields?.length || 0}`
+                  ? latestProvenance?.run_id === latestInference.run_id
+                    ? `Run ${latestInference.run_id} · Provenance fields verified in DB: ${latestProvenance.fields?.length || 0}`
+                    : `Run ${latestInference.run_id} · Support tier: ${latestInference.support_tier}`
                   : "Execute Run Calibrated Inference to view structured count-bucket probabilities."}
               </p>
             </div>

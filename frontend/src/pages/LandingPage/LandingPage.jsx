@@ -141,30 +141,34 @@ const APPLICATIONS = [
   {
     key: "auto",
     icon: Truck,
-    title: "Autonomous systems",
-    text: "Current demonstration and evaluation domain over synchronized CMHT multimodal logs.",
+    title: "Clear Dusk · Exact-6 Fusion",
+    text: "All 6 modalities align cleanly (`dusk_clear_0`). High-resolution camera, thermal, LiDAR, radar, IMU, and GPS reinforce scene consensus.",
     current: true,
+    badge: "All 6 Synchronized",
   },
   {
     key: "robot",
     icon: Cpu,
-    title: "Industrial robotics",
-    text: "Potential future multi-sensor manipulation & mobile inspection extension.",
-    current: false,
+    title: "Night Rain · Missing Radar Adaptation",
+    text: "Synchronized Radar drops in `night_rain_2`. INFERA marks Radar UNAVAILABLE cleanly and re-allocates trust onto Thermal + LiDAR.",
+    current: true,
+    badge: "Graceful Fallback",
   },
   {
     key: "health",
     icon: HeartPulse,
-    title: "Healthcare monitoring",
-    text: "Potential future clinical lead dropout & signal quality warning extension.",
-    current: false,
+    title: "Camera Glare / Motion Freeze",
+    text: "Blinded or frozen cameras trigger pre-normalization Laplacian & motion-contradiction checks (`α_rgb -> 0.001`) instead of poisoning fusion.",
+    current: true,
+    badge: "Pre-Norm Health Gate",
   },
   {
     key: "iot",
     icon: Radio,
-    title: "IoT and smart infrastructure",
-    text: "Potential future distributed edge sensor mesh extension.",
-    current: false,
+    title: "Total Blackout · Fail-Safe ABSTAIN",
+    text: "Zero eligible streams clamp logits strictly to uniform entropy (`H = 1.000`, `ABSTAINED`), refusing blind autonomous guesses.",
+    current: true,
+    badge: "Zero Hallucination",
   },
 ];
 
@@ -196,7 +200,7 @@ export function LandingPage() {
             Capabilities
           </a>
           <a href="#extensions" className={styles.navTextLink}>
-            Domains
+            Scenarios
           </a>
           <Link to="/overview" className="sf-btn-ghost">
             Live Console
@@ -238,8 +242,8 @@ export function LandingPage() {
               </a>
             </div>
             <p className={styles.footnote}>
-              Backed by Flask REST APIs, PyTorch multimodal fusion, and Neon PostgreSQL persistence — never fabricated
-              inference.
+              Strict epistemic boundary: physical sensor health audits happen prior to normalization, while calibrated
+              entropy triggers explicit ABSTAIN when evidence fails.
             </p>
           </div>
 
@@ -296,8 +300,8 @@ export function LandingPage() {
 
         <section id="extensions" className={styles.section} aria-labelledby="domains-heading">
           <div className={styles.sectionHead}>
-            <span className="sf-eyebrow">Domain-independent framework</span>
-            <h2 id="domains-heading">One framework. Multiple potential applications.</h2>
+            <span className="sf-eyebrow">Verified Failure Scenarios</span>
+            <h2 id="domains-heading">Four edge regimes proven live in the console.</h2>
           </div>
           <div className={styles.appGrid}>
             {APPLICATIONS.map((app) => {
@@ -310,14 +314,14 @@ export function LandingPage() {
                     <h3>{app.title}</h3>
                   </div>
                   <p>{app.text}</p>
-                  {app.current ? <span className={styles.currentTag}>Current implementation</span> : null}
+                  {app.badge ? <span className={styles.currentTag}>{app.badge}</span> : null}
                 </article>
               );
             })}
           </div>
           <p className={styles.appNote}>
-            These adjacent extensions represent future directions — only multimodal perception over CMHT logs is
-            implemented and evaluated here.
+            Every scenario above can be inspected live on real multi-sensor shards inside Fault Stress Lab and Recovery
+            Timeline.
           </p>
         </section>
 

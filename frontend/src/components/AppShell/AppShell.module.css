@@ -19,6 +19,7 @@
   gap: 1.1rem;
   padding: 1.25rem 0.85rem 0.95rem;
   overflow-y: auto;
+  overflow-x: hidden;
   border-right: 1px solid var(--sf-line);
   background: color-mix(in oklab, var(--sf-surface-muted) 97%, transparent);
 }
@@ -46,9 +47,15 @@
   cursor: pointer;
 }
 
+.navStack {
+  display: grid;
+  gap: 0.9rem;
+  align-content: start;
+}
+
 .navBlock {
   display: grid;
-  gap: 0.45rem;
+  gap: 0.35rem;
 }
 
 .navLabel {
@@ -111,18 +118,15 @@
   color: var(--sf-teal);
 }
 
-.missionWrap {
-  margin-top: auto;
-}
-
 .sideFoot {
+  margin-top: auto;
   display: grid;
-  gap: 0.45rem;
-  padding: 0.75rem 0.6rem 0;
+  gap: 0.48rem;
+  padding: 0.8rem 0.6rem 0;
   border-top: 1px solid var(--sf-line);
   color: var(--sf-muted);
   font-family: var(--font-mono);
-  font-size: 0.55rem;
+  font-size: 0.56rem;
   letter-spacing: 0.04em;
 }
 
@@ -149,9 +153,15 @@
 
 .userIdentity {
   display: inline-flex;
+  flex: 1 1 0%;
+  min-width: 0;
   align-items: center;
   gap: 0.3rem;
   color: var(--sf-ink);
+  overflow: hidden;
+}
+
+.userIdentity span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -159,6 +169,7 @@
 
 .logoutBtn {
   display: inline-flex;
+  flex: 0 0 auto;
   align-items: center;
   gap: 0.25rem;
   padding: 0.16rem 0.38rem;
@@ -172,6 +183,7 @@
 
 .footLinks {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: 0.5rem;
 }
@@ -212,8 +224,34 @@
 .topbarGroup {
   min-width: 0;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 1.8rem;
+  gap: 1.25rem;
+}
+
+.contextPickers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+.pickerItem {
+  display: grid;
+  gap: 0.16rem;
+  min-width: 0;
+}
+
+.headerSelect {
+  max-width: 14.5rem;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--sf-line-strong);
+  border-radius: 0.38rem;
+  background: var(--sf-surface-muted);
+  color: var(--sf-ink-soft);
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
 }
 
 .contextItem {
@@ -269,14 +307,12 @@
     display: inline-flex;
   }
 
-  .navBlock,
-  .missionWrap,
+  .navStack,
   .sideFoot {
     display: none;
   }
 
-  .sidebar[data-open="true"] .navBlock,
-  .sidebar[data-open="true"] .missionWrap,
+  .sidebar[data-open="true"] .navStack,
   .sidebar[data-open="true"] .sideFoot {
     display: grid;
   }

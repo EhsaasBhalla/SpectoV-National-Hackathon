@@ -1,51 +1,65 @@
 import { useState } from "react";
-import { NavLink, Outlet } from "react-router-dom";
+import { NavLink, Outlet, useLocation } from "react-router-dom";
 import {
   Activity,
   Cpu,
   Database,
   Eye,
   FlaskConical,
-  FolderKanban,
   GitBranch,
   Home,
   Layers,
   LogOut,
   Menu,
   RefreshCw,
-  ShieldCheck,
   TrendingUp,
   UserCheck,
   X,
 } from "lucide-react";
 
 import { useInfera } from "../../state/InferaContext.jsx";
-import { MissionTracker } from "../MissionTracker/MissionTracker.jsx";
 import { ModelHealthBadge } from "../ModelHealthBadge/ModelHealthBadge.jsx";
 import { ProductBrand } from "../ProductBrand/ProductBrand.jsx";
 import styles from "./AppShell.module.css";
 
-const NAV_ITEMS = [
-  { to: "/overview", label: "Overview", icon: Layers, end: true },
-  { to: "/sensor-monitor", label: "Sensor Monitor", icon: Eye },
-  { to: "/profiles", label: "Profiles", icon: FolderKanban },
-  { to: "/failure-lab", label: "Failure Lab", icon: FlaskConical },
-  { to: "/provenance", label: "Provenance", icon: GitBranch },
-  { to: "/recovery", label: "Recovery Timeline", icon: Activity },
-  { to: "/models", label: "Model Manager", icon: Cpu },
-  { to: "/evaluation", label: "Evaluation", icon: TrendingUp },
-  { to: "/diagnostics", label: "Diagnostics", icon: ShieldCheck },
+const NAV_GROUPS = [
+  {
+    section: "Live Perception",
+    items: [
+      { to: "/overview", matchPaths: ["/overview"], label: "Live Console", icon: Layers },
+      { to: "/sensor-monitor", matchPaths: ["/sensor-monitor"], label: "6-Stream Telemetry", icon: Eye },
+    ],
+  },
+  {
+    section: "Safety & Forensics",
+    items: [
+      { to: "/failure-lab", matchPaths: ["/failure-lab"], label: "Fault Stress Lab", icon: FlaskConical },
+      { to: "/recovery", matchPaths: ["/recovery"], label: "Recovery Timeline", icon: Activity },
+      { to: "/provenance", matchPaths: ["/provenance"], label: "Provenance Audit", icon: GitBranch },
+    ],
+  },
+  {
+    section: "Governance & Benchmarks",
+    items: [
+      { to: "/evaluation", matchPaths: ["/evaluation", "/profiles"], label: "Evaluation & Contracts", icon: TrendingUp },
+      { to: "/models", matchPaths: ["/models", "/diagnostics"], label: "Models & Runtime", icon: Cpu },
+    ],
+  },
 ];
 
 export function AppShell() {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const location = useLocation();
   const {
     health,
+    drives,
+    samples,
     selectedDriveId,
+    setSelectedDriveId,
     selectedSampleId,
+    setSelectedSampleId,
     connected,
     loading,
-    missions,
     currentUser,
     logoutAccount,
     refreshConnection,
@@ -60,8 +74,8 @@ export function AppShell() {
     <div className={styles.shell}>
       <aside className={styles.sidebar} data-open={mobileOpen ? "true" : "false"} aria-label="INFERA navigation">
         <div className={styles.sidebarTop}>
-          <NavLink to="/" className={styles.brandLink} onClick={() => setMobileOpen(false)} title="Return to Landing">
-            <ProductBrand compact subtitle="SenseFusion · SNH-AI-04" />
+          <NavLink to="/" className={styles.brandLink} onClick={() => setMobileOpen(false)} title="Return to Platform Overview">
+            <ProductBrand compact subtitle="Adaptive Perception" />
           </NavLink>
 
           <button
@@ -75,45 +89,46 @@ export function AppShell() {
           </button>
         </div>
 
-        <div className={styles.navBlock}>
-          <div className={styles.navLabel}>Observatory Console</div>
-          <nav className={styles.sideNav}>
-            {NAV_ITEMS.map((item) => {
-              const Icon = item.icon;
-              return (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  end={item.end}
-                  onClick={() => setMobileOpen(false)}
-                  className={({ isActive }) =>
-                    isActive ? `${styles.navLink} ${styles.navLinkActive}` : styles.navLink
-                  }
-                >
-                  <Icon size={16} aria-hidden="true" />
-                  <span>{item.label}</span>
-                </NavLink>
-              );
-            })}
-          </nav>
-        </div>
-
-        <div className={styles.missionWrap}>
-          <MissionTracker missions={missions} />
-        </div>
+        <nav className={styles.navStack} aria-label="Primary console workflow">
+          {NAV_GROUPS.map((grp) => (
+            <div key={grp.section} className={styles.navBlock}>
+              <div className={styles.navLabel}>{grp.section}</div>
+              <div className={styles.sideNav}>
+                {grp.items.map((item) => {
+                  const Icon = item.icon;
+                  const active = item.matchPaths.includes(location.pathname);
+                  return (
+                    <NavLink
+                      key={item.to}
+                      to={item.to}
+                      onClick={() => setMobileOpen(false)}
+                      className={active ? `${styles.navLink} ${styles.navLinkActive}` : styles.navLink}
+                    >
+                      <Icon size={16} aria-hidden="true" />
+                      <span>{item.label}</span>
+                    </NavLink>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </nav>
 
         <div className={styles.sideFoot}>
           <div className={styles.footRow}>
             <Database size={13} aria-hidden="true" />
             <span>
-              DB: <strong>{dbConnected ? dbMode : "offline"}</strong> · Profile: <strong>{profile}</strong>
+              Runtime: <strong>{dbConnected ? dbMode.toUpperCase() : "OFFLINE"}</strong> · Profile:{" "}
+              <strong>{profile}</strong>
             </span>
           </div>
           {currentUser ? (
             <div className={styles.userRow}>
               <span className={styles.userIdentity}>
                 <UserCheck size={12} aria-hidden="true" />
-                <span>{currentUser.full_name} ({currentUser.role})</span>
+                <span>
+                  {currentUser.full_name} ({currentUser.role})
+                </span>
               </span>
               <button
                 type="button"
@@ -132,7 +147,7 @@ export function AppShell() {
               <span>Platform Home</span>
             </NavLink>
             <NavLink to="/login" onClick={() => setMobileOpen(false)} className={styles.footLink}>
-              <span>{currentUser ? "Account" : "Sign in / Sign up"}</span>
+              <span>{currentUser ? "Account" : "Sign in"}</span>
             </NavLink>
           </div>
         </div>
@@ -141,16 +156,46 @@ export function AppShell() {
       <div className={styles.main}>
         <header className={styles.topbar}>
           <div className={styles.topbarGroup}>
-            <div className={styles.contextItem}>
-              <span className="sf-data-label">Replay Context</span>
-              <div className={styles.contextValue}>
-                {selectedDriveId || "No drive selected"} · {selectedSampleId || "No sample"}
-              </div>
+            <div className={styles.contextPickers}>
+              <label className={styles.pickerItem}>
+                <span className="sf-data-label">Active Drive</span>
+                <select
+                  className={styles.headerSelect}
+                  aria-label="Active drive context"
+                  value={selectedDriveId}
+                  onChange={(e) => setSelectedDriveId(e.target.value)}
+                >
+                  {drives.length === 0 && <option value="">No drive</option>}
+                  {drives.map((d) => (
+                    <option key={d.drive_id} value={d.drive_id}>
+                      {d.drive_id}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className={styles.pickerItem}>
+                <span className="sf-data-label">Frame</span>
+                <select
+                  className={styles.headerSelect}
+                  aria-label="Active frame context"
+                  value={selectedSampleId}
+                  onChange={(e) => setSelectedSampleId(e.target.value)}
+                >
+                  {samples.length === 0 && <option value="">No frame</option>}
+                  {samples.map((s) => (
+                    <option key={s.sample_id} value={s.sample_id}>
+                      {s.sample_id}
+                    </option>
+                  ))}
+                </select>
+              </label>
             </div>
+
             <div className={`${styles.contextItem} ${styles.modelContext}`}>
-              <span className="sf-data-label">Active Artifact</span>
+              <span className="sf-data-label">Active Model</span>
               <div className={styles.contextValue}>
-                {activeModel ? `${activeModel.model_ref} (${health?.model_source || "local"})` : "Standby (unloaded)"}
+                {activeModel ? `${activeModel.model_ref} (${health?.model_source || "local"})` : "Standby"}
               </div>
             </div>
           </div>
@@ -161,12 +206,12 @@ export function AppShell() {
               className="sf-btn-ghost"
               onClick={() => void refreshConnection()}
               disabled={loading}
-              title="Refresh Flask & DB status"
+              title="Refresh API and model state"
             >
               <RefreshCw size={14} className={loading ? styles.spinning : ""} aria-hidden="true" />
               <span>Sync</span>
             </button>
-            <ModelHealthBadge health={health} connected={connected} />
+            <ModelHealthBadge health={health} connected={connected} loading={loading} />
           </div>
         </header>
 

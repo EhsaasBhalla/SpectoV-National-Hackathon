@@ -56,6 +56,24 @@
   background: color-mix(in oklab, var(--sf-surface-muted) 88%, transparent);
 }
 
+.scenarioBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.72rem 0.95rem;
+  border: 1px solid color-mix(in oklab, var(--sf-teal) 28%, var(--sf-line));
+  border-radius: var(--radius);
+  background: color-mix(in oklab, var(--sf-teal) 6%, var(--sf-surface-muted));
+}
+
+.scenarioChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
 .fieldWide {
   display: grid;
   gap: 0.35rem;

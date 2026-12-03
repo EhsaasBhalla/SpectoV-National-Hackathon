@@ -12,11 +12,15 @@ export function ProfilesPage() {
   const [activeModelInfo, setActiveModelInfo] = useState(null);
 
   useEffect(() => {
-    const controller = new AbortController();
-    fetchActiveModel(controller.signal)
-      .then((res) => setActiveModelInfo(res))
+    let active = true;
+    fetchActiveModel()
+      .then((res) => {
+        if (active) setActiveModelInfo(res);
+      })
       .catch(() => {});
-    return () => controller.abort();
+    return () => {
+      active = false;
+    };
   }, []);
 
   const profiles = datasets?.dataset_profiles || ["cmht-core3", "cmht-exact6"];
@@ -29,17 +33,27 @@ export function ProfilesPage() {
     <div className={`${styles.root} sf-animate-enter`}>
       <div className={styles.header}>
         <div>
-          <span className="sf-eyebrow">Audited Schema & Experiment Boundaries</span>
-          <h1 className={styles.title}>Dataset Profiles & Alignment Compatibility</h1>
+          <span className="sf-eyebrow">Audited Schema &amp; Experiment Boundaries</span>
+          <h1 className={styles.title}>Dataset Profiles &amp; Alignment Compatibility</h1>
           <p className={styles.subtitle}>
             Inspect CMHT synchronization profiles, active model contract compatibility, label provenance caveats, and
             per-drive sensor coverage.
           </p>
         </div>
-        <span className="sf-badge" data-tone={activeModelInfo?.ready ? "healthy" : "unknown"}>
-          <ShieldCheck size={12} aria-hidden="true" />
-          <span>{activeContract?.contract_version || datasets?.contract_version || "infera-inference-v1"}</span>
-        </span>
+        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.55rem" }}>
+          <nav className="sf-subnav" aria-label="Evaluation and Data views">
+            <Link to="/evaluation" className="sf-subtab">
+              Benchmarks &amp; Policy
+            </Link>
+            <Link to="/profiles" className="sf-subtab-active">
+              Dataset Contracts
+            </Link>
+          </nav>
+          <span className="sf-badge" data-tone={activeModelInfo?.ready ? "healthy" : "unknown"}>
+            <ShieldCheck size={12} aria-hidden="true" />
+            <span>{activeContract?.contract_version || datasets?.contract_version || "infera-inference-v1"}</span>
+          </span>
+        </div>
       </div>
 
       {error ? (

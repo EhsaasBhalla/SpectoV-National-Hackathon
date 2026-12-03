@@ -1,13 +1,17 @@
-import { AlertTriangle, CheckCircle2, CloudOff } from "lucide-react";
+import { AlertTriangle, CheckCircle2, CloudOff, Loader2 } from "lucide-react";
 
 import styles from "./ModelHealthBadge.module.css";
 
-export function ModelHealthBadge({ health, connected = false }) {
+export function ModelHealthBadge({ health, connected = false, loading = false }) {
   let tone = "offline";
   let label = "OFFLINE";
   let Icon = CloudOff;
 
-  if (connected && health) {
+  if (loading && !health) {
+    tone = "connecting";
+    label = "CONNECTING...";
+    Icon = Loader2;
+  } else if (connected && health) {
     if (health.model_ready && health.database?.connected) {
       tone = "ready";
       label = "API + DB READY";

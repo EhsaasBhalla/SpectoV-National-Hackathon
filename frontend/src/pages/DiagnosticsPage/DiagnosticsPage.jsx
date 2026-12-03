@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import {
   Activity,
   AlertTriangle,
@@ -17,9 +18,11 @@ import styles from "./DiagnosticsPage.module.css";
 export function DiagnosticsPage() {
   const { health, drives, samples, runs, error, loading, refreshConnection } = useInfera();
   const [auditEvents, setAuditEvents] = useState([]);
+  const [auditLoading, setAuditLoading] = useState(true);
   const [auditError, setAuditError] = useState(null);
 
   const loadAudit = useCallback(async () => {
+    setAuditLoading(true);
     setAuditError(null);
     try {
       const res = await fetchModelAudit(30);
@@ -28,11 +31,14 @@ export function DiagnosticsPage() {
       if (err?.name !== "AbortError") {
         setAuditError(err?.message || "Unable to fetch model audit log.");
       }
+    } finally {
+      setAuditLoading(false);
     }
   }, []);
 
   useEffect(() => {
     let active = true;
+    setAuditLoading(true);
     setAuditError(null);
     fetchModelAudit(30)
       .then((res) => {
@@ -42,6 +48,9 @@ export function DiagnosticsPage() {
         if (active && err?.name !== "AbortError") {
           setAuditError(err?.message || "Unable to fetch model audit log.");
         }
+      })
+      .finally(() => {
+        if (active) setAuditLoading(false);
       });
     return () => {
       active = false;
@@ -65,18 +74,28 @@ export function DiagnosticsPage() {
           </p>
         </div>
 
-        <button
-          type="button"
-          className="sf-btn-primary"
-          onClick={() => {
-            void refreshConnection();
-            void loadAudit();
-          }}
-          disabled={loading}
-        >
-          <RefreshCw size={14} aria-hidden="true" />
-          <span>{loading ? "Syncing..." : "Re-Run Health Check"}</span>
-        </button>
+        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.55rem" }}>
+          <nav className="sf-subnav" aria-label="Models and Runtime views">
+            <Link to="/models" className="sf-subtab">
+              Models &amp; Shadow Arena
+            </Link>
+            <Link to="/diagnostics" className="sf-subtab-active">
+              Runtime &amp; DB Health
+            </Link>
+          </nav>
+          <button
+            type="button"
+            className="sf-btn-primary"
+            onClick={() => {
+              void refreshConnection();
+              void loadAudit();
+            }}
+            disabled={loading}
+          >
+            <RefreshCw size={14} aria-hidden="true" />
+            <span>{loading ? "Syncing..." : "Re-Run Health Check"}</span>
+          </button>
+        </div>
       </div>
 
       {(error || auditError) && (
@@ -119,7 +138,7 @@ export function DiagnosticsPage() {
           <div className={styles.bigVal}>{db.connected ? String(db.mode).toUpperCase() : "DISCONNECTED"}</div>
           <ul className={styles.kvList}>
             <li>Dialect: {db.dialect || "—"}</li>
-            <li>Masked Target: {db.target_masked || "—"}</li>
+            <li>Target: {db.summary_label || db.target_masked || "—"}</li>
             <li>SQLite Fallback: {String(Boolean(db.fallback_to_sqlite))}</li>
             <li>Pool Pre-Ping: {String(Boolean(db.pool_pre_ping))}</li>
           </ul>
@@ -183,7 +202,9 @@ export function DiagnosticsPage() {
       {/* Persisted Audit Events */}
       <article className="sf-card">
         <h2 className={styles.cardTitle}>Recent Registry &amp; Security Audit Events ({auditEvents.length})</h2>
-        {auditEvents.length === 0 ? (
+        {auditLoading && auditEvents.length === 0 ? (
+          <div className={styles.emptyBox}>Loading persisted model &amp; security audit trail...</div>
+        ) : auditEvents.length === 0 ? (
           <div className={styles.emptyBox}>No audit events logged yet.</div>
         ) : (
           <div className="sf-table-wrap">

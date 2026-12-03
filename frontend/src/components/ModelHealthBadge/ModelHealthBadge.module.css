@@ -24,6 +24,11 @@
   color: var(--sf-brass);
 }
 
+.pill[data-tone="connecting"] {
+  border-color: color-mix(in oklab, var(--sf-blue) 42%, var(--sf-line));
+  color: var(--sf-blue);
+}
+
 .pill[data-tone="offline"] {
   border-color: color-mix(in oklab, var(--sf-coral) 38%, var(--sf-line));
   color: var(--sf-coral);

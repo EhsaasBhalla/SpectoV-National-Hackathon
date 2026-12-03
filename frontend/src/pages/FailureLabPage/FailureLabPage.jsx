@@ -140,21 +140,48 @@ export function FailureLabPage() {
     setIsDirty(false);
   };
 
-  const runCounterfactual = async () => {
+  const runCounterfactual = async (overrideReq = null, overrideCorr = null) => {
     if (!selectedSampleId || inferring || !health?.model_ready) return;
-    const requestedAvailability = Object.fromEntries(
-      SENSOR_IDS.map((sid) => [sid, !disabledSensors.includes(sid)]),
-    );
+    const reqMask =
+      overrideReq ||
+      Object.fromEntries(SENSOR_IDS.map((sid) => [sid, !disabledSensors.includes(sid)]));
+    const corrSpec = overrideCorr !== null ? overrideCorr : activeCorruptionPayload;
+    const compare = overrideReq
+      ? Object.values(reqMask).some((v) => !v) || Object.keys(corrSpec).length > 0
+      : hasFault;
     const result = await executeInference({
-      requested_availability_mask: requestedAvailability,
-      corruption_preset: activeCorruptionPayload,
-      compare_baseline: hasFault,
+      requested_availability_mask: reqMask,
+      corruption_preset: corrSpec,
+      compare_baseline: compare,
       mode,
       seed: Number(seed) || 42,
     });
     if (result) {
       setComparisonRun(result);
       setIsDirty(false);
+    }
+  };
+
+  const applyIncidentScenario = (scenarioId) => {
+    if (scenarioId === "rain_blur") {
+      const nextCorr = { ..._initialCorruptions(), rgb: { type: "blur", severity: 3 } };
+      setDisabledSensors([]);
+      setCorruptions(nextCorr);
+      void runCounterfactual(
+        Object.fromEntries(SENSOR_IDS.map((s) => [s, true])),
+        { rgb: { type: "blur", severity: 3 } },
+      );
+    } else if (scenarioId === "lidar_drop") {
+      setDisabledSensors(["lidar"]);
+      setCorruptions(_initialCorruptions());
+      void runCounterfactual(
+        Object.fromEntries(SENSOR_IDS.map((s) => [s, s !== "lidar"])),
+        {},
+      );
+    } else if (scenarioId === "blackout_abstain") {
+      setDisabledSensors([...SENSOR_IDS]);
+      setCorruptions(_initialCorruptions());
+      void runCounterfactual(Object.fromEntries(SENSOR_IDS.map((s) => [s, false])), {});
     }
   };
 
@@ -175,7 +202,7 @@ export function FailureLabPage() {
     };
   });
 
-  const liveSensorMap = sensorStatusData?.sensor_status || {};
+  const liveSensorMap = sensorStatusData?.sample_id === selectedSampleId ? sensorStatusData.sensor_status : {};
   const baselineSnap = comparisonRun?.baseline || null;
   const triggeredAbstain =
     comparisonRun?.decision === "ABSTAIN" &&
@@ -235,46 +262,39 @@ export function FailureLabPage() {
         </div>
       )}
 
-      {/* Sample & Experiment Controls */}
-      <section className={styles.controlsBar} aria-label="Sample, mode, and deterministic seed">
-        <div className={styles.controlField}>
-          <label className="sf-data-label" htmlFor="lab-drive-select">
-            Held-out Drive
-          </label>
-          <select
-            id="lab-drive-select"
-            className="sf-select"
-            value={selectedDriveId}
-            onChange={(e) => setSelectedDriveId(e.target.value)}
+      {/* 1-Click Incident Scenarios */}
+      <section className={styles.incidentStrip} aria-label="1-Click edge fault scenarios">
+        <span className="sf-data-label">1-Click Incident Demos</span>
+        <div className={styles.chipRow}>
+          <button
+            type="button"
+            className="sf-btn-ghost"
+            disabled={!selectedSampleId || inferring || !health?.model_ready}
+            onClick={() => applyIncidentScenario("rain_blur")}
           >
-            {drives.length === 0 && <option value="">No drives loaded</option>}
-            {drives.map((d) => (
-              <option key={d.drive_id} value={d.drive_id}>
-                {d.drive_id} ({d.sample_count} samples)
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className={styles.controlField}>
-          <label className="sf-data-label" htmlFor="lab-sample-select">
-            Frame Sample
-          </label>
-          <select
-            id="lab-sample-select"
-            className="sf-select"
-            value={selectedSampleId}
-            onChange={(e) => setSelectedSampleId(e.target.value)}
+            Rain Glare (RGB Blur Sev-3)
+          </button>
+          <button
+            type="button"
+            className="sf-btn-ghost"
+            disabled={!selectedSampleId || inferring || !health?.model_ready}
+            onClick={() => applyIncidentScenario("lidar_drop")}
           >
-            {samples.length === 0 && <option value="">No samples available</option>}
-            {samples.map((s) => (
-              <option key={s.sample_id} value={s.sample_id}>
-                {s.sample_id}
-              </option>
-            ))}
-          </select>
+            LiDAR Hardware Drop
+          </button>
+          <button
+            type="button"
+            className="sf-btn-ghost"
+            disabled={!selectedSampleId || inferring || !health?.model_ready}
+            onClick={() => applyIncidentScenario("blackout_abstain")}
+          >
+            Total Blackout → Fail-Safe ABSTAIN
+          </button>
         </div>
+      </section>
 
+      {/* Experiment Parameters (Drive/Frame controlled cleanly in global header) */}
+      <section className={styles.controlsBar} aria-label="Mode and deterministic seed">
         <div className={styles.controlFieldSmall}>
           <label className="sf-data-label" htmlFor="lab-mode-select">
             Inference Mode

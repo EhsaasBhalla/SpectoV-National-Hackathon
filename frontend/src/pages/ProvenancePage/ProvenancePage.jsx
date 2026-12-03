@@ -252,6 +252,32 @@ export function ProvenancePage() {
         </article>
       ) : (
         <>
+          {provenanceData ? (
+            <div className={styles.verdictBanner} role="region" aria-label="Plain-English Epistemic Summary">
+              {(() => {
+                const obs = SENSOR_IDS.filter(
+                  (id) => String(sensorStatus[id]?.telemetry_status || "").toUpperCase() === "OBSERVED",
+                ).map((id) => SENSOR_SHORT_LABELS[id] || id);
+                const unavail = SENSOR_IDS.filter(
+                  (id) => String(sensorStatus[id]?.telemetry_status || "").toUpperCase() !== "OBSERVED",
+                ).map((id) => SENSOR_SHORT_LABELS[id] || id);
+                const isAbstain = provenanceData.decision === "ABSTAIN";
+                return (
+                  <p>
+                    <strong>Plain-English Audit Summary:</strong>{" "}
+                    {obs.length > 0
+                      ? `Physical telemetry from ${obs.join(", ")} was directly OBSERVED.`
+                      : "Zero physical streams passed pre-normalization health gates."}{" "}
+                    {unavail.length > 0 ? `${unavail.join(", ")} were isolated as UNAVAILABLE/STALE.` : ""}{" "}
+                    {isAbstain
+                      ? "Because eligible support fell below safety boundaries, scene counts remained ABSTAINED (no autonomous guess emitted)."
+                      : `Scene count estimates remain AI-INFERRED at calibrated entropy H = ${Number(provenanceData.uncertainty_score ?? 0).toFixed(4)}.`}
+                  </p>
+                );
+              })()}
+            </div>
+          ) : null}
+
           {/* Output Field Provenance Table */}
           <article className="sf-card">
             <div className={styles.cardHead}>

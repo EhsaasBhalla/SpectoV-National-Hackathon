@@ -141,11 +141,15 @@ export function InferaProvider({ children }) {
   }, [selectedDriveId]);
 
   useEffect(() => {
-    if (!selectedSampleId) return undefined;
+    if (!selectedSampleId) {
+      setSensorStatusData(null);
+      return undefined;
+    }
     let active = true;
+    setSensorStatusData(null);
     fetchSampleSensorStatus(selectedSampleId)
       .then((res) => {
-        if (active) setSensorStatusData(res);
+        if (active) setSensorStatusData(res ? { sample_id: selectedSampleId, ...res } : null);
       })
       .catch((err) => {
         if (active) {

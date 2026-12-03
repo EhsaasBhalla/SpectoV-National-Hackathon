@@ -224,6 +224,39 @@ textarea:focus-visible {
   vertical-align: middle;
 }
 
+.sf-subnav {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  padding: 0.22rem;
+  border: 1px solid var(--sf-line);
+  border-radius: 0.48rem;
+  background: var(--sf-surface-muted);
+}
+
+.sf-subtab,
+.sf-subtab-active {
+  padding: 0.36rem 0.72rem;
+  border-radius: 0.36rem;
+  font-size: 0.74rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.sf-subtab {
+  color: var(--sf-muted);
+}
+
+.sf-subtab:hover {
+  color: var(--sf-ink);
+}
+
+.sf-subtab-active {
+  background: color-mix(in oklab, var(--sf-teal) 14%, var(--sf-surface));
+  color: var(--sf-teal);
+}
+
 .sf-table tr:last-child td {
   border-bottom: 0;
 }

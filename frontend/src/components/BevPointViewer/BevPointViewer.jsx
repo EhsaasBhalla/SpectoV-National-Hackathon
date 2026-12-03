@@ -28,6 +28,7 @@ export function BevPointViewer({ lidarData, radarData, loading = false, error = 
             <Radar size={12} aria-hidden="true" />
             <span>
               Radar: {radarData?.returned_points ?? 0}/{radarData?.total_valid_points ?? 0}
+              {radarData && (radarData.returned_points ?? 0) === 0 ? " (unaligned / empty in frame)" : ""}
             </span>
           </span>
         </div>

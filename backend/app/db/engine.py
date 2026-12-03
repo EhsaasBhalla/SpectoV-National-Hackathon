@@ -132,7 +132,11 @@ class DatabaseEngineManager:
         return {
             "status": "HEALTHY" if ok else "DEGRADED",
             "mode": self._db_mode,
+            "dialect": self._engine.dialect.name if self._engine is not None else "unknown",
+            "summary_label": "SQLite Local Store" if "sqlite" in self._db_mode else "Managed PostgreSQL (TLS)",
             "target_masked": mask_database_url(self._active_url),
+            "fallback_to_sqlite": bool(self.settings.fallback_to_sqlite),
+            "pool_pre_ping": bool(self.settings.pool_pre_ping),
             "connected": ok,
             "detail": err,
         }

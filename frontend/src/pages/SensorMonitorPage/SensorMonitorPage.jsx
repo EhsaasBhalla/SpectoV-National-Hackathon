@@ -115,7 +115,10 @@ export function SensorMonitorPage() {
     "saturation",
     "noise",
   ];
-  const activeSensorMap = latestInference?.sensor_status || sensorStatusData?.sensor_status || {};
+  const activeSensorMap =
+    (latestInference?.sample_id === selectedSampleId ? latestInference.sensor_status : null) ||
+    (sensorStatusData?.sample_id === selectedSampleId ? sensorStatusData.sensor_status : null) ||
+    {};
 
   const applyRgbFault = faultType !== "none" ? { corruptionType: faultType, severity: faultSeverity } : {};
   const applyThermalFault =
@@ -208,46 +211,8 @@ export function SensorMonitorPage() {
         </div>
       )}
 
-      {/* Frame & Preview Corruption Controls */}
-      <section className={styles.controlsBar} aria-label="Sample and stream preview controls">
-        <div className={styles.controlField}>
-          <label className="sf-data-label" htmlFor="monitor-drive-select">
-            Held-out Drive
-          </label>
-          <select
-            id="monitor-drive-select"
-            className="sf-select"
-            value={selectedDriveId}
-            onChange={(e) => setSelectedDriveId(e.target.value)}
-          >
-            {drives.length === 0 && <option value="">No drives loaded</option>}
-            {drives.map((d) => (
-              <option key={d.drive_id} value={d.drive_id}>
-                {d.drive_id} ({d.sample_count} samples)
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className={styles.controlField}>
-          <label className="sf-data-label" htmlFor="monitor-sample-select">
-            Frame Sample
-          </label>
-          <select
-            id="monitor-sample-select"
-            className="sf-select"
-            value={selectedSampleId}
-            onChange={(e) => setSelectedSampleId(e.target.value)}
-          >
-            {samples.length === 0 && <option value="">No samples available</option>}
-            {samples.map((s) => (
-              <option key={s.sample_id} value={s.sample_id}>
-                {s.sample_id}
-              </option>
-            ))}
-          </select>
-        </div>
-
+      {/* Preview Fault Controls (Active Drive/Frame switched cleanly in global header) */}
+      <section className={styles.controlsBar} aria-label="Stream preview corruption controls">
         <div className={styles.controlField}>
           <label className="sf-data-label" htmlFor="monitor-fault-select">
             RGB Fault Preview

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -34,7 +35,7 @@ export function ModelManagerPage() {
   const [feedback, setFeedback] = useState(null);
   const [tokenDraft, setTokenDraft] = useState("");
   const [customRef, setCustomRef] = useState("production");
-  const [challengerRef, setChallengerRef] = useState("candidate");
+  const [challengerRef, setChallengerRef] = useState("staging");
   const [compareScenario, setCompareScenario] = useState("clean");
   const [comparing, setComparing] = useState(false);
   const [compareResult, setCompareResult] = useState(null);
@@ -143,6 +144,14 @@ export function ModelManagerPage() {
         </div>
 
         <div className={styles.headerActions}>
+          <nav className="sf-subnav" aria-label="Models and Runtime views">
+            <Link to="/models" className="sf-subtab-active">
+              Models &amp; Shadow Arena
+            </Link>
+            <Link to="/diagnostics" className="sf-subtab">
+              Runtime &amp; DB Health
+            </Link>
+          </nav>
           <button
             type="button"
             className="sf-btn-ghost"

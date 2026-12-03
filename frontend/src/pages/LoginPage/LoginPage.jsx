@@ -197,11 +197,11 @@ export function LoginPage() {
         </Link>
 
         <div className={styles.headingBlock}>
-          <span className="sf-eyebrow">Database-Verified Operator Access</span>
-          <h1 className={styles.title}>Enter the observatory.</h1>
+          <span className="sf-eyebrow">Operator &amp; Safety Audit Access</span>
+          <h1 className={styles.title}>Sign in to INFERA.</h1>
           <p className={styles.hint}>
-            Sign in or register an account backed by Neon PostgreSQL / SQLite hashed credentials and revocable session
-            tokens.
+            Create an operator session to record stress tests, promote or roll back model checkpoints, and export
+            signed audit trails—or enter the live console directly as a guest.
           </p>
         </div>
 
@@ -432,8 +432,8 @@ export function LoginPage() {
         </div>
 
         <p className={styles.demoNote}>
-          Credentials are salted and hashed on Flask before persisting to Neon PostgreSQL / SQLite. Privileged model
-          registry swaps validate `X-Admin-Token` separately inside Model Manager.
+          Operator sessions are revocable and role-scoped. Administrative model promotions and rollbacks require
+          runtime authorization verification inside Models &amp; Runtime.
         </p>
 
         <Link to="/" className={styles.backLink}>

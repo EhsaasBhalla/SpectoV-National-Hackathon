@@ -47,6 +47,12 @@ class LocalArtifactProvider(ModelArtifactProvider):
             return {str(k): str(v) for k, v in data.items()}
         return {}
 
+    def _baseline_export_dir(self) -> Optional[Path]:
+        sibling = self.root_dir.parent / "model_export_baseline"
+        if sibling != self.root_dir and (sibling / "artifact_manifest.json").exists():
+            return sibling
+        return None
+
     def list_allowed_models(self) -> List[Dict[str, Any]]:
         entries: List[Dict[str, Any]] = []
         if self._is_direct_export():
@@ -56,11 +62,25 @@ class LocalArtifactProvider(ModelArtifactProvider):
                 "artifact_name": self.expected_artifact_name,
                 "reference": self.default_ref,
                 "version": str(manifest.get("version_tag", "local-v1")),
-                "aliases": [self.default_ref],
+                "aliases": [self.default_ref, "production"] if self.default_ref != "production" else ["production"],
                 "source_kind": "local",
                 "dataset_profiles": contract.get("dataset_profiles", []),
                 "activation_payload": {"artifact_name": self.expected_artifact_name, "reference": self.default_ref},
             })
+            baseline_dir = self._baseline_export_dir()
+            if baseline_dir is not None:
+                b_man = json.loads((baseline_dir / "artifact_manifest.json").read_text(encoding="utf-8"))
+                b_con = json.loads((baseline_dir / "model_contract.json").read_text(encoding="utf-8")) if (baseline_dir / "model_contract.json").exists() else {}
+                b_ref = "staging" if "staging" in self.allowed_refs else self.default_ref
+                entries.append({
+                    "artifact_name": self.expected_artifact_name,
+                    "reference": b_ref,
+                    "version": str(b_man.get("version_tag", "v1-ensemble-dev")),
+                    "aliases": [b_ref, "best-validation"],
+                    "source_kind": "local",
+                    "dataset_profiles": b_con.get("dataset_profiles", []),
+                    "activation_payload": {"artifact_name": self.expected_artifact_name, "reference": b_ref},
+                })
             return entries
 
         versions_dir = self.root_dir / "versions"
@@ -102,7 +122,13 @@ class LocalArtifactProvider(ModelArtifactProvider):
         if self._is_direct_export():
             if reference not in (self.default_ref, "v1", *self.allowed_refs):
                 raise ArtifactResolutionError(f"Local export does not match requested reference '{reference}'.")
-            manifest = json.loads((self.root_dir / "artifact_manifest.json").read_text(encoding="utf-8"))
+            baseline_dir = self._baseline_export_dir()
+            export_dir = (
+                baseline_dir
+                if (baseline_dir is not None and reference in ("staging", "best-validation"))
+                else self.root_dir
+            )
+            manifest = json.loads((export_dir / "artifact_manifest.json").read_text(encoding="utf-8"))
             ver = str(manifest.get("version_tag", "local-v1"))
             return ResolvedArtifact(
                 artifact_name=artifact_name,
@@ -111,7 +137,7 @@ class LocalArtifactProvider(ModelArtifactProvider):
                 digest=str(manifest.get("split_manifest_hash") or ver),
                 aliases=[reference],
                 source_kind="local",
-                path=self.root_dir,
+                path=export_dir,
                 metadata=manifest,
             )
 

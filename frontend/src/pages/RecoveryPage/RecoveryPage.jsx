@@ -137,6 +137,24 @@ export function RecoveryPage() {
   const gateLine = _buildPolyline(steps, (s) => s.faulty_sensor_gate_weight, svgW, svgH, pad);
   const entropyLine = _buildPolyline(steps, (s) => s.uncertainty_score, svgW, svgH, pad);
 
+  const applyRecoveryScenario = (sensor, mode, start, end) => {
+    const sMax = Math.min(10, budgetMaxSteps);
+    setFaultySensor(sensor);
+    setFaultMode(mode);
+    setOutageStart(start);
+    setOutageEnd(end);
+    setMaxSteps(sMax);
+    setFormError("");
+    void runRecoverySimulation({
+      clip_drive_id: clipDriveId || undefined,
+      faulty_sensor: sensor,
+      fault_mode: mode,
+      outage_start: start,
+      outage_end: Math.min(end, sMax),
+      max_steps: sMax,
+    });
+  };
+
   return (
     <div className={`${styles.root} sf-animate-enter`}>
       <div className={styles.header}>
@@ -149,6 +167,37 @@ export function RecoveryPage() {
           </p>
         </div>
       </div>
+
+      {/* Quick Scenario Presets */}
+      <section className={styles.scenarioBar} aria-label="Named sensor recovery scenarios">
+        <span className="sf-data-label">Quick Fault Recovery Scenarios</span>
+        <div className={styles.scenarioChips}>
+          <button
+            type="button"
+            className="sf-btn-ghost"
+            disabled={simulatingRecovery || !health?.model_ready}
+            onClick={() => applyRecoveryScenario("rgb", "MISSING", 1, 3)}
+          >
+            Tunnel RGB Blackout [1,3)
+          </button>
+          <button
+            type="button"
+            className="sf-btn-ghost"
+            disabled={simulatingRecovery || !health?.model_ready}
+            onClick={() => applyRecoveryScenario("lidar", "DEGRADED", 2, 4)}
+          >
+            LiDAR Rain Degraded [2,4)
+          </button>
+          <button
+            type="button"
+            className="sf-btn-ghost"
+            disabled={simulatingRecovery || !health?.model_ready}
+            onClick={() => applyRecoveryScenario("thermal", "MISSING", 1, 4)}
+          >
+            Thermal Brownout [1,4)
+          </button>
+        </div>
+      </section>
 
       {(error || actionError || formError) && (
         <div className={styles.errorBanner} role="alert">
