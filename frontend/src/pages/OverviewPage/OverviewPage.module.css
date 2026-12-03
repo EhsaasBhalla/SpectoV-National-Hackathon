@@ -47,6 +47,67 @@
   gap: 0.6rem;
 }
 
+.demoBar {
+  display: grid;
+  gap: 0.58rem;
+  padding: 0.72rem 0.92rem;
+  border: 1px solid color-mix(in oklab, var(--sf-teal) 26%, var(--sf-line));
+  border-radius: var(--radius);
+  background: color-mix(in oklab, var(--sf-teal) 5%, var(--sf-surface-muted));
+}
+
+.demoLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  color: var(--sf-ink);
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.demoBtns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.48rem;
+}
+
+.demoChip,
+.demoChipActive {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.36rem;
+  padding: 0.36rem 0.68rem;
+  border: 1px solid var(--sf-line-strong);
+  border-radius: 0.42rem;
+  background: var(--sf-surface);
+  color: var(--sf-ink-soft);
+  font-family: var(--font-sans);
+  font-size: 0.74rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease, color 140ms ease;
+}
+
+.demoChip:hover:not(:disabled) {
+  border-color: var(--sf-teal);
+  color: var(--sf-ink);
+}
+
+.demoChipActive {
+  border-color: var(--sf-teal);
+  background: color-mix(in oklab, var(--sf-teal) 15%, var(--sf-surface));
+  color: var(--sf-teal);
+}
+
+.demoChip:disabled,
+.demoChipActive:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
 .guideBar {
   display: flex;
   flex-wrap: wrap;
@@ -285,6 +346,31 @@
   color: var(--sf-muted);
   font-size: 0.78rem;
   line-height: 1.55;
+}
+
+.techDetails {
+  border: 1px solid var(--sf-line);
+  border-radius: var(--radius);
+  background: var(--sf-surface-muted);
+}
+
+.techSummary {
+  padding: 0.75rem 1rem;
+  color: var(--sf-ink-soft);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.techBody {
+  display: grid;
+  gap: 0.58rem;
+  padding: 0.85rem 1rem 1rem;
+  border-top: 1px solid var(--sf-line);
+  color: var(--sf-ink-soft);
+  font-size: 0.78rem;
+  line-height: 1.52;
 }
 
 @media (max-width: 1180px) {

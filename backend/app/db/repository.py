@@ -113,6 +113,12 @@ class RunStore:
                     "presence_prob": p.presence_prob,
                     "bucket_probs": p.bucket_probs_json,
                     "status": p.provenance_status.value,
+                    "information_state": (run_row.scene_state_json or {})
+                    .get(p.field_name, {})
+                    .get(
+                        "information_state",
+                        "UNCERTAIN" if p.provenance_status.value == "ABSTAINED" else "INFERRED",
+                    ),
                     "uncertainty": p.uncertainty_band.value,
                     "uncertainty_score": p.uncertainty_score,
                     "sources": p.sources_json,
@@ -124,6 +130,7 @@ class RunStore:
                 "run_id": run_row.run_id,
                 "sample_id": run_row.sample_id,
                 "drive_id": run_row.drive_id,
+                "timestamp": run_row.sample_timestamp,
                 "model_ref": run_row.model_ref,
                 "calibration_ref": run_row.calibration_ref,
                 "decision": run_row.decision.value,

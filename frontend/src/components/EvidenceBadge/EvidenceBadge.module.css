@@ -25,6 +25,11 @@
   color: var(--sf-blue);
 }
 
+.badge[data-kind="revalidated"] {
+  background: color-mix(in oklab, oklch(0.75 0.16 155) 14%, transparent);
+  color: oklch(0.82 0.14 155);
+}
+
 .badge[data-kind="uncertain"],
 .badge[data-kind="stale"] {
   background: color-mix(in oklab, var(--sf-brass) 11%, transparent);

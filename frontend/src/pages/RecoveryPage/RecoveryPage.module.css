@@ -371,6 +371,32 @@
   font-size: 0.68rem;
 }
 
+.recoverySummaryBox,
+.stepRevalBanner,
+.stepReconBanner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+  margin-top: 0.72rem;
+  padding: 0.62rem 0.78rem;
+  border: 1px solid color-mix(in oklab, var(--sf-teal) 32%, var(--sf-line));
+  border-radius: 0.45rem;
+  background: color-mix(in oklab, var(--sf-teal) 7%, var(--sf-surface-muted));
+  color: var(--sf-ink-soft);
+  font-size: 0.75rem;
+  line-height: 1.45;
+}
+
+.stepReconBanner {
+  border-color: color-mix(in oklab, var(--sf-blue) 36%, var(--sf-line));
+  background: color-mix(in oklab, var(--sf-blue) 8%, var(--sf-surface-muted));
+}
+
+.recoverySummaryBox p {
+  margin: 0;
+}
+
 @media (max-width: 1024px) {
   .twoColGrid {
     grid-template-columns: 1fr;

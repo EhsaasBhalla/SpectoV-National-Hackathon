@@ -14,7 +14,9 @@ import { getSamplePreviewUrl } from "../../api/samples.js";
 import { EvidenceBadge } from "../../components/EvidenceBadge/EvidenceBadge.jsx";
 import { GateAllocationPanel } from "../../components/GateAllocationPanel/GateAllocationPanel.jsx";
 import { IntegrityMeter } from "../../components/IntegrityMeter/IntegrityMeter.jsx";
+import { ReconstructionEvidencePanel } from "../../components/ReconstructionEvidencePanel/ReconstructionEvidencePanel.jsx";
 import { SensorConstellation } from "../../components/SensorConstellation/SensorConstellation.jsx";
+import { SituationSummaryCard } from "../../components/SituationSummaryCard/SituationSummaryCard.jsx";
 import { useInfera } from "../../state/InferaContext.jsx";
 import {
   SENSOR_IDS,
@@ -575,6 +577,14 @@ export function FailureLabPage() {
                 </div>
               </div>
             ) : null}
+
+            <SituationSummaryCard
+              inference={comparisonRun}
+              sensorStatusMap={comparisonRun.sensor_status}
+              sampleId={comparisonRun.sample_id}
+            />
+
+            <ReconstructionEvidencePanel inference={comparisonRun} />
 
             {/* Summary Pair Cards */}
             <div className={styles.summaryPair}>

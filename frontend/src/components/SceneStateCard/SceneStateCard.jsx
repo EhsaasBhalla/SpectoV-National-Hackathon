@@ -5,8 +5,8 @@ const BUCKETS = ["0", "1", "2+"];
 
 export function SceneStateCard({ classNameLabel, entry }) {
   const info = entry || {};
-  const status = info.status || "ABSTAINED";
-  const isAbstained = status === "ABSTAINED";
+  const status = info.information_state || info.status || "ABSTAINED";
+  const isAbstained = status === "ABSTAINED" || (status === "UNCERTAIN" && info.count_bucket === "ABSTAINED");
   const bucket = info.count_bucket || "ABSTAINED";
   const probs = info.bucket_probs || {};
   const presencePct = info.presence_prob != null ? Math.round(Number(info.presence_prob) * 100) : null;

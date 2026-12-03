@@ -51,7 +51,7 @@ export function ProvenanceTable({ fields = [], selectedFieldName = null, onSelec
                 <td className="sf-mono">{row.value ?? "ABSTAINED"}</td>
                 <td className="sf-mono">{presenceText}</td>
                 <td>
-                  <EvidenceBadge value={row.status || "ABSTAINED"} />
+                  <EvidenceBadge value={row.information_state || row.status || "ABSTAINED"} />
                 </td>
                 <td className="sf-mono">
                   {row.uncertainty || "HIGH"} ({score})

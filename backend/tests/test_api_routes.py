@@ -425,5 +425,49 @@ def test_http_uncertainty_decomposition_model_compare_and_policy_preview(
         h_frozen = compute_sensor_health_and_quality(moving_t, elig, h_cfg, prev_tensors=moving_t)
         assert h_frozen["rgb"]["reason"] == "frozen_frame"
         assert h_frozen["rgb"]["cross_modal_contradiction"] is True
+
+        # End-to-end Observe -> Fail RGB (Inferred + History) -> Restore (Revalidated) -> Recovery -> PDF
+        obs_resp = ens_client.post(f"/api/v1/inference/{sid}", json={"failure_mask": {}}, headers={"X-Session-Key": "judge-demo"})
+        assert obs_resp.status_code == 200
+        assert obs_resp.get_json()["situation_summary"]["overall_information_state"] == "OBSERVED"
+
+        fail_resp = ens_client.post(
+            f"/api/v1/inference/{sid}",
+            json={"failure_mask": {"rgb": True}},
+            headers={"X-Session-Key": "judge-demo"},
+        )
+        assert fail_resp.status_code == 200
+        fail_data = fail_resp.get_json()
+        assert fail_data["situation_summary"]["overall_information_state"] == "INFERRED"
+        assert fail_data["reconstruction"]["has_reconstruction"] is True
+        rgb_proxy = fail_data["reconstruction"]["reconstructed_modalities"]["rgb"]
+        assert rgb_proxy["information_state"] == "INFERRED"
+        assert rgb_proxy["reconstructable"] is True
+        assert rgb_proxy["historical_context"]["used"] is True
+
+        restore_resp = ens_client.post(f"/api/v1/inference/{sid}", json={"failure_mask": {}}, headers={"X-Session-Key": "judge-demo"})
+        assert restore_resp.status_code == 200
+        restore_data = restore_resp.get_json()
+        assert restore_data["revalidation"]["has_revalidation"] is True
+        assert "rgb" in restore_data["revalidation"]["sensors"]
+        assert restore_data["situation_summary"]["overall_information_state"] == "REVALIDATED"
+        assert restore_data["sensor_status"]["rgb"]["information_state"] == "REVALIDATED"
+
+        sim_reval = ens_client.post(
+            "/api/v1/recovery/simulate",
+            json={"faulty_sensor": "rgb", "fault_mode": "MISSING", "outage_start": 1, "outage_end": 3},
+        )
+        assert sim_reval.status_code == 200
+        sim_body = sim_reval.get_json()
+        assert sim_body["revalidation_summary"]["revalidated"] is True
+        assert sim_body["situation_summary"]["overall_information_state"] == "REVALIDATED"
+
+        pdf_resp = ens_client.get(
+            f"/api/v1/report/pdf?sample_id={sid}&run_id={restore_data['run_id']}&sim_id={sim_body['sim_id']}"
+        )
+        assert pdf_resp.status_code == 200
+        assert pdf_resp.mimetype == "application/pdf"
+        assert pdf_resp.data[:5] == b"%PDF-"
+        assert len(pdf_resp.data) > 20000
     finally:
         ens_app.extensions["infera"].db_manager.dispose()

@@ -16,7 +16,9 @@ from app.services.inference_service import InferenceService
 from app.services.model_manager import ModelManager
 from app.services.recovery_service import RecoveryService
 from app.services.replay_service import ReplayService
+from app.services.report_service import ProjectReportService
 from app.services.sensor_health_service import SensorHealthService
+from app.services.temporal_context import TemporalContextStore
 
 
 @dataclass
@@ -27,9 +29,11 @@ class ServiceContainer:
     model_manager: ModelManager
     replay_service: ReplayService
     sensor_health_service: SensorHealthService
+    temporal_context: TemporalContextStore
     inference_service: InferenceService
     recovery_service: RecoveryService
     evaluation_service: EvaluationService
+    report_service: ProjectReportService
     rate_limiter: AdminRateLimiter
     auth_service: AuthService
 

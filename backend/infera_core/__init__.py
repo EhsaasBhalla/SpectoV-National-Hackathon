@@ -25,6 +25,7 @@ from infera_core.enums import (
     DeployProfile,
     HealthState,
     InferenceMode,
+    InformationState,
     ProvenanceStatus,
     SensorName,
     SupportTier,
@@ -49,6 +50,11 @@ from infera_core.provenance import (
     build_inference_provenance,
     classify_telemetry_status,
     compute_support_tier,
+)
+from infera_core.reconstructor import (
+    compare_reconstructed_to_observed,
+    extract_sensor_descriptors,
+    reconstruct_missing_modalities,
 )
 
 __all__ = [
@@ -81,12 +87,16 @@ __all__ = [
     "build_inference_provenance",
     "classify_telemetry_status",
     "compute_support_tier",
+    "compare_reconstructed_to_observed",
+    "extract_sensor_descriptors",
+    "reconstruct_missing_modalities",
     "AuditAction",
     "AuditStatus",
     "DecisionType",
     "DeployProfile",
     "HealthState",
     "InferenceMode",
+    "InformationState",
     "ProvenanceStatus",
     "SensorName",
     "SupportTier",

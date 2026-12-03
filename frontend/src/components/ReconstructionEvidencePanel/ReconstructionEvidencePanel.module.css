@@ -1,0 +1,240 @@
+.wrap {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.recGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem;
+}
+
+.recCard,
+.revCard {
+  display: grid;
+  gap: 0.72rem;
+}
+
+.recCard[data-uncertain="true"] {
+  border-color: color-mix(in oklab, var(--sf-coral) 45%, var(--sf-line));
+}
+
+.revCard {
+  border-color: color-mix(in oklab, oklch(0.75 0.16 155) 45%, var(--sf-line));
+}
+
+.cardHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.titleLine {
+  display: flex;
+  align-items: center;
+  gap: 0.42rem;
+}
+
+.recIcon {
+  color: var(--sf-blue);
+}
+
+.warnIcon {
+  color: var(--sf-coral);
+}
+
+.revIcon {
+  color: oklch(0.82 0.14 155);
+}
+
+.title {
+  margin: 0;
+  color: var(--sf-ink);
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+.subtitle {
+  margin: 0.2rem 0 0;
+  color: var(--sf-muted);
+  font-size: 0.74rem;
+}
+
+.badgeStack {
+  display: grid;
+  justify-items: end;
+  gap: 0.2rem;
+}
+
+.confText {
+  color: var(--sf-ink-soft);
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+}
+
+.whyText {
+  margin: 0;
+  color: var(--sf-ink-soft);
+  font-size: 0.78rem;
+  line-height: 1.48;
+}
+
+.proxyBox,
+.compareGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.7rem;
+  padding: 0.65rem;
+  border: 1px solid var(--sf-line);
+  border-radius: 0.48rem;
+  background: var(--sf-surface-muted);
+}
+
+.quadGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.32rem;
+  margin-top: 0.35rem;
+}
+
+.quadCell {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.32rem 0.45rem;
+  border: 1px solid var(--sf-line);
+  border-radius: 0.3rem;
+  background: color-mix(in oklab, var(--sf-blue) 12%, var(--sf-surface));
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  color: var(--sf-ink-soft);
+}
+
+.quadGrid[data-mode="observed"] .quadCell {
+  background: color-mix(in oklab, var(--sf-teal) 14%, var(--sf-surface));
+}
+
+.quadCell strong {
+  color: var(--sf-ink);
+}
+
+.rangeList {
+  display: grid;
+  gap: 0.32rem;
+  margin-top: 0.35rem;
+}
+
+.barRow {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr) 2.2rem;
+  align-items: center;
+  gap: 0.38rem;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  color: var(--sf-ink-soft);
+}
+
+.track {
+  height: 5px;
+  border-radius: 999px;
+  background: var(--sf-surface);
+  overflow: hidden;
+}
+
+.fillBlue {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--sf-blue);
+}
+
+.proxyNums {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.42rem;
+  color: var(--sf-muted);
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+}
+
+.uncertainBox {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.58rem 0.72rem;
+  border: 1px dashed color-mix(in oklab, var(--sf-coral) 45%, var(--sf-line));
+  border-radius: 0.42rem;
+  color: var(--sf-coral);
+  font-size: 0.76rem;
+}
+
+.contribRow {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.contribChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.34rem;
+}
+
+.contribChip,
+.histChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  padding: 0.2rem 0.45rem;
+  border: 1px solid var(--sf-line);
+  border-radius: 0.3rem;
+  background: var(--sf-surface-muted);
+  color: var(--sf-ink-soft);
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+}
+
+.histChip {
+  border-color: color-mix(in oklab, var(--sf-teal) 35%, var(--sf-line));
+  color: var(--sf-teal);
+}
+
+.limitNote {
+  padding: 0.48rem 0.65rem;
+  border-left: 2px solid var(--sf-brass);
+  background: color-mix(in oklab, var(--sf-brass) 8%, transparent);
+  color: var(--sf-ink-soft);
+  font-size: 0.73rem;
+  line-height: 1.42;
+}
+
+.revKpiRow {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.revKpi {
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--sf-line);
+  border-radius: 0.38rem;
+  background: var(--sf-surface-muted);
+}
+
+.revKpi strong {
+  display: block;
+  margin-top: 0.16rem;
+  color: var(--sf-ink);
+  font-family: var(--font-mono);
+  font-size: 0.92rem;
+}
+
+@media (max-width: 1024px) {
+  .recGrid,
+  .proxyBox,
+  .compareGrid,
+  .revKpiRow {
+    grid-template-columns: 1fr;
+  }
+}

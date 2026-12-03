@@ -1,9 +1,10 @@
-import { BrainCircuit, CircleHelp, Clock3, Eye, Minus, ShieldAlert } from "lucide-react";
+import { BrainCircuit, CheckCircle2, CircleHelp, Clock3, Eye, Minus, ShieldAlert } from "lucide-react";
 
 import styles from "./EvidenceBadge.module.css";
 
 export function evidenceKind(value) {
   const s = String(value || "").trim().toLowerCase();
+  if (s.includes("revalidat")) return "revalidated";
   if (s.includes("observ") || s.includes("direct") || s.includes("measured")) return "observed";
   if (s.includes("stale")) return "stale";
   if (s.includes("abstain")) return "abstained";
@@ -15,6 +16,7 @@ export function evidenceKind(value) {
 const LABELS = {
   observed: "Observed",
   inferred: "Inferred",
+  revalidated: "Revalidated",
   abstained: "Abstained",
   stale: "Stale",
   uncertain: "Uncertain",
@@ -24,6 +26,7 @@ const LABELS = {
 const ICONS = {
   observed: Eye,
   inferred: BrainCircuit,
+  revalidated: CheckCircle2,
   abstained: ShieldAlert,
   stale: Clock3,
   uncertain: CircleHelp,

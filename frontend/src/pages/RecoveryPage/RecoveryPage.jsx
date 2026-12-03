@@ -363,10 +363,23 @@ export function RecoveryPage() {
               <span className="sf-mono">
                 Recovered steps: <strong>{latestRecovery.recovered_steps ?? "Not yet healthy"}</strong>
               </span>
+              {latestRecovery.revalidation_summary?.revalidated ? (
+                <span className="sf-mono">
+                  Revalidation: <strong>{Math.round(Number(latestRecovery.revalidation_summary.mean_agreement ?? 0) * 100)}% agreement</strong>{" "}
+                  (MAE {Number(latestRecovery.revalidation_summary.mean_mae ?? 0).toFixed(3)}, Gain{" "}
+                  {Number(latestRecovery.revalidation_summary.final_recalibration_gain ?? 1).toFixed(2)}x)
+                </span>
+              ) : null}
               <span className="sf-mono">{latestRecovery.total_latency_ms} ms</span>
             </div>
           ) : null}
         </div>
+        {latestRecovery?.situation_summary?.summary ? (
+          <div className={styles.recoverySummaryBox}>
+            <EvidenceBadge value={latestRecovery.situation_summary.overall_information_state || "REVALIDATED"} />
+            <p>{latestRecovery.situation_summary.summary}</p>
+          </div>
+        ) : null}
       </article>
 
       {!latestRecovery || steps.length === 0 ? (
@@ -533,10 +546,30 @@ export function RecoveryPage() {
                       Decision: {activeStep.decision} · Tier: {activeStep.support_tier} · {activeStep.latency_ms} ms
                     </p>
                   </div>
-                  <span className="sf-badge" data-tone={String(activeStep.decision || "").toLowerCase()}>
-                    {activeStep.decision}
-                  </span>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: "0.4rem" }}>
+                    {activeStep.information_state ? <EvidenceBadge value={activeStep.information_state} /> : null}
+                    <span className="sf-badge" data-tone={String(activeStep.decision || "").toLowerCase()}>
+                      {activeStep.decision}
+                    </span>
+                  </div>
                 </div>
+
+                {activeStep.revalidation ? (
+                  <div className={styles.stepRevalBanner}>
+                    <EvidenceBadge value="REVALIDATED" />
+                    <span>{activeStep.revalidation.summary}</span>
+                  </div>
+                ) : activeStep.reconstructed_estimate ? (
+                  <div className={styles.stepReconBanner}>
+                    <EvidenceBadge value="INFERRED" />
+                    <span>
+                      Outage temporary reconstruction active — est. activity{" "}
+                      <strong>{Number(activeStep.reconstructed_estimate.activity_scalar ?? 0).toFixed(2)}</strong>,
+                      presence prior{" "}
+                      <strong>{Math.round(Number(activeStep.reconstructed_estimate.presence_prior ?? 0) * 100)}%</strong>.
+                    </span>
+                  </div>
+                ) : null}
 
                 <div className={styles.kpiMiniGrid}>
                   <div className={styles.kpiMini}>

@@ -291,6 +291,12 @@
   border-top-color: var(--sf-brass);
 }
 
+.connector[data-kind="revalidated"],
+.connectorSample[data-kind="revalidated"] {
+  border-top-style: solid;
+  border-top-color: oklch(0.82 0.14 155);
+}
+
 .connector[data-kind="abstained"],
 .connectorSample[data-kind="abstained"] {
   border-top-style: dashed;

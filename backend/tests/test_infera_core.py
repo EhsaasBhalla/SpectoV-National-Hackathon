@@ -24,6 +24,11 @@ from infera_core.models import (
 )
 from infera_core.preprocessing import load_shard_tensors, prepare_model_batch
 from infera_core.provenance import build_inference_provenance
+from infera_core.reconstructor import (
+    compare_reconstructed_to_observed,
+    extract_sensor_descriptors,
+    reconstruct_missing_modalities,
+)
 
 
 def _sample_elig_row(exact6: bool = True) -> dict:
@@ -167,3 +172,56 @@ def test_recovery_state_machine_and_provenance(dev_bundle_dirs):
         abstain_threshold=0.90,
     )
     assert dec_ab == "ABSTAIN" and reason_ab is not None and scene_ab["Car"]["status"] == "ABSTAINED"
+
+
+def test_cross_modal_reconstruction_and_revalidation(dev_bundle_dirs):
+    dev_dir = dev_bundle_dirs["export_dir"]
+    rep_dir = dev_bundle_dirs["replay_dir"]
+    idx = json.loads((rep_dir / "replay_index.json").read_text(encoding="utf-8"))
+    health_cfg = json.loads((dev_dir / "health_thresholds.json").read_text(encoding="utf-8"))
+
+    raw_t = load_shard_tensors(rep_dir / idx["samples"][0]["file"])
+    elig = _sample_elig_row(exact6=True)
+    h_ok = compute_sensor_health_and_quality(raw_t, elig, health_cfg)
+    uniform_branch = {s: np.full((len(CLASS_NAMES), 3), 1.0 / 3.0, np.float32) for s in SENSOR_ORDER}
+    desc_ok = extract_sensor_descriptors(raw_t, h_ok, uniform_branch)
+    assert desc_ok["rgb"]["observed"] is True and len(desc_ok["rgb"]["spatial_map_2x2"]) == 4
+
+    # Fail RGB cleanly while retaining prior healthy observation in temporal history
+    h_no_rgb = compute_sensor_health_and_quality(raw_t, elig, health_cfg, forced_unavailable={"rgb": True})
+    desc_no_rgb = extract_sensor_descriptors(raw_t, h_no_rgb, uniform_branch)
+    rec = reconstruct_missing_modalities(
+        descriptors=desc_no_rgb,
+        health_info=h_no_rgb,
+        alphas=np.array([0.0, 0.38, 0.35, 0.15, 0.06, 0.06], np.float32),
+        cal_probs=uniform_branch["thermal"],
+        has_evidence=True,
+        history_snapshots=[{"sample_id": "s0", "timestamp": 100.0, "descriptors": desc_ok}],
+        timestamp=101.0,
+    )
+    rgb_rec = rec["reconstructed_modalities"]["rgb"]
+    assert rgb_rec["information_state"] == "INFERRED"
+    assert rgb_rec["reconstructable"] is True
+    assert rgb_rec["historical_context"]["used"] is True
+    assert "thermal" in rgb_rec["contributor_weights"]
+
+    # When zero evidence exists and history is absent, explicit UNCERTAIN must be emitted
+    h_none = compute_sensor_health_and_quality(raw_t, elig, health_cfg, forced_unavailable={s: True for s in SENSOR_ORDER})
+    desc_none = extract_sensor_descriptors(raw_t, h_none, uniform_branch)
+    rec_none = reconstruct_missing_modalities(
+        descriptors=desc_none,
+        health_info=h_none,
+        alphas=np.zeros(6, np.float32),
+        cal_probs=uniform_branch["rgb"],
+        has_evidence=False,
+        history_snapshots=[],
+    )
+    assert rec_none["reconstructed_modalities"]["rgb"]["information_state"] == "UNCERTAIN"
+    assert rec_none["reconstructed_modalities"]["rgb"]["reconstructable"] is False
+
+    # Compare previously reconstructed RGB against newly observed restored RGB -> REVALIDATED
+    reval = compare_reconstructed_to_observed(rgb_rec, desc_ok["rgb"])
+    assert reval["information_state"] == "REVALIDATED"
+    assert 0.0 <= reval["pattern_agreement"] <= 1.0
+    assert reval["reconstruction_mae"] >= 0.0
+    assert 0.5 <= reval["recalibration_gain"] <= 1.5

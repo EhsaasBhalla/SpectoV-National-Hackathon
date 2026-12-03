@@ -351,7 +351,7 @@ describe("INFERA frontend observatory, Sensor Monitor, Profiles & API integratio
     await waitFor(() => {
       expect(screen.getByText(/Calibrated Scene Entropy/i)).toBeInTheDocument();
     });
-    expect(screen.getByText(/72%/)).toBeInTheDocument();
+    expect(screen.getAllByText(/72%/).length).toBeGreaterThanOrEqual(1);
     expect(screen.queryByText(/Developer JSON/i)).toBeNull();
     expect(screen.getByRole("link", { name: /Open 6-Stream Monitor/i })).toHaveAttribute("href", "/sensor-monitor");
     expect(screen.getAllByRole("link", { name: /Audit/i })[0]).toHaveAttribute("href", "/provenance");
@@ -1296,5 +1296,155 @@ describe("INFERA frontend observatory, Sensor Monitor, Profiles & API integratio
     await waitFor(() => {
       expect(screen.getByText("78%")).toBeInTheDocument();
     });
+  });
+
+  it("renders AI Situation Summary, Reconstruction Evidence, 4-state Revalidated workflow, and PDF download", async () => {
+    const requestedUrls = [];
+    const origCreateObjectURL = URL.createObjectURL;
+    const origRevokeObjectURL = URL.revokeObjectURL;
+    URL.createObjectURL = vi.fn(() => "blob:mock-pdf");
+    URL.revokeObjectURL = vi.fn();
+
+    const okSensor = { state: "HEALTHY", available: true, synchrony_grade: "EXACT", delta_ms: 4.0, quality: 1.0, telemetry_status: "OBSERVED", information_state: "OBSERVED", gate_weight: 0.25 };
+    const mockFetch = vi.fn(async (url, init) => {
+      const target = String(url);
+      requestedUrls.push(target);
+      const jsonOk = (data) => new Response(JSON.stringify(data), { status: 200, headers: { "Content-Type": "application/json" } });
+
+      if (target.endsWith("/api/v1/health")) {
+        return jsonOk({ status: "ok", api_ready: true, model_ready: true, model_source: "local", deploy_profile: "standard", database: { mode: "sqlite", connected: true }, auth: { mode: "local_dev" }, active_model: { model_ref: "infera-model:v1-dev", calibration_ref: "cal-v1" } });
+      }
+      if (target.endsWith("/api/v1/datasets")) return jsonOk({ dataset_profiles: ["cmht-core3"] });
+      if (target.endsWith("/api/v1/presets")) return jsonOk({ corruption_presets: { rgb: ["blur"] } });
+      if (target.endsWith("/api/v1/drives")) return jsonOk({ drives: [{ drive_id: "drive_dusk_clear_0", sample_count: 6 }] });
+      if (target.endsWith("/api/v1/models")) return jsonOk({ models: [] });
+      if (target.endsWith("/api/v1/runs?limit=15")) return jsonOk({ runs: [] });
+      if (target.startsWith("/api/v1/samples?")) return jsonOk({ total: 1, samples: [{ sample_id: "drive_dusk_clear_0_test_0000" }] });
+      if (target.includes("/sensor-status")) {
+        return jsonOk({ support_tier: "exact_six", sensor_status: { rgb: okSensor, thermal: okSensor, lidar: okSensor, radar_cmht: okSensor, imu: okSensor, gps: okSensor } });
+      }
+      if (target.includes("/api/v1/inference/") && init?.method === "POST") {
+        const body = JSON.parse(init.body || "{}");
+        const isRgbOff = Boolean(body?.failure_mask?.rgb);
+        if (isRgbOff) {
+          return jsonOk({
+            run_id: "run_recon_1",
+            sample_id: "drive_dusk_clear_0_test_0000",
+            decision: "ESTIMATE",
+            support_tier: "partial_core",
+            uncertainty_score: 0.42,
+            latency_ms: 8.5,
+            sensor_status: { rgb: { state: "MISSING", available: false, quality: 0, gate_weight: 0, telemetry_status: "UNAVAILABLE", information_state: "INFERRED" }, thermal: okSensor, lidar: okSensor, radar_cmht: okSensor, imu: okSensor, gps: okSensor },
+            scene_state: { Car: { count_bucket: "1", presence_prob: 0.88, status: "INFERRED", information_state: "INFERRED", bucket_probs: { 0: 0.12, 1: 0.78, "2+": 0.1 }, sources: ["thermal", "lidar"] } },
+            reconstruction: {
+              has_reconstruction: true,
+              history_frames_available: 1,
+              reconstructed_modalities: {
+                rgb: {
+                  sensor_id: "rgb",
+                  sensor_label: "RGB Camera",
+                  failure_state: "MISSING",
+                  information_state: "INFERRED",
+                  reconstructable: true,
+                  what_was_lost: "Visual textures and lane markings",
+                  why_inferred: "Reconstructed from Thermal IR (52%) + LiDAR 3D (48%)",
+                  contributor_weights: { thermal: 0.52, lidar: 0.48 },
+                  historical_context: { used: true, frames_ago: 1, weight: 0.18 },
+                  reconstructed_representation: { quad_labels: ["NW", "NE", "SW", "SE"], spatial_map_2x2: [0.8, 0.5, 0.4, 0.3], range_labels: ["Near", "Mid", "Far"], range_profile_3: [0.5, 0.35, 0.15], activity_scalar: 0.65, presence_prior: 0.88 },
+                  reconstruction_confidence: 0.79,
+                  limitations: "Exact surface colors cannot be observed without RGB.",
+                },
+              },
+            },
+            revalidation: { has_revalidation: false, sensors: {} },
+            situation_summary: {
+              overall_information_state: "INFERRED",
+              headline: "RGB Camera Impaired — Scene Understood via Reconstructed Evidence",
+              environmental_situation: "RGB Camera disconnected; surviving streams indicate Car in bucket 1.",
+              sensor_availability_narrative: "5 operational, RGB unavailable.",
+              lost_information: "Color contrast and lane markings.",
+              ai_reconstruction_narrative: "Reconstructed from Thermal + LiDAR + History.",
+              confidence_and_uncertainty_narrative: "79% certainty.",
+              recovery_revalidation_narrative: "Will revalidate on RGB return.",
+              confidence_pct: 58,
+            },
+          });
+        }
+        return jsonOk({
+          run_id: "run_reval_2",
+          sample_id: "drive_dusk_clear_0_test_0000",
+          decision: "ESTIMATE",
+          support_tier: "exact_six",
+          uncertainty_score: 0.31,
+          latency_ms: 6.2,
+          sensor_status: { rgb: { ...okSensor, information_state: "REVALIDATED" }, thermal: okSensor, lidar: okSensor, radar_cmht: okSensor, imu: okSensor, gps: okSensor },
+          scene_state: { Car: { count_bucket: "1", presence_prob: 0.91, status: "INFERRED", information_state: "REVALIDATED", bucket_probs: { 0: 0.09, 1: 0.82, "2+": 0.09 }, sources: ["rgb", "thermal", "lidar"] } },
+          reconstruction: { has_reconstruction: false, reconstructed_modalities: {} },
+          revalidation: {
+            has_revalidation: true,
+            sensors: {
+              rgb: {
+                sensor_id: "rgb",
+                sensor_label: "RGB Camera",
+                information_state: "REVALIDATED",
+                pattern_agreement: 0.86,
+                reconstruction_mae: 0.091,
+                recalibration_gain: 0.93,
+                presence_delta: 0.03,
+                prior_reconstructed: { spatial_map_2x2: [0.8, 0.5, 0.4, 0.3] },
+                newly_observed: { spatial_map_2x2: [0.82, 0.48, 0.42, 0.31] },
+                summary: "RGB Camera restored and revalidated at 86% pattern agreement.",
+              },
+            },
+          },
+          situation_summary: {
+            overall_information_state: "REVALIDATED",
+            headline: "RGB Camera Restored & Revalidated Against Prior Reconstruction",
+            environmental_situation: "All restored inputs match physical observation.",
+            sensor_availability_narrative: "All 6 sensors operational.",
+            lost_information: "None.",
+            ai_reconstruction_narrative: "Verified prior proxy on re-entry.",
+            confidence_and_uncertainty_narrative: "69% calibrated confidence.",
+            recovery_revalidation_narrative: "86% agreement, 0.091 MAE.",
+            confidence_pct: 69,
+          },
+        });
+      }
+      if (target.includes("/api/v1/report/pdf")) {
+        return new Response("%PDF-1.4\n%", { status: 200, headers: { "Content-Type": "application/pdf" } });
+      }
+      return jsonOk({});
+    });
+
+    vi.stubGlobal("fetch", mockFetch);
+    const router = createMemoryRouter(routesConfig, { initialEntries: ["/overview"] });
+    render(<App router={router} />);
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /2\. Disconnect Camera \(RGB\)/i })).toBeEnabled();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /2\. Disconnect Camera \(RGB\)/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/RGB Camera Impaired — Scene Understood via Reconstructed Evidence/i)).toBeInTheDocument();
+    });
+    expect(screen.getByText(/Reconstructed 2×2 Spatial Activity/i)).toBeInTheDocument();
+    expect(screen.getByText(/History t-1 \(18%\)/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /6\. Restore & Revalidate/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/RGB Camera Restored & Revalidated Against Prior Reconstruction/i)).toBeInTheDocument();
+    });
+    expect(screen.getByText(/Revalidated Restoration · RGB Camera/i)).toBeInTheDocument();
+    expect(screen.getByText("86%")).toBeInTheDocument();
+
+    const pdfBtns = screen.getAllByRole("button", { name: /Download Project Report \(PDF\)|Export Report \(PDF\)/i });
+    fireEvent.click(pdfBtns[0]);
+    await waitFor(() => {
+      expect(requestedUrls.some((u) => u.includes("/api/v1/report/pdf"))).toBe(true);
+    });
+
+    URL.createObjectURL = origCreateObjectURL;
+    URL.revokeObjectURL = origRevokeObjectURL;
   });
 });

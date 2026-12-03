@@ -1,4 +1,4 @@
-"""Contiguous recovery clip simulation service with hysteresis state machine and persistence."""
+"""Contiguous recovery clip simulation service with hysteresis state machine, temporal reconstruction, revalidation, and recalibration."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ from typing import Any, Dict, List, Optional
 import uuid
 
 from app.db.repository import RunStore
+from app.services.explanation_service import build_recovery_situation_summary
 from app.services.inference_service import ModelNotReadyError, execute_model_pass
 from app.services.model_manager import ModelManager
 from app.services.replay_service import ReplayNotFoundError, ReplayService
@@ -32,9 +33,10 @@ _DEFAULT_DEGRADATION: Dict[str, Dict[str, Any]] = {
 
 class RecoveryService:
     """
-    Replays a contiguous sequence of frames while injecting a bounded sensor fault window
-    (``MISSING`` or ``DEGRADED``), tracking ``SensorRecoveryStateMachine`` transitions
-    through ``RECOVERING`` back to ``HEALTHY``, and persisting results cleanly.
+    Replays a contiguous sequence of frames while injecting a bounded sensor fault window,
+    tracks ``SensorRecoveryStateMachine`` transitions through ``RECOVERING -> HEALTHY``,
+    reconstructs missing sensor representations during outages, compares them against newly
+    observed telemetry upon return (``REVALIDATED``), and recalibrates reconstruction gain.
     """
 
     def __init__(
@@ -97,14 +99,18 @@ class RecoveryService:
         sim_health_cfg = dict(bundle.health_thresholds)
         n_deg_cfg = int(sim_health_cfg.get("degraded_enter_windows_N", 3))
         if mode_upper == "DEGRADED" and (e_idx - s_idx) < n_deg_cfg:
-            # Allow user-selected bounded short DEGRADED clips (e.g. [2, 4)) to enter DEGRADED
-            # cleanly during simulation while preserving standard N>=3 hysteresis for longer clips.
             sim_health_cfg["degraded_enter_windows_N"] = 1
 
         state_machine = SensorRecoveryStateMachine(sim_health_cfg)
         deg_enter_q = float(sim_health_cfg.get("degraded_enter_quality", 0.45))
 
         steps_out: List[Dict[str, Any]] = []
+        history_snapshots: List[Dict[str, Any]] = []
+        pending_reconstructions: Dict[str, Dict[str, Any]] = {}
+        cal_residuals: Dict[str, Dict[str, Any]] = {}
+        reval_agreements: List[float] = []
+        reval_maes: List[float] = []
+
         t_start = time.perf_counter()
         recovered_steps: Optional[int] = None
         entered_fault = False
@@ -132,7 +138,6 @@ class RecoveryService:
                 update_prev=False,
             )
 
-            # Ensure DEGRADED injection triggers below degraded_enter_quality whenever sensor was available
             if in_outage and mode_upper == "DEGRADED" and instant_health[canon_sensor]["available"]:
                 if float(instant_health[canon_sensor]["quality"]) >= deg_enter_q:
                     clamped_q = round(deg_enter_q * 0.65, 4)
@@ -142,7 +147,40 @@ class RecoveryService:
                     instant_health[canon_sensor]["health_feats"][0] = clamped_q
 
             sm_health = state_machine.step(instant_health)
-            exec_out = execute_model_pass(bundle, tensors, sm_health)
+            exec_out = execute_model_pass(
+                bundle,
+                tensors,
+                sm_health,
+                history_snapshots=history_snapshots[-12:],
+                calibration_residuals=cal_residuals,
+                pending_reconstructions=pending_reconstructions,
+                timestamp=float(s_meta.get("timestamp", 0.0)),
+            )
+
+            # Persist outage reconstructions while sensor is faulted; revalidate & recalibrate when it returns
+            step_rec = (exec_out.get("reconstruction") or {}).get("reconstructed_modalities", {}).get(canon_sensor)
+            if in_outage and step_rec and step_rec.get("reconstructable"):
+                pending_reconstructions[canon_sensor] = step_rec
+
+            step_rev = (exec_out.get("revalidation") or {}).get("sensors", {}).get(canon_sensor)
+            if step_rev is not None:
+                reval_agreements.append(float(step_rev.get("pattern_agreement", 0.0)))
+                reval_maes.append(float(step_rev.get("reconstruction_mae", 0.0)))
+                cal_residuals[canon_sensor] = {
+                    "ema_error": float(step_rev.get("reconstruction_mae", 0.0)),
+                    "recalibration_gain": float(step_rev.get("recalibration_gain", 1.0)),
+                    "validated_count": len(reval_maes),
+                }
+                if sm_health[canon_sensor]["state"] == "HEALTHY":
+                    pending_reconstructions.pop(canon_sensor, None)
+
+            history_snapshots.append(
+                {
+                    "sample_id": sid,
+                    "timestamp": float(s_meta.get("timestamp", 0.0)),
+                    "descriptors": exec_out["descriptors"],
+                }
+            )
 
             faulty_sm = sm_health[canon_sensor]
             faulty_status = exec_out["sensor_status"][canon_sensor]
@@ -156,6 +194,9 @@ class RecoveryService:
                 elif cur_state == "HEALTHY" and recovered_steps is None and (entered_recovery or entered_fault):
                     recovered_steps = (idx - e_idx) + 1
 
+            step_info_state = faulty_status.get("information_state") or (
+                "REVALIDATED" if step_rev else ("INFERRED" if step_rec and step_rec.get("reconstructable") else ("UNCERTAIN" if in_outage else "OBSERVED"))
+            )
             step_sensors = {
                 s: {
                     "state": sm_health[s]["state"],
@@ -163,6 +204,7 @@ class RecoveryService:
                     "available": sm_health[s]["available"],
                     "gate_weight": exec_out["sensor_status"][s]["gate_weight"],
                     "telemetry_status": classify_telemetry_status(sm_health[s]),
+                    "information_state": exec_out["sensor_status"][s].get("information_state", "OBSERVED"),
                 }
                 for s in SENSOR_ORDER
             }
@@ -175,6 +217,9 @@ class RecoveryService:
                     "faulty_sensor_state": cur_state,
                     "faulty_sensor_quality": faulty_sm["quality"],
                     "faulty_sensor_gate_weight": faulty_status["gate_weight"],
+                    "information_state": step_info_state,
+                    "reconstructed_estimate": step_rec.get("reconstructed_representation") if step_rec else None,
+                    "revalidation": step_rev,
                     "decision": exec_out["decision"],
                     "support_tier": exec_out["support_tier"],
                     "uncertainty_score": exec_out["uncertainty_score"],
@@ -183,6 +228,14 @@ class RecoveryService:
                     "sensor_states": step_sensors,
                 }
             )
+
+        reval_summary = {
+            "revalidated": len(reval_agreements) > 0,
+            "comparisons_count": len(reval_agreements),
+            "mean_agreement": round(sum(reval_agreements) / len(reval_agreements), 4) if reval_agreements else None,
+            "mean_mae": round(sum(reval_maes) / len(reval_maes), 4) if reval_maes else None,
+            "final_recalibration_gain": cal_residuals.get(canon_sensor, {}).get("recalibration_gain", 1.0),
+        }
 
         total_latency_ms = round((time.perf_counter() - t_start) * 1000.0, 3)
         sim_payload: Dict[str, Any] = {
@@ -198,8 +251,10 @@ class RecoveryService:
             "degraded_enter_windows_N": int(bundle.health_thresholds.get("degraded_enter_windows_N", 3)),
             "model_ref": bundle.model_ref,
             "total_latency_ms": total_latency_ms,
+            "revalidation_summary": reval_summary,
             "steps": steps_out,
         }
+        sim_payload["situation_summary"] = build_recovery_situation_summary(sim_payload)
 
         if persist and self.run_store is not None:
             self.run_store.save_recovery_simulation(sim_payload)

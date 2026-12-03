@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { AlertTriangle, RefreshCw, Search, ShieldCheck, TrendingUp } from "lucide-react";
+import { AlertTriangle, Download, RefreshCw, Search, ShieldCheck, TrendingUp } from "lucide-react";
 
-import { fetchEvaluation, previewRiskPolicy } from "../../api/evaluation.js";
+import { downloadProjectReportPdf, fetchEvaluation, previewRiskPolicy } from "../../api/evaluation.js";
 import { SENSOR_SHORT_LABELS, sensorCssVar } from "../../utils/sensorState.js";
 import styles from "./EvaluationPage.module.css";
 
@@ -64,6 +64,7 @@ function _riskCurvePoints(curve, metricKey, w = 460, h = 180, padX = 34, padTop 
 export function EvaluationPage() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [loadError, setLoadError] = useState(null);
   const [sliceFilter, setSliceFilter] = useState("");
   const [policyTau, setPolicyTau] = useState(0.92);
@@ -200,6 +201,24 @@ export function EvaluationPage() {
           >
             <RefreshCw size={14} aria-hidden="true" />
             <span>{loading ? "Loading..." : "Refresh Report"}</span>
+          </button>
+          <button
+            type="button"
+            className="sf-btn-primary"
+            onClick={async () => {
+              setDownloadingPdf(true);
+              try {
+                await downloadProjectReportPdf();
+              } catch (err) {
+                setLoadError(err?.message || "Failed generating project PDF report.");
+              } finally {
+                setDownloadingPdf(false);
+              }
+            }}
+            disabled={downloadingPdf}
+          >
+            <Download size={14} aria-hidden="true" />
+            <span>{downloadingPdf ? "Building PDF..." : "Download Project Report (PDF)"}</span>
           </button>
         </div>
       </div>

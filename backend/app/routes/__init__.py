@@ -17,6 +17,7 @@ from app.routes.health_routes import health_bp, root_probe_bp
 from app.routes.inference_routes import inference_bp
 from app.routes.model_routes import model_bp
 from app.routes.recovery_routes import recovery_bp
+from app.routes.report_routes import report_bp
 from app.routes.sample_routes import sample_bp
 from app.services.artifact_verifier import ArtifactVerificationError
 from app.services.auth_service import AuthConflictError, AuthUnauthorizedError, AuthValidationError
@@ -62,6 +63,7 @@ def register_blueprints(app: Flask) -> None:
         recovery_bp,
         model_bp,
         evaluation_bp,
+        report_bp,
     ):
         app.register_blueprint(bp)
 

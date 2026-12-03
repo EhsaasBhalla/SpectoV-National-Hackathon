@@ -23,7 +23,9 @@ from app.services.inference_service import InferenceService
 from app.services.model_manager import ModelManager
 from app.services.recovery_service import RecoveryService
 from app.services.replay_service import ReplayService
+from app.services.report_service import ProjectReportService
 from app.services.sensor_health_service import SensorHealthService
+from app.services.temporal_context import TemporalContextStore
 
 
 def create_app(
@@ -49,7 +51,7 @@ def create_app(
     )
 
     db_manager = DatabaseEngineManager(cfg.database, cfg.budget)
-    db_manager.initialize()
+    db_mode = db_manager.initialize()
     run_store = RunStore(db_manager, retention_limit=cfg.budget.run_retention_limit)
 
     local_fallback = LocalArtifactProvider(
@@ -95,11 +97,16 @@ def create_app(
         replay_service=replay_service,
         session_lru_max=cfg.budget.session_health_lru_max,
     )
+    temporal_context = TemporalContextStore(
+        session_lru_max=cfg.budget.session_health_lru_max,
+        window_size=12,
+    )
     inference_service = InferenceService(
         model_manager=model_manager,
         replay_service=replay_service,
         sensor_health_service=sensor_health_service,
         run_store=run_store,
+        temporal_context=temporal_context,
     )
     recovery_service = RecoveryService(
         model_manager=model_manager,
@@ -112,6 +119,16 @@ def create_app(
         replay_dir=cfg.replay.replay_bundle_dir,
         model_manager=model_manager,
     )
+    report_service = ProjectReportService(
+        model_manager=model_manager,
+        replay_service=replay_service,
+        evaluation_service=evaluation_service,
+        inference_service=inference_service,
+        recovery_service=recovery_service,
+        run_store=run_store,
+        deploy_profile=cfg.budget.profile.value,
+        db_mode=db_mode,
+    )
     rate_limiter = AdminRateLimiter(max_per_minute=cfg.auth.rate_limit_per_min)
     auth_service = AuthService(db_manager=db_manager)
     auth_service.ensure_demo_user()
@@ -123,9 +140,11 @@ def create_app(
         model_manager=model_manager,
         replay_service=replay_service,
         sensor_health_service=sensor_health_service,
+        temporal_context=temporal_context,
         inference_service=inference_service,
         recovery_service=recovery_service,
         evaluation_service=evaluation_service,
+        report_service=report_service,
         rate_limiter=rate_limiter,
         auth_service=auth_service,
     )

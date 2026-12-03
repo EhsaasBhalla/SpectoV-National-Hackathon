@@ -1,19 +1,22 @@
-"""Multimodal inference orchestration with temperature calibration, strict provenance, and RunStore persistence."""
+"""Multimodal inference orchestration with temperature calibration, missing-sensor reconstruction, temporal history, revalidation, and DB persistence."""
 
 from __future__ import annotations
 
 import time
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 import uuid
 
 import numpy as np
 import torch
 
 from app.db.repository import RunStore
+from app.services._cache import BoundedLRU
+from app.services.explanation_service import build_situation_summary
 from app.services.model_loader import LoadedModelBundle
 from app.services.model_manager import ModelManager
 from app.services.replay_service import ReplayService
 from app.services.sensor_health_service import SensorHealthService
+from app.services.temporal_context import TemporalContextStore
 from infera_core.constants import CLASS_NAMES, COUNT_BUCKETS, SENSOR_ORDER
 from infera_core.enums import InferenceMode
 from infera_core.models import (
@@ -23,6 +26,11 @@ from infera_core.models import (
 )
 from infera_core.preprocessing import prepare_model_batch
 from infera_core.provenance import build_inference_provenance
+from infera_core.reconstructor import (
+    compare_reconstructed_to_observed,
+    extract_sensor_descriptors,
+    reconstruct_missing_modalities,
+)
 
 
 class ModelNotReadyError(RuntimeError):
@@ -37,8 +45,12 @@ def execute_model_pass(
     bundle: LoadedModelBundle,
     tensors: Dict[str, np.ndarray],
     health_info: Dict[str, Dict[str, Any]],
+    history_snapshots: Optional[List[Dict[str, Any]]] = None,
+    calibration_residuals: Optional[Dict[str, Dict[str, Any]]] = None,
+    pending_reconstructions: Optional[Dict[str, Dict[str, Any]]] = None,
+    timestamp: float = 0.0,
 ) -> Dict[str, Any]:
-    """Run one calibrated PyTorch forward pass + provenance builder under torch.inference_mode()."""
+    """Run one calibrated PyTorch forward pass + cross-modal reconstruction + 4-state provenance builder."""
     t0 = time.perf_counter()
     batch = prepare_model_batch(tensors, health_info, bundle.normalization, bundle.device)
     with torch.inference_mode():
@@ -51,6 +63,12 @@ def execute_model_pass(
             s: branch_raw[s][0].detach().cpu().numpy()
             for s in SENSOR_ORDER
             if s in branch_raw
+        }
+        proj_raw = out.get("proj_embs") or {}
+        proj_embs_np = {
+            s: proj_raw[s][0].detach().cpu().numpy()
+            for s in SENSOR_ORDER
+            if s in proj_raw
         }
         member_tensor = out.get("member_probs")
         member_probs_np = (
@@ -78,6 +96,36 @@ def execute_model_pass(
         member_probs=member_probs_np,
     )
 
+    descriptors = extract_sensor_descriptors(
+        tensors=tensors,
+        health_info=health_info,
+        branch_cal_probs=branch_cal_probs,
+        proj_embs=proj_embs_np,
+    )
+
+    # Check if any previously reconstructed missing sensor has just returned as HEALTHY & OBSERVED
+    revalidation_results: Dict[str, Dict[str, Any]] = {}
+    if pending_reconstructions:
+        for sid, pending_rec in pending_reconstructions.items():
+            h_s = health_info.get(sid, {})
+            if (
+                h_s.get("available")
+                and str(h_s.get("state", "")).upper() in ("HEALTHY", "RECOVERING")
+                and descriptors.get(sid, {}).get("observed")
+            ):
+                revalidation_results[sid] = compare_reconstructed_to_observed(pending_rec, descriptors[sid])
+
+    reconstruction = reconstruct_missing_modalities(
+        descriptors=descriptors,
+        health_info=health_info,
+        alphas=alphas_np,
+        cal_probs=cal_probs,
+        has_evidence=has_evidence,
+        history_snapshots=history_snapshots,
+        calibration_residuals=calibration_residuals,
+        timestamp=timestamp,
+    )
+
     decision, abstain_reason, support_tier, scene_state, sensor_status = build_inference_provenance(
         cal_probs=cal_probs,
         scene_uncertainty=scene_uncertainty,
@@ -86,6 +134,8 @@ def execute_model_pass(
         sensor_health=health_info,
         abstain_threshold=abstain_threshold,
         branch_disagreements=branch_disagreements,
+        reconstructed_modalities=reconstruction.get("reconstructed_modalities"),
+        revalidation_results=revalidation_results,
     )
 
     return {
@@ -96,6 +146,12 @@ def execute_model_pass(
         "uncertainty_decomposition": uncertainty_decomposition,
         "scene_state": scene_state,
         "sensor_status": sensor_status,
+        "descriptors": descriptors,
+        "reconstruction": reconstruction,
+        "revalidation": {
+            "has_revalidation": len(revalidation_results) > 0,
+            "sensors": revalidation_results,
+        },
         "latency_ms": latency_ms,
         "has_evidence": has_evidence,
     }
@@ -104,7 +160,8 @@ def execute_model_pass(
 class InferenceService:
     """
     Executes single-sample multimodal inference with optional failure masks,
-    seeded sensor corruptions, baseline counterfactual comparison, and DB persistence.
+    seeded corruptions, missing-sensor reconstruction, temporal history & revalidation,
+    baseline counterfactual comparison, and DB persistence.
     """
 
     def __init__(
@@ -113,11 +170,14 @@ class InferenceService:
         replay_service: ReplayService,
         sensor_health_service: SensorHealthService,
         run_store: Optional[RunStore] = None,
+        temporal_context: Optional[TemporalContextStore] = None,
     ):
         self.model_manager = model_manager
         self.replay = replay_service
         self.sensor_health = sensor_health_service
         self.run_store = run_store
+        self.temporal_context = temporal_context or TemporalContextStore()
+        self._recent_analysis: BoundedLRU[str, Dict[str, Any]] = BoundedLRU(max_size=64)
 
     def run_inference(
         self,
@@ -161,7 +221,51 @@ class InferenceService:
             update_prev=True,
         )
 
-        primary = execute_model_pass(bundle, tensors, health_info)
+        history_snapshots, pending_recs, cal_residuals = self.temporal_context.get_context(
+            session_key=session_key,
+            drive_id=entry["drive_id"],
+        )
+
+        primary = execute_model_pass(
+            bundle,
+            tensors,
+            health_info,
+            history_snapshots=history_snapshots,
+            calibration_residuals=cal_residuals,
+            pending_reconstructions=pending_recs,
+            timestamp=float(entry.get("anchor_timestamp", 0.0)),
+        )
+
+        # Update temporal memory & consume any triggered revalidations
+        rev_sensors = list((primary.get("revalidation") or {}).get("sensors", {}).keys())
+        if rev_sensors:
+            self.temporal_context.consume_revalidations(
+                session_key=session_key,
+                drive_id=entry["drive_id"],
+                sensor_ids=rev_sensors,
+                revalidation_results=primary["revalidation"]["sensors"],
+            )
+        self.temporal_context.record_observation(
+            session_key=session_key,
+            drive_id=entry["drive_id"],
+            sample_id=entry["sample_id"],
+            timestamp=float(entry.get("anchor_timestamp", 0.0)),
+            descriptors=primary["descriptors"],
+            reconstructed_modalities=primary["reconstruction"].get("reconstructed_modalities", {}),
+        )
+
+        situation_summary = build_situation_summary(
+            decision=primary["decision"],
+            abstain_reason=primary["abstain_reason"],
+            support_tier=primary["support_tier"],
+            uncertainty_score=primary["uncertainty_score"],
+            sensor_status=primary["sensor_status"],
+            scene_state=primary["scene_state"],
+            reconstruction=primary["reconstruction"],
+            revalidation=primary["revalidation"],
+            uncertainty_decomposition=primary["uncertainty_decomposition"],
+            timestamp=float(entry.get("anchor_timestamp", 0.0)),
+        )
 
         has_fault_injection = any(forced_unavail.values()) or bool(applied_corr)
         baseline_snapshot: Optional[Dict[str, Any]] = None
@@ -175,7 +279,15 @@ class InferenceService:
                 seed=seed,
                 update_prev=False,
             )
-            base_out = execute_model_pass(bundle, base_tensors, base_health)
+            base_out = execute_model_pass(
+                bundle,
+                base_tensors,
+                base_health,
+                history_snapshots=None,
+                calibration_residuals=None,
+                pending_reconstructions=None,
+                timestamp=float(entry.get("anchor_timestamp", 0.0)),
+            )
             baseline_snapshot = {
                 "decision": base_out["decision"],
                 "abstain_reason": base_out["abstain_reason"],
@@ -185,6 +297,7 @@ class InferenceService:
                 "latency_ms": base_out["latency_ms"],
                 "scene_state": base_out["scene_state"],
                 "sensor_status": base_out["sensor_status"],
+                "descriptors": base_out["descriptors"],
             }
 
         run_id = f"run_{uuid.uuid4().hex[:12]}"
@@ -207,6 +320,10 @@ class InferenceService:
             "corruption_preset": applied_corr,
             "scene_state": primary["scene_state"],
             "sensor_status": primary["sensor_status"],
+            "descriptors": primary["descriptors"],
+            "reconstruction": primary["reconstruction"],
+            "revalidation": primary["revalidation"],
+            "situation_summary": situation_summary,
             "baseline": baseline_snapshot,
             "ground_truth": entry.get("ground_truth", {}),
             "class_names": list(CLASS_NAMES),
@@ -217,17 +334,85 @@ class InferenceService:
         if persist and self.run_store is not None:
             self.run_store.save_inference_run(payload)
 
+        self._recent_analysis.put(
+            run_id,
+            {
+                "descriptors": primary["descriptors"],
+                "reconstruction": primary["reconstruction"],
+                "revalidation": primary["revalidation"],
+                "situation_summary": situation_summary,
+            },
+        )
         return payload
+
+    def _enrich_sensor_status(self, sensor_status: Dict[str, Dict[str, Any]]) -> Dict[str, Dict[str, Any]]:
+        enriched: Dict[str, Dict[str, Any]] = {}
+        for s, raw in (sensor_status or {}).items():
+            entry = dict(raw)
+            if "information_state" not in entry:
+                st = str(entry.get("state", "UNKNOWN")).upper()
+                if st == "HEALTHY" and entry.get("telemetry_status") == "OBSERVED":
+                    entry["information_state"] = "OBSERVED"
+                elif st in ("DEGRADED", "RECOVERING") and entry.get("available"):
+                    entry["information_state"] = "INFERRED"
+                else:
+                    entry["information_state"] = "UNCERTAIN"
+            enriched[s] = entry
+        return enriched
 
     def get_run(self, run_id: str) -> Optional[Dict[str, Any]]:
         if self.run_store is None:
             return None
-        return self.run_store.get_run(run_id)
+        row = self.run_store.get_run(run_id)
+        if row is not None:
+            cached = self._recent_analysis.get(run_id) or {}
+            row["sensor_status"] = self._enrich_sensor_status(row.get("sensor_status") or {})
+            for key in ("descriptors", "reconstruction", "revalidation", "situation_summary"):
+                if key in cached:
+                    row[key] = cached[key]
+            if "situation_summary" not in row:
+                row["situation_summary"] = build_situation_summary(
+                    decision=row["decision"],
+                    abstain_reason=row.get("abstain_reason"),
+                    support_tier=row["support_tier"],
+                    uncertainty_score=row["uncertainty_score"],
+                    sensor_status=row["sensor_status"],
+                    scene_state=row["scene_state"],
+                    timestamp=float(row.get("timestamp", 0.0)),
+                )
+        return row
 
     def get_provenance(self, run_id: str) -> Optional[Dict[str, Any]]:
         if self.run_store is None:
             return None
-        return self.run_store.get_provenance(run_id)
+        prov = self.run_store.get_provenance(run_id)
+        if prov is not None:
+            cached = self._recent_analysis.get(run_id) or {}
+            prov["sensor_status"] = self._enrich_sensor_status(prov.get("sensor_status") or {})
+            for key in ("reconstruction", "revalidation", "situation_summary"):
+                if key in cached:
+                    prov[key] = cached[key]
+            if "situation_summary" not in prov:
+                scene_map = {
+                    f["field"]: {
+                        "count_bucket": f["value"],
+                        "presence_prob": f.get("presence_prob"),
+                        "status": f["status"],
+                        "information_state": f.get("information_state")
+                        or ("UNCERTAIN" if f["status"] == "ABSTAINED" else "INFERRED"),
+                    }
+                    for f in (prov.get("fields") or [])
+                }
+                prov["situation_summary"] = build_situation_summary(
+                    decision=prov["decision"],
+                    abstain_reason=prov.get("abstain_reason"),
+                    support_tier=prov["support_tier"],
+                    uncertainty_score=prov["uncertainty_score"],
+                    sensor_status=prov["sensor_status"],
+                    scene_state=scene_map,
+                    timestamp=float(prov.get("timestamp", 0.0)),
+                )
+        return prov
 
     def list_runs(
         self,
@@ -287,7 +472,6 @@ class InferenceService:
         challenger = self.model_manager.load_challenger_bundle(target_artifact, challenger_ref)
         try:
             active_out = execute_model_pass(active_bundle, tensors, health_info)
-            # Re-assess health under challenger thresholds if they differ cleanly
             ch_tensors, ch_health, _ = self.sensor_health.assess_sample(
                 sample_id=entry["sample_id"],
                 health_cfg=challenger.health_thresholds,

@@ -4,6 +4,7 @@ import {
   Activity,
   Cpu,
   Database,
+  Download,
   Eye,
   FlaskConical,
   GitBranch,
@@ -17,6 +18,7 @@ import {
   X,
 } from "lucide-react";
 
+import { downloadProjectReportPdf } from "../../api/evaluation.js";
 import { useInfera } from "../../state/InferaContext.jsx";
 import { ModelHealthBadge } from "../ModelHealthBadge/ModelHealthBadge.jsx";
 import { ProductBrand } from "../ProductBrand/ProductBrand.jsx";
@@ -49,6 +51,7 @@ const NAV_GROUPS = [
 
 export function AppShell() {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
   const location = useLocation();
   const {
     health,
@@ -58,12 +61,29 @@ export function AppShell() {
     setSelectedDriveId,
     selectedSampleId,
     setSelectedSampleId,
+    selectedRunId,
+    latestRecovery,
     connected,
     loading,
     currentUser,
     logoutAccount,
     refreshConnection,
   } = useInfera();
+
+  const handleDownloadReport = async () => {
+    setDownloadingPdf(true);
+    try {
+      await downloadProjectReportPdf({
+        sampleId: selectedSampleId,
+        runId: selectedRunId,
+        simId: latestRecovery?.sim_id,
+      });
+    } catch {
+      // Handled gracefully cleanly via browser/UI without crashing nav
+    } finally {
+      setDownloadingPdf(false);
+    }
+  };
 
   const activeModel = health?.active_model;
   const dbMode = health?.database?.mode || "connecting";
@@ -201,7 +221,17 @@ export function AppShell() {
           <div className={styles.topbarRight}>
             <button
               type="button"
-              className="sf-btn-ghost"
+              className={`sf-btn-ghost ${styles.topbarBtn}`}
+              onClick={() => void handleDownloadReport()}
+              disabled={!connected || downloadingPdf}
+              title="Download comprehensive technical project report (PDF)"
+            >
+              <Download size={14} aria-hidden="true" />
+              <span>{downloadingPdf ? "Generating PDF..." : "Download Project Report (PDF)"}</span>
+            </button>
+            <button
+              type="button"
+              className={`sf-btn-ghost ${styles.topbarBtn}`}
               onClick={() => void refreshConnection()}
               disabled={loading}
               title="Refresh API and model state"

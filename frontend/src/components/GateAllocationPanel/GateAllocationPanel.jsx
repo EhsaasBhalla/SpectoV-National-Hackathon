@@ -42,7 +42,7 @@ export function GateAllocationPanel({
                     <span className="sf-badge" data-tone={normState}>
                       {st.state || "UNKNOWN"}
                     </span>
-                    <EvidenceBadge value={st.telemetry_status || "UNAVAILABLE"} />
+                    <EvidenceBadge value={st.information_state || st.telemetry_status || "UNAVAILABLE"} />
                   </div>
                 </div>
               </div>

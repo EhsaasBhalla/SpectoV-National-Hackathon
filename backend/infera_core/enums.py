@@ -50,6 +50,15 @@ class ProvenanceStatus(StrEnumMixin):
     ABSTAINED = "ABSTAINED"
 
 
+class InformationState(StrEnumMixin):
+    """Mandatory 4-state epistemic taxonomy for SNH-AI-04."""
+
+    OBSERVED = "OBSERVED"
+    INFERRED = "INFERRED"
+    UNCERTAIN = "UNCERTAIN"
+    REVALIDATED = "REVALIDATED"
+
+
 class DecisionType(StrEnumMixin):
     ESTIMATE = "ESTIMATE"
     ABSTAIN = "ABSTAIN"

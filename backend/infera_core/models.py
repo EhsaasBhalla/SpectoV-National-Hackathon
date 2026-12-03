@@ -347,6 +347,8 @@ class InferaMultiModalNet(nn.Module):
             "alphas": alphas,
             "gates": gates,
             "has_evidence": has_evidence,
+            "proj_embs": {s: proj_embs[idx] for idx, s in enumerate(SENSOR_ORDER)},
+            "z_fused": z_fused,
         }
 
 
@@ -367,6 +369,8 @@ class InferaEnsembleWrapper(nn.Module):
         gates_mix = None
         has_ev = None
         branch_pmix: Dict[str, Optional[torch.Tensor]] = {s: None for s in SENSOR_ORDER}
+        proj_mix: Dict[str, Optional[torch.Tensor]] = {s: None for s in SENSOR_ORDER}
+        z_fused_mix = None
         member_probs_list: List[torch.Tensor] = []
 
         for k, mod in enumerate(self.members):
@@ -384,6 +388,14 @@ class InferaEnsembleWrapper(nn.Module):
             for s in SENSOR_ORDER:
                 bp = F.softmax(out["branch_logits"][s], dim=-1) * wk
                 branch_pmix[s] = bp if branch_pmix[s] is None else (branch_pmix[s] + bp)
+                pe = out.get("proj_embs", {}).get(s)
+                if pe is not None:
+                    weighted_pe = pe * wk
+                    proj_mix[s] = weighted_pe if proj_mix[s] is None else (proj_mix[s] + weighted_pe)
+            zf = out.get("z_fused")
+            if zf is not None:
+                weighted_zf = zf * wk
+                z_fused_mix = weighted_zf if z_fused_mix is None else (z_fused_mix + weighted_zf)
 
         assert p_mix is not None and has_ev is not None
         ens_logits = torch.log(p_mix.clamp_min(1e-7))
@@ -398,6 +410,8 @@ class InferaEnsembleWrapper(nn.Module):
             "alphas": alphas_mix,
             "gates": gates_mix,
             "has_evidence": has_ev,
+            "proj_embs": {s: proj_mix[s] for s in SENSOR_ORDER if proj_mix[s] is not None},
+            "z_fused": z_fused_mix,
         }
 
 
