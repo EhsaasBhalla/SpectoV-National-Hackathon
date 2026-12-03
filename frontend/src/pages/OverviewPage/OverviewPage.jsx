@@ -184,16 +184,16 @@ export function OverviewPage() {
             disabled={!health?.api_ready || downloadingPdf}
           >
             <Download size={15} aria-hidden="true" />
-            <span>{downloadingPdf ? "Building PDF..." : "Export Report (PDF)"}</span>
+            <span>{downloadingPdf ? "Building PDF..." : "Export Audit PDF"}</span>
           </button>
         </div>
       </div>
 
-      {/* 2-Minute Live Judge Demonstration Workflow Strip */}
-      <section className={styles.demoBar} aria-label="2-minute interactive judge sensor failure demonstration">
+      {/* Interactive Failure & Recovery Workflow Strip */}
+      <section className={styles.demoBar} aria-label="Interactive failure and recovery scenarios">
         <div className={styles.demoLabel}>
           <Sparkles size={13} className={styles.accentTeal} aria-hidden="true" />
-          <span>2-Min Live Failure &amp; Recovery Demo:</span>
+          <span>Interactive Failure &amp; Recovery Scenarios:</span>
         </div>
         <div className={styles.demoBtns}>
           <button

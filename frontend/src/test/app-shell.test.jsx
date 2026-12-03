@@ -1438,7 +1438,7 @@ describe("INFERA frontend observatory, Sensor Monitor, Profiles & API integratio
     expect(screen.getByText(/Revalidated Restoration · RGB Camera/i)).toBeInTheDocument();
     expect(screen.getByText("86%")).toBeInTheDocument();
 
-    const pdfBtns = screen.getAllByRole("button", { name: /Download Project Report \(PDF\)|Export Report \(PDF\)/i });
+    const pdfBtns = screen.getAllByRole("button", { name: /Download Audit Report|Export Audit PDF/i });
     fireEvent.click(pdfBtns[0]);
     await waitFor(() => {
       expect(requestedUrls.some((u) => u.includes("/api/v1/report/pdf"))).toBe(true);

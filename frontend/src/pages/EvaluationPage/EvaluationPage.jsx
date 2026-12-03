@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { AlertTriangle, Download, RefreshCw, Search, ShieldCheck, TrendingUp } from "lucide-react";
 
 import { downloadProjectReportPdf, fetchEvaluation, previewRiskPolicy } from "../../api/evaluation.js";
+import { useInfera } from "../../state/InferaContext.jsx";
 import { SENSOR_SHORT_LABELS, sensorCssVar } from "../../utils/sensorState.js";
 import styles from "./EvaluationPage.module.css";
 
@@ -62,6 +63,7 @@ function _riskCurvePoints(curve, metricKey, w = 460, h = 180, padX = 34, padTop 
 }
 
 export function EvaluationPage() {
+  const { selectedSampleId, selectedRunId, latestInference, latestRecovery } = useInfera();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
@@ -158,7 +160,7 @@ export function EvaluationPage() {
   const healthEval = stress?.sensor_health_eval || {};
   const stressTests = stress?.validation_stress_tests || {};
   const utility = stress?.counterfactual_utility || {};
-  const modalityEntries = Object.entries(utility?.modalities || {});
+  const modalityEntries = Object.entries(utility?.modalities || utility?.per_modality_utility || {});
 
   const needle = sliceFilter.trim().toLowerCase();
   const drivesRows = (data?.slices?.per_drive_metrics || []).filter(
@@ -208,9 +210,14 @@ export function EvaluationPage() {
             onClick={async () => {
               setDownloadingPdf(true);
               try {
-                await downloadProjectReportPdf();
+                await downloadProjectReportPdf({
+                  sampleId: selectedSampleId,
+                  runId: latestInference?.run_id || selectedRunId,
+                  simId: latestRecovery?.sim_id,
+                  policyTau,
+                });
               } catch (err) {
-                setLoadError(err?.message || "Failed generating project PDF report.");
+                setLoadError(err?.message || "Failed generating operational PDF audit report.");
               } finally {
                 setDownloadingPdf(false);
               }
@@ -218,7 +225,7 @@ export function EvaluationPage() {
             disabled={downloadingPdf}
           >
             <Download size={14} aria-hidden="true" />
-            <span>{downloadingPdf ? "Building PDF..." : "Download Project Report (PDF)"}</span>
+            <span>{downloadingPdf ? "Building PDF..." : "Download Audit Report (PDF)"}</span>
           </button>
         </div>
       </div>

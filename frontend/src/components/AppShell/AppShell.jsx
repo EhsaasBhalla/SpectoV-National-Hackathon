@@ -224,10 +224,10 @@ export function AppShell() {
               className={`sf-btn-ghost ${styles.topbarBtn}`}
               onClick={() => void handleDownloadReport()}
               disabled={!connected || downloadingPdf}
-              title="Download comprehensive technical project report (PDF)"
+              title="Download operational sensor incident and epistemic audit report (PDF)"
             >
               <Download size={14} aria-hidden="true" />
-              <span>{downloadingPdf ? "Generating PDF..." : "Download Project Report (PDF)"}</span>
+              <span>{downloadingPdf ? "Generating PDF..." : "Download Audit Report (PDF)"}</span>
             </button>
             <button
               type="button"

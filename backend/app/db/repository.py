@@ -38,6 +38,20 @@ class RunStore:
         sensor_status: Dict[str, Dict[str, Any]] = payload["sensor_status"]
         gate_weights = {s: v.get("gate_weight", 0.0) for s, v in sensor_status.items()}
 
+        epistemic_blob = {
+            "descriptors": payload.get("descriptors"),
+            "reconstruction": payload.get("reconstruction"),
+            "revalidation": payload.get("revalidation"),
+            "situation_summary": payload.get("situation_summary"),
+        }
+        has_epistemic = any(v is not None for v in epistemic_blob.values())
+        baseline_raw = payload.get("baseline")
+        stored_baseline_field = (
+            {"__baseline__": baseline_raw, "__epistemic__": epistemic_blob}
+            if has_epistemic
+            else baseline_raw
+        )
+
         run_row = InferenceRunRecord(
             run_id=str(payload["run_id"]),
             drive_id=str(payload["drive_id"]),
@@ -55,7 +69,7 @@ class RunStore:
             corruption_preset_json=dict(payload.get("corruption_preset", {})),
             scene_state_json=scene_state,
             sensor_status_json=sensor_status,
-            baseline_snapshot_json=payload.get("baseline"),
+            baseline_snapshot_json=stored_baseline_field,
         )
 
         prov_rows = [
@@ -126,7 +140,8 @@ class RunStore:
                 }
                 for p in run_row.provenance_items
             ]
-            return {
+            _, epistemic_blob = self._unpack_baseline_and_epistemic(run_row.baseline_snapshot_json)
+            prov_payload: Dict[str, Any] = {
                 "run_id": run_row.run_id,
                 "sample_id": run_row.sample_id,
                 "drive_id": run_row.drive_id,
@@ -140,6 +155,10 @@ class RunStore:
                 "sensor_status": run_row.sensor_status_json,
                 "fields": fields,
             }
+            for k in ("reconstruction", "revalidation", "situation_summary"):
+                if epistemic_blob.get(k) is not None:
+                    prov_payload[k] = epistemic_blob[k]
+            return prov_payload
 
     def list_runs(
         self,
@@ -243,8 +262,16 @@ class RunStore:
             sess.query(InferenceRunRecord).filter(InferenceRunRecord.id.in_(old_ids)).delete(synchronize_session=False)
 
     @staticmethod
-    def _serialize_run(row: InferenceRunRecord) -> Dict[str, Any]:
-        return {
+    def _unpack_baseline_and_epistemic(raw_blob: Any) -> tuple[Any, Dict[str, Any]]:
+        if isinstance(raw_blob, dict) and "__epistemic__" in raw_blob:
+            ep = raw_blob.get("__epistemic__")
+            return raw_blob.get("__baseline__"), dict(ep) if isinstance(ep, dict) else {}
+        return raw_blob, {}
+
+    @classmethod
+    def _serialize_run(cls, row: InferenceRunRecord) -> Dict[str, Any]:
+        baseline_clean, epistemic_blob = cls._unpack_baseline_and_epistemic(row.baseline_snapshot_json)
+        out: Dict[str, Any] = {
             "run_id": row.run_id,
             "drive_id": row.drive_id,
             "sample_id": row.sample_id,
@@ -261,6 +288,10 @@ class RunStore:
             "corruption_preset": row.corruption_preset_json,
             "scene_state": row.scene_state_json,
             "sensor_status": row.sensor_status_json,
-            "baseline": row.baseline_snapshot_json,
+            "baseline": baseline_clean,
             "created_at": row.created_at.isoformat(),
         }
+        for k in ("descriptors", "reconstruction", "revalidation", "situation_summary"):
+            if epistemic_blob.get(k) is not None:
+                out[k] = epistemic_blob[k]
+        return out
