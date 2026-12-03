@@ -1,0 +1,162 @@
+.wrap {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.sectionBox {
+  display: grid;
+  gap: 0.7rem;
+  padding: 0.85rem;
+  border: 1px solid var(--sf-line);
+  border-radius: 0.5rem;
+  background: var(--sf-surface-muted);
+}
+
+.boxHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.headTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  color: var(--sf-ink);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.imuIcon {
+  color: var(--sf-sensor-imu);
+}
+
+.gpsIcon {
+  color: var(--sf-sensor-gps);
+}
+
+.metaText {
+  color: var(--sf-muted);
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+}
+
+.sparkGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.55rem;
+}
+
+.sparkCard {
+  min-width: 0;
+  padding: 0.55rem;
+  border: 1px solid var(--sf-line);
+  border-radius: 0.42rem;
+  background: var(--sf-canvas);
+}
+
+.sparkTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.32rem;
+  font-family: var(--font-mono);
+}
+
+.chLabel {
+  color: var(--sf-muted);
+  font-size: 0.56rem;
+  text-transform: uppercase;
+}
+
+.chVal {
+  color: var(--sf-ink-soft);
+  font-size: 0.6rem;
+}
+
+.sparkSvg {
+  display: block;
+  width: 100%;
+  height: 32px;
+}
+
+.midLine {
+  stroke: color-mix(in oklab, var(--sf-line) 65%, transparent);
+  stroke-width: 0.7;
+  stroke-dasharray: 2 3;
+}
+
+.gpsLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.gpsGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.gpsCell {
+  padding: 0.55rem 0.68rem;
+  border: 1px solid var(--sf-line);
+  border-radius: 0.42rem;
+  background: var(--sf-canvas);
+}
+
+.gpsLabel {
+  display: block;
+  color: var(--sf-muted);
+  font-family: var(--font-mono);
+  font-size: 0.54rem;
+  text-transform: uppercase;
+}
+
+.gpsVal {
+  color: var(--sf-ink);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+}
+
+.compassBox {
+  width: 72px;
+  height: 72px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--sf-line);
+  border-radius: 50%;
+  background: var(--sf-canvas);
+}
+
+.compassSvg {
+  width: 64px;
+  height: 64px;
+}
+
+.compassRing {
+  fill: none;
+  stroke: var(--sf-line-strong);
+  stroke-width: 1;
+  stroke-dasharray: 2 4;
+}
+
+.empty {
+  padding: 0.8rem;
+  border: 1px dashed var(--sf-line-strong);
+  border-radius: 0.45rem;
+  color: var(--sf-muted);
+  font-size: 0.74rem;
+}
+
+@media (max-width: 640px) {
+  .sparkGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .gpsLayout {
+    grid-template-columns: 1fr;
+  }
+}

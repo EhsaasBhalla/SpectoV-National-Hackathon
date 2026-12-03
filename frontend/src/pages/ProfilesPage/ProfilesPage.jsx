@@ -1,0 +1,219 @@
+import { useEffect, useState } from "react";
+import { AlertTriangle, CheckCircle2, Layers, ShieldCheck } from "lucide-react";
+
+import { fetchActiveModel } from "../../api/models.js";
+import { useInfera } from "../../state/InferaContext.jsx";
+import { SENSOR_IDS, SENSOR_SHORT_LABELS } from "../../utils/sensorState.js";
+import styles from "./ProfilesPage.module.css";
+
+export function ProfilesPage() {
+  const { datasets, drives, health, error } = useInfera();
+  const [activeModelInfo, setActiveModelInfo] = useState(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchActiveModel(controller.signal)
+      .then((res) => setActiveModelInfo(res))
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
+
+  const profiles = datasets?.dataset_profiles || ["cmht-core3", "cmht-exact6"];
+  const activeContract = activeModelInfo?.active_model || health?.active_model;
+  const supportedByModel = activeContract?.dataset_profiles || [];
+  const sensorSchema = datasets?.sensor_schema || {};
+  const schemaEntries = Object.entries(sensorSchema);
+
+  return (
+    <div className={`${styles.root} sf-animate-enter`}>
+      <div className={styles.header}>
+        <div>
+          <span className="sf-eyebrow">Audited Schema & Experiment Boundaries</span>
+          <h1 className={styles.title}>Dataset Profiles & Alignment Compatibility</h1>
+          <p className={styles.subtitle}>
+            Inspect CMHT synchronization profiles, active model contract compatibility, label provenance caveats, and
+            per-drive sensor coverage.
+          </p>
+        </div>
+        <span className="sf-badge" data-tone={activeModelInfo?.ready ? "healthy" : "unknown"}>
+          <ShieldCheck size={12} aria-hidden="true" />
+          <span>{activeContract?.contract_version || datasets?.contract_version || "infera-inference-v1"}</span>
+        </span>
+      </div>
+
+      {error ? (
+        <div className={styles.warnBanner} role="alert">
+          <AlertTriangle size={16} aria-hidden="true" />
+          <span>{error}</span>
+        </div>
+      ) : null}
+
+      <div className={styles.provenanceBanner}>
+        <AlertTriangle size={16} className={styles.warnIcon} aria-hidden="true" />
+        <div>
+          <strong>Label & Evaluation Provenance Caveat:</strong>{" "}
+          {datasets?.label_provenance ||
+            "CMHT 2D/3D target counts originate from LiDAR-annotated 3D detections; exact-6 subset is evaluated strictly within-drive (dusk_clear_0)."}
+        </div>
+      </div>
+
+      {/* Profile Compatibility Comparison */}
+      <section className={styles.profileGrid} aria-label="CMHT dataset profile cards">
+        <article className="sf-card">
+          <div className={styles.cardTop}>
+            <div>
+              <span className="sf-data-label">Profile A · Cross-Drive Core</span>
+              <h2 className={styles.cardTitle}>cmht-core3</h2>
+            </div>
+            <span className="sf-badge" data-tone={supportedByModel.includes("cmht-core3") || profiles.includes("cmht-core3") ? "healthy" : "unknown"}>
+              <CheckCircle2 size={12} aria-hidden="true" />
+              <span>Model Compatible</span>
+            </span>
+          </div>
+          <p className={styles.cardCopy}>
+            Uses synchronized RGB Camera, Thermal IR, and LiDAR 3D across held-out drives where camera/LiDAR timestamps
+            pass strict alignment checks.
+          </p>
+          <div className={styles.streamRow}>
+            {["rgb", "thermal", "lidar"].map((s) => (
+              <span key={s} className={styles.streamTag}>
+                {SENSOR_SHORT_LABELS[s]}
+              </span>
+            ))}
+          </div>
+        </article>
+
+        <article className="sf-card">
+          <div className={styles.cardTop}>
+            <div>
+              <span className="sf-data-label">Profile B · Within-Drive Subset</span>
+              <h2 className={styles.cardTitle}>cmht-exact6</h2>
+            </div>
+            <span className="sf-badge" data-tone={supportedByModel.includes("cmht-exact6") ? "inferred" : "degraded"}>
+              <Layers size={12} aria-hidden="true" />
+              <span>Within-Drive Embargo</span>
+            </span>
+          </div>
+          <p className={styles.cardCopy}>
+            All six streams (RGB, Thermal, LiDAR, mmWave Radar, IMU, GPS) restricted strictly to exact-sync frames inside{" "}
+            <code className="sf-mono">dusk_clear_0</code> using chronological embargo splits.
+          </p>
+          <div className={styles.streamRow}>
+            {SENSOR_IDS.map((s) => (
+              <span key={s} className={styles.streamTag}>
+                {SENSOR_SHORT_LABELS[s]}
+              </span>
+            ))}
+          </div>
+        </article>
+      </section>
+
+      {/* Active Artifact Versions */}
+      <section className={`sf-card ${styles.contractCard}`}>
+        <h2 className={styles.sectionTitle}>Active Artifact & Target Schema</h2>
+        <div className={styles.metaGrid}>
+          <div>
+            <span className="sf-data-label">Model Ref</span>
+            <div className={styles.metaVal}>{activeContract?.model_ref || "Standby"}</div>
+          </div>
+          <div>
+            <span className="sf-data-label">Architecture</span>
+            <div className={styles.metaVal}>{activeContract?.architecture || "—"}</div>
+          </div>
+          <div>
+            <span className="sf-data-label">Preprocess / Calib</span>
+            <div className={styles.metaVal}>
+              {datasets?.preprocess_version || "preprocess-v1"} · {datasets?.calibration_version || "calibration-v1"}
+            </div>
+          </div>
+          <div>
+            <span className="sf-data-label">Target Classes & Buckets</span>
+            <div className={styles.metaVal}>
+              {(datasets?.class_names || []).join(", ") || "—"} | {(datasets?.count_buckets || ["0", "1", "2+"]).join(" / ")}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Drive Coverage Table */}
+      <section className="sf-card">
+        <div className={styles.tableHead}>
+          <div>
+            <h2 className={styles.sectionTitle}>Audited Replay Drives & Sensor Eligibility</h2>
+            <p className={styles.sectionNote}>Eligibility rates measured directly from replay_index.json</p>
+          </div>
+        </div>
+        {drives.length === 0 ? (
+          <div className={styles.emptyBox}>No audited replay drives indexed by backend.</div>
+        ) : (
+          <div className="sf-table-wrap">
+            <table className="sf-table">
+              <thead>
+                <tr>
+                  <th>Drive ID</th>
+                  <th>Samples</th>
+                  <th>Splits</th>
+                  <th>Exact-6 Fraction</th>
+                  <th>Recovery Clip</th>
+                  <th>Per-Sensor Coverage</th>
+                </tr>
+              </thead>
+              <tbody>
+                {drives.map((d) => (
+                  <tr key={d.drive_id}>
+                    <td className="sf-mono">{d.drive_id}</td>
+                    <td className="sf-mono">{d.sample_count}</td>
+                    <td className="sf-mono">{(d.splits || []).join(", ")}</td>
+                    <td className="sf-mono">{Math.round((d.exact_six_fraction || 0) * 100)}%</td>
+                    <td>
+                      <span className="sf-badge" data-tone={d.has_recovery_clip ? "healthy" : "unknown"}>
+                        {d.has_recovery_clip ? "YES" : "NO"}
+                      </span>
+                    </td>
+                    <td>
+                      <div className={styles.covList}>
+                        {SENSOR_IDS.map((s) => {
+                          const frac = d.sensor_coverage?.[s] ?? 0;
+                          return (
+                            <span key={s} className={styles.covChip} data-active={frac > 0 ? "true" : "false"}>
+                              {SENSOR_SHORT_LABELS[s]} {Math.round(frac * 100)}%
+                            </span>
+                          );
+                        })}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      {/* Tensor Schema Matrix */}
+      {schemaEntries.length > 0 ? (
+        <section className="sf-card">
+          <h2 className={styles.sectionTitle}>Reported Tensor Input Schema (sensor_schema.json)</h2>
+          <div className="sf-table-wrap">
+            <table className="sf-table">
+              <thead>
+                <tr>
+                  <th>Drive Profile Key</th>
+                  <th>Declared Stream Shapes</th>
+                </tr>
+              </thead>
+              <tbody>
+                {schemaEntries.map(([drv, spec]) => (
+                  <tr key={drv}>
+                    <td className="sf-mono">{drv}</td>
+                    <td className="sf-mono">{JSON.stringify(spec)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      ) : null}
+    </div>
+  );
+}

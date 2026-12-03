@@ -22,7 +22,7 @@ function _walkFiles(dir) {
   return out;
 }
 
-describe("INFERA Phase 6 frontend shell, telemetry primitives, Landing & Login", () => {
+describe("INFERA frontend observatory, Sensor Monitor, Profiles & API integration", () => {
   afterEach(() => {
     vi.restoreAllMocks();
     window.sessionStorage.clear();
@@ -198,6 +198,204 @@ describe("INFERA Phase 6 frontend shell, telemetry primitives, Landing & Login",
       expect(screen.getByText(/Calibrated Scene Entropy/i)).toBeInTheDocument();
     });
     expect(screen.getByText(/72%/)).toBeInTheDocument();
+    expect(screen.getByText(/Raw Inference & Provenance Payload/i)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Open 6-Stream Monitor/i })).toHaveAttribute("href", "/sensor-monitor");
+  });
+
+  it("renders SensorMonitorPage with BEV LiDAR/Radar counts, IMU/GPS waveforms, and frame stepping", async () => {
+    const requestedSamples = [];
+    const mockFetch = vi.fn(async (url) => {
+      const target = String(url);
+      const jsonOk = (data) =>
+        new Response(JSON.stringify(data), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+
+      if (target.endsWith("/api/v1/health")) {
+        return jsonOk({
+          status: "ok",
+          api_ready: true,
+          model_ready: true,
+          database: { mode: "sqlite", connected: true },
+          active_model: { model_ref: "infera-model:v1-dev" },
+        });
+      }
+      if (target.endsWith("/api/v1/datasets")) return jsonOk({ dataset_profiles: ["cmht-core3", "cmht-exact6"] });
+      if (target.endsWith("/api/v1/presets")) return jsonOk({ corruption_presets: { rgb: ["blur", "darkness"] } });
+      if (target.endsWith("/api/v1/drives")) {
+        return jsonOk({ drives: [{ drive_id: "drive_dusk_clear_0", sample_count: 2 }] });
+      }
+      if (target.endsWith("/api/v1/models")) return jsonOk({ models: [] });
+      if (target.startsWith("/api/v1/runs")) return jsonOk({ runs: [] });
+      if (target.startsWith("/api/v1/samples?")) {
+        return jsonOk({
+          total: 2,
+          samples: [
+            { sample_id: "drive_dusk_clear_0_test_0000", drive_id: "drive_dusk_clear_0" },
+            { sample_id: "drive_dusk_clear_0_test_0001", drive_id: "drive_dusk_clear_0" },
+          ],
+        });
+      }
+      if (target.includes("/sensor-status")) {
+        return jsonOk({ support_tier: "exact_six", sensor_status: {} });
+      }
+      if (target.includes("/preview/lidar")) {
+        return jsonOk({
+          total_valid_points: 1842,
+          returned_points: 2,
+          channels: ["x", "y", "z", "intensity"],
+          bounds: { x: [-50, 50], y: [-50, 50] },
+          points: [
+            [12.4, -3.1, 0.2, 200],
+            [18.0, 4.5, 0.8, 150],
+          ],
+        });
+      }
+      if (target.includes("/preview/radar_cmht")) {
+        return jsonOk({
+          total_valid_points: 64,
+          returned_points: 1,
+          channels: ["x", "y", "z", "vr"],
+          bounds: { x: [-50, 50], y: [-50, 50] },
+          points: [[14.2, -1.2, 0.1, 1.8]],
+        });
+      }
+      if (target.includes("/preview/imu")) {
+        return jsonOk({
+          imu: {
+            channels: ["ax", "ay", "az", "gx", "gy", "gz"],
+            steps: 3,
+            series: [
+              [0.1, 0.0, 9.8, 0.01, -0.02, 0.0],
+              [0.2, 0.1, 9.81, 0.02, -0.01, 0.01],
+              [0.15, 0.05, 9.8, 0.01, 0.0, 0.02],
+            ],
+            accel_std_mean: 0.042,
+          },
+          gps: {
+            channels: ["x", "y", "speed", "heading"],
+            vector: [10.0, 2.0, 8.45, 0.5236],
+          },
+        });
+      }
+      if (target.includes("/api/v1/samples/drive_dusk_clear_0_test_0000")) {
+        requestedSamples.push("0000");
+        return jsonOk({
+          sample_id: "drive_dusk_clear_0_test_0000",
+          previous_sample_id: null,
+          next_sample_id: "drive_dusk_clear_0_test_0001",
+          split: "test",
+          available_streams: ["rgb", "thermal", "lidar", "radar_cmht", "imu", "gps"],
+        });
+      }
+      if (target.includes("/api/v1/samples/drive_dusk_clear_0_test_0001")) {
+        requestedSamples.push("0001");
+        return jsonOk({
+          sample_id: "drive_dusk_clear_0_test_0001",
+          previous_sample_id: "drive_dusk_clear_0_test_0000",
+          next_sample_id: null,
+          split: "test",
+          available_streams: ["rgb", "thermal", "lidar", "radar_cmht", "imu", "gps"],
+        });
+      }
+      return jsonOk({});
+    });
+
+    vi.stubGlobal("fetch", mockFetch);
+
+    const router = createMemoryRouter(routesConfig, { initialEntries: ["/sensor-monitor"] });
+    render(<App router={router} />);
+
+    await waitFor(() => {
+      expect(screen.getByText("LiDAR: 2/1842")).toBeInTheDocument();
+      expect(screen.getByText("Radar: 1/64")).toBeInTheDocument();
+    });
+    expect(screen.getByText("0.042")).toBeInTheDocument();
+    expect(screen.getByText("8.450")).toBeInTheDocument();
+    expect(screen.getByText("Heading: 30°")).toBeInTheDocument();
+
+    const prevBtn = screen.getByRole("button", { name: /Previous Frame/i });
+    const nextBtn = screen.getByRole("button", { name: /Next Frame/i });
+    expect(prevBtn).toBeDisabled();
+    expect(nextBtn).toBeEnabled();
+
+    fireEvent.click(nextBtn);
+    await waitFor(() => {
+      expect(requestedSamples).toContain("0001");
+    });
+  });
+
+  it("renders ProfilesPage with cmht-core3 vs cmht-exact6 compatibility, caveat banner, and drive matrix", async () => {
+    const mockFetch = vi.fn(async (url) => {
+      const target = String(url);
+      const jsonOk = (data) =>
+        new Response(JSON.stringify(data), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+
+      if (target.endsWith("/api/v1/health")) {
+        return jsonOk({ status: "ok", api_ready: true, model_ready: true, database: { mode: "sqlite", connected: true } });
+      }
+      if (target.endsWith("/api/v1/datasets")) {
+        return jsonOk({
+          dataset_profiles: ["cmht-core3", "cmht-exact6"],
+          contract_version: "infera-inference-v1",
+          preprocess_version: "preprocess-v1",
+          calibration_version: "calibration-v1",
+          class_names: ["Car", "Pedestrian", "Cyclist"],
+          count_buckets: ["0", "1", "2+"],
+          label_provenance: "CMHT 2D/3D target counts originate from LiDAR-annotated 3D detections.",
+          sensor_schema: { cmht_core: { rgb: [3, 128, 128], lidar: [64, 128, 128] } },
+        });
+      }
+      if (target.endsWith("/api/v1/models/active")) {
+        return jsonOk({
+          ready: true,
+          active_model: {
+            model_ref: "infera-model:v1-dev",
+            architecture: "ModalityGatedFusionNet",
+            dataset_profiles: ["cmht-core3", "cmht-exact6"],
+            contract_version: "infera-inference-v1",
+          },
+        });
+      }
+      if (target.endsWith("/api/v1/drives")) {
+        return jsonOk({
+          drives: [
+            {
+              drive_id: "dusk_clear_0",
+              sample_count: 18,
+              splits: ["test"],
+              exact_six_fraction: 0.83,
+              has_recovery_clip: true,
+              sensor_coverage: { rgb: 1.0, thermal: 1.0, lidar: 1.0, radar_cmht: 0.83, imu: 1.0, gps: 1.0 },
+            },
+          ],
+        });
+      }
+      if (target.endsWith("/api/v1/presets")) return jsonOk({ corruption_presets: {} });
+      if (target.endsWith("/api/v1/models")) return jsonOk({ models: [] });
+      if (target.startsWith("/api/v1/samples?")) return jsonOk({ total: 0, samples: [] });
+      if (target.startsWith("/api/v1/runs")) return jsonOk({ runs: [] });
+      return jsonOk({});
+    });
+
+    vi.stubGlobal("fetch", mockFetch);
+
+    const router = createMemoryRouter(routesConfig, { initialEntries: ["/profiles"] });
+    render(<App router={router} />);
+
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: /Dataset Profiles & Alignment Compatibility/i })).toBeInTheDocument();
+    });
+    expect(screen.getByRole("heading", { name: "cmht-core3" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "cmht-exact6" })).toBeInTheDocument();
+    expect(screen.getByText(/Label & Evaluation Provenance Caveat/i)).toBeInTheDocument();
+    expect(screen.getByText("ModalityGatedFusionNet")).toBeInTheDocument();
+    expect(screen.getByText("83%")).toBeInTheDocument();
+    expect(screen.getByText("cmht_core")).toBeInTheDocument();
   });
 
   it("attaches X-Admin-Token only on admin actions and builds preview/recovery/eval calls cleanly", async () => {

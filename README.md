@@ -38,8 +38,8 @@ E:\SpectoV\
       styles/                       # Vanilla CSS obsidian design tokens, base grid, & animations
       utils/                        # Canonical sensor aliases, 8-state health helpers
       state/                        # Shared InferaContext connecting live API & DB state
-      components/                   # AppShell, Constellation, IntegrityMeter, SceneStateCard, etc.
-      pages/                        # LandingPage, LoginPage, Overview Workbench, & module scaffolds
+      components/                   # AppShell, Constellation, IntegrityMeter, BevPointViewer, ImuGpsPanel, etc.
+      pages/                        # LandingPage, LoginPage, OverviewPage, SensorMonitorPage, ProfilesPage, & upcoming modules
       test/                         # Vitest + React Testing Library UI integration tests
 ```
 

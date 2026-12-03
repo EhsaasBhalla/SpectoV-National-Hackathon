@@ -1,0 +1,150 @@
+.wrap {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+}
+
+.stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.statBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.24rem 0.5rem;
+  border: 1px solid var(--sf-line);
+  border-radius: 0.35rem;
+  background: var(--sf-surface-muted);
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  color: var(--sf-ink-soft);
+}
+
+.statBadge[data-sensor="lidar"] svg {
+  color: var(--sf-sensor-lidar);
+}
+
+.statBadge[data-sensor="radar_cmht"] svg {
+  color: var(--sf-sensor-radar_cmht);
+}
+
+.toggleRow {
+  display: inline-flex;
+  border: 1px solid var(--sf-line);
+  border-radius: 0.42rem;
+  overflow: hidden;
+  background: var(--sf-surface-muted);
+}
+
+.toggleBtn {
+  padding: 0.32rem 0.62rem;
+  border: 0;
+  border-right: 1px solid var(--sf-line);
+  background: transparent;
+  color: var(--sf-muted);
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  text-transform: uppercase;
+}
+
+.toggleBtn:last-child {
+  border-right: 0;
+}
+
+.toggleBtn[aria-pressed="true"] {
+  background: color-mix(in oklab, var(--sf-teal) 14%, var(--sf-raised));
+  color: var(--sf-teal);
+}
+
+.canvasBox {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  max-height: 410px;
+  margin: 0 auto;
+  border: 1px solid var(--sf-line);
+  border-radius: 0.55rem;
+  background:
+    radial-gradient(circle at 50% 50%, color-mix(in oklab, var(--sf-teal) 5%, transparent), transparent 72%),
+    var(--sf-canvas);
+  overflow: hidden;
+}
+
+.svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.ring {
+  fill: none;
+  stroke: var(--sf-line);
+  stroke-width: 0.35;
+  stroke-dasharray: 1.5 2;
+}
+
+.ringLabel {
+  fill: var(--sf-muted);
+  font-family: var(--font-mono);
+  font-size: 3.1px;
+}
+
+.axis {
+  stroke: color-mix(in oklab, var(--sf-line-strong) 55%, transparent);
+  stroke-width: 0.3;
+}
+
+.ego {
+  fill: var(--sf-teal);
+}
+
+.lidarPt {
+  fill: var(--sf-blue);
+}
+
+.radarPt {
+  fill: var(--sf-brass);
+  stroke: var(--sf-canvas);
+  stroke-width: 0.25;
+}
+
+.dopplerTick {
+  stroke: var(--sf-coral);
+  stroke-width: 0.45;
+  stroke-linecap: round;
+}
+
+.overlayLabel {
+  position: absolute;
+  right: 0.65rem;
+  bottom: 0.55rem;
+  padding: 0.22rem 0.5rem;
+  border-radius: 0.3rem;
+  background: var(--sf-surface-muted);
+  color: var(--sf-muted);
+  font-family: var(--font-mono);
+  font-size: 0.56rem;
+}
+
+.notice,
+.honestNote {
+  padding: 0.6rem 0.78rem;
+  border: 1px dashed var(--sf-line-strong);
+  border-radius: 0.45rem;
+  background: var(--sf-surface-muted);
+  color: var(--sf-muted);
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  line-height: 1.5;
+}

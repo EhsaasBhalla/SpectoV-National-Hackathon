@@ -6,6 +6,7 @@ import {
   Database,
   Eye,
   FlaskConical,
+  FolderKanban,
   GitBranch,
   Home,
   Layers,
@@ -25,6 +26,7 @@ import styles from "./AppShell.module.css";
 const NAV_ITEMS = [
   { to: "/overview", label: "Overview", icon: Layers, end: true },
   { to: "/sensor-monitor", label: "Sensor Monitor", icon: Eye },
+  { to: "/profiles", label: "Profiles", icon: FolderKanban },
   { to: "/failure-lab", label: "Failure Lab", icon: FlaskConical },
   { to: "/provenance", label: "Provenance", icon: GitBranch },
   { to: "/recovery", label: "Recovery Timeline", icon: Activity },

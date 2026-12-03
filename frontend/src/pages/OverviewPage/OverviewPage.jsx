@@ -1,5 +1,16 @@
 import { useState } from "react";
-import { Activity, AlertTriangle, CheckCircle2, Cpu, Database, Eye, Play, ShieldAlert } from "lucide-react";
+import { Link } from "react-router-dom";
+import {
+  Activity,
+  AlertTriangle,
+  ArrowUpRight,
+  CheckCircle2,
+  Cpu,
+  Database,
+  Eye,
+  Play,
+  ShieldAlert,
+} from "lucide-react";
 
 import { getSamplePreviewUrl } from "../../api/samples.js";
 import { IntegrityMeter } from "../../components/IntegrityMeter/IntegrityMeter.jsx";
@@ -10,13 +21,13 @@ import { TimestampHealthRow } from "../../components/TimestampHealthRow/Timestam
 import { UncertaintyPanel } from "../../components/UncertaintyPanel/UncertaintyPanel.jsx";
 import { useInfera } from "../../state/InferaContext.jsx";
 import { SENSOR_IDS, SENSOR_SHORT_LABELS } from "../../utils/sensorState.js";
-import styles from "./SystemWorkbenchPage.module.css";
+import styles from "./OverviewPage.module.css";
 
 function _tone(val) {
   return String(val || "unknown").toLowerCase();
 }
 
-export function SystemWorkbenchPage() {
+export function OverviewPage() {
   const {
     health,
     drives,
@@ -202,6 +213,17 @@ export function SystemWorkbenchPage() {
             ))}
           </select>
         </div>
+
+        <div className={styles.quickLinks}>
+          <Link to="/sensor-monitor" className="sf-btn-ghost">
+            <span>Open 6-Stream Monitor</span>
+            <ArrowUpRight size={14} aria-hidden="true" />
+          </Link>
+          <Link to="/profiles" className="sf-btn-ghost">
+            <span>Dataset Profiles</span>
+            <ArrowUpRight size={14} aria-hidden="true" />
+          </Link>
+        </div>
       </section>
 
       {/* Live Hexagonal Sensor Constellation + Integrity Gauge */}
@@ -229,7 +251,7 @@ export function SystemWorkbenchPage() {
         <article className="sf-card">
           <div className={styles.cardHead}>
             <div>
-              <h2 className={styles.cardTitle}>Modality Support & Timestamp Alignment</h2>
+              <h2 className={styles.cardTitle}>Modality Support &amp; Timestamp Alignment</h2>
               <p className={styles.cardNote}>Focused stream: {focusedSensor}</p>
             </div>
           </div>
@@ -255,7 +277,7 @@ export function SystemWorkbenchPage() {
         <article className="sf-card">
           <div className={styles.cardHead}>
             <div>
-              <h2 className={styles.cardTitle}>Timestamp Alignment & Telemetry Boundaries</h2>
+              <h2 className={styles.cardTitle}>Timestamp Alignment &amp; Telemetry Boundaries</h2>
               <p className={styles.cardNote}>Anchor offset relative to 150 ms max-age contract</p>
             </div>
           </div>
@@ -269,18 +291,24 @@ export function SystemWorkbenchPage() {
         <article className="sf-card">
           <div className={styles.cardHead}>
             <div>
-              <h2 className={styles.cardTitle}>Live Held-Out Camera & Thermal Shards</h2>
+              <h2 className={styles.cardTitle}>Live Held-Out Camera &amp; Thermal Shards</h2>
               <p className={styles.cardNote}>Decoded directly from .npz shards by Flask ReplayService</p>
             </div>
-            <button
-              type="button"
-              className="sf-btn-ghost"
-              onClick={() => setPreviewBlur((prev) => !prev)}
-              disabled={!selectedSampleId}
-            >
-              <Eye size={14} aria-hidden="true" />
-              <span>{previewBlur ? "Show Clean RGB" : "Preview Blur Sev-3"}</span>
-            </button>
+            <div className={styles.mediaActions}>
+              <button
+                type="button"
+                className="sf-btn-ghost"
+                onClick={() => setPreviewBlur((prev) => !prev)}
+                disabled={!selectedSampleId}
+              >
+                <Eye size={14} aria-hidden="true" />
+                <span>{previewBlur ? "Show Clean RGB" : "Preview Blur Sev-3"}</span>
+              </button>
+              <Link to="/sensor-monitor" className="sf-btn-ghost">
+                <span>Inspect BEV / IMU</span>
+                <ArrowUpRight size={14} aria-hidden="true" />
+              </Link>
+            </div>
           </div>
 
           <div className={styles.mediaGrid}>
@@ -320,7 +348,7 @@ export function SystemWorkbenchPage() {
         <article className={`sf-card ${styles.fullWidthCard}`}>
           <div className={styles.cardHead}>
             <div>
-              <h2 className={styles.cardTitle}>Calibrated Scene State & Uncertainty Summary</h2>
+              <h2 className={styles.cardTitle}>Calibrated Scene State &amp; Uncertainty Summary</h2>
               <p className={styles.cardNote}>
                 {latestInference
                   ? `Run ${latestInference.run_id} · Provenance fields verified in DB: ${latestProvenance?.fields?.length || 0}`
@@ -346,6 +374,15 @@ export function SystemWorkbenchPage() {
               in <strong>{latestRecovery.recovered_steps ?? "N/A"}</strong> steps ({latestRecovery.total_latency_ms}{" "}
               ms)
             </div>
+          ) : null}
+
+          {latestInference ? (
+            <details className={styles.devDrawer}>
+              <summary className={styles.devSummary}>Raw Inference &amp; Provenance Payload (Developer JSON)</summary>
+              <pre className={styles.devPre}>
+                {JSON.stringify({ inference: latestInference, provenance: latestProvenance }, null, 2)}
+              </pre>
+            </details>
           ) : null}
         </article>
 

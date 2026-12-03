@@ -3,7 +3,9 @@ import { Navigate, createBrowserRouter } from "react-router-dom";
 import { AppShell } from "../components/AppShell/AppShell.jsx";
 import { LandingPage } from "../pages/LandingPage/LandingPage.jsx";
 import { LoginPage } from "../pages/LoginPage/LoginPage.jsx";
-import { SystemWorkbenchPage } from "../pages/SystemWorkbenchPage/SystemWorkbenchPage.jsx";
+import { OverviewPage } from "../pages/OverviewPage/OverviewPage.jsx";
+import { ProfilesPage } from "../pages/ProfilesPage/ProfilesPage.jsx";
+import { SensorMonitorPage } from "../pages/SensorMonitorPage/SensorMonitorPage.jsx";
 import { UpcomingModulePage } from "../pages/UpcomingModulePage/UpcomingModulePage.jsx";
 
 export const routesConfig = [
@@ -12,17 +14,9 @@ export const routesConfig = [
   {
     element: <AppShell />,
     children: [
-      { path: "/overview", element: <SystemWorkbenchPage /> },
-      {
-        path: "/sensor-monitor",
-        element: (
-          <UpcomingModulePage
-            title="Sensor Monitor"
-            endpointHint="/api/v1/samples/{id}/preview/{rgb|thermal|lidar|radar|imu|gps}"
-            summary="Dedicated 6-stream inspector for synchronized RGB, pseudo-color Thermal IR, LiDAR & Radar BEV scatter geometry, IMU sparklines, and GPS vectors."
-          />
-        ),
-      },
+      { path: "/overview", element: <OverviewPage /> },
+      { path: "/sensor-monitor", element: <SensorMonitorPage /> },
+      { path: "/profiles", element: <ProfilesPage /> },
       {
         path: "/failure-lab",
         element: (
