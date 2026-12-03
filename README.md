@@ -17,21 +17,36 @@ E:\SpectoV\
   notebook/
     INFERA_One_Notebook_Training_Pipeline.ipynb
   backend/
+    wsgi.py                         # WSGI / local development HTTP entry point
     infera_core/                    # Enums, PyTorch fusion models, health engine, preprocessing, provenance
     app/
+      __init__.py                   # Flask app factory, CORS, and ServiceContainer wiring
       config.py                     # Env config + standard/render_free deploy profile switch
+      middleware/                   # AUTH_MODE guard + bounded sliding-window admin rate limiter
+      routes/                       # Versioned /api/v1 REST blueprints + error handlers
       db/                           # SQLAlchemy mixins, enums, ORM models, Neon Postgres / SQLite engine & RunStore
       providers/                    # ModelArtifactProvider (W&B + local)
       services/                     # Verifier, validator, loader, warmup, ModelManager, Replay, Health, Inf, Rec, Eval
     scripts/                        # Local dev bundle generator & startup checks
-    tests/                          # Unit & integration test suites (pytest)
+    tests/                          # Unit, DB, service, & Flask API test suites (pytest)
     requirements.txt                # Standard dependencies
     requirements-render.txt         # CPU-only lightweight dependencies for Render Free (512 MB)
+  frontend/
+    src/
+      app/                          # App.jsx & React Router v7 routes
+      api/                          # Modular /api/v1 fetch clients (zero VITE_* secrets)
+      styles/                       # Vanilla CSS obsidian design tokens, base grid, & animations
+      state/                        # Shared InferaContext connecting live API & DB state
+      components/AppShell/          # Fixed desktop sidebar shell + responsive drawer + context topbar
+      pages/                        # SystemWorkbenchPage live probe + upcoming module route scaffolds
+      test/                         # Vitest + React Testing Library UI integration tests
 ```
 
 ---
 
-## Backend Setup & Verification
+## Local Setup & Verification
+
+### Backend (Flask + Neon PostgreSQL / SQLite)
 
 ```bash
 cd backend
@@ -41,11 +56,26 @@ cp .env.example .env
 # Generate local dev model_export/ and replay_bundle/ into git-ignored local_artifacts/
 python scripts/make_dev_bundle.py
 
-# Verify local boot & W&B offline fallback behavior
+# Verify local boot, standard/render_free profiles, DB fallback, & W&B offline fallback
 python scripts/verify_local_boot.py
 
-# Run complete unit + database + registry + service test suites
+# Run complete unit + DB + service + HTTP API test suites
 python -m pytest tests -v
+
+# Start local API server (http://127.0.0.1:5000)
+python wsgi.py
+```
+
+### Frontend (React + Vite JS + Vanilla CSS Modules)
+
+```bash
+cd frontend
+npm install
+npm run test
+npm run build
+
+# Start Vite dev server (http://127.0.0.1:5173, proxies /api/* to Flask :5000)
+npm run dev
 ```
 
 ### Render Free Deployment Switch

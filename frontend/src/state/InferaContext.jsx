@@ -1,0 +1,203 @@
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
+
+import { getAdminToken, setAdminToken as persistAdminToken } from "../api/client.js";
+import { fetchDatasets, fetchPresets } from "../api/datasets.js";
+import { fetchHealth } from "../api/health.js";
+import { fetchRunProvenance, fetchRuns, runSampleInference } from "../api/inference.js";
+import { fetchModels } from "../api/models.js";
+import { simulateRecovery } from "../api/recovery.js";
+import { fetchDrives, fetchSamples, fetchSampleSensorStatus } from "../api/samples.js";
+
+const InferaContext = createContext(null);
+
+export function InferaProvider({ children }) {
+  const [health, setHealth] = useState(null);
+  const [datasets, setDatasets] = useState(null);
+  const [presets, setPresets] = useState(null);
+  const [drives, setDrives] = useState([]);
+  const [samples, setSamples] = useState([]);
+  const [modelsCatalog, setModelsCatalog] = useState(null);
+  const [runs, setRuns] = useState([]);
+
+  const [selectedDriveId, setSelectedDriveId] = useState("");
+  const [selectedSampleId, setSelectedSampleId] = useState("");
+  const [sensorStatusData, setSensorStatusData] = useState(null);
+  const [latestInference, setLatestInference] = useState(null);
+  const [latestProvenance, setLatestProvenance] = useState(null);
+  const [latestRecovery, setLatestRecovery] = useState(null);
+
+  const [loading, setLoading] = useState(true);
+  const [inferring, setInferring] = useState(false);
+  const [simulatingRecovery, setSimulatingRecovery] = useState(false);
+  const [error, setError] = useState(null);
+  const [actionError, setActionError] = useState(null);
+  const [adminToken, setAdminTokenState] = useState(() => getAdminToken());
+
+  const updateAdminToken = useCallback((nextToken) => {
+    persistAdminToken(nextToken);
+    setAdminTokenState(getAdminToken());
+  }, []);
+
+  const refreshConnection = useCallback(async (signal) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [hResp, dsResp, prResp, drResp, mdlResp, runsResp] = await Promise.all([
+        fetchHealth(signal),
+        fetchDatasets(signal),
+        fetchPresets(signal),
+        fetchDrives(signal),
+        fetchModels(signal),
+        fetchRuns({ limit: 15 }, signal),
+      ]);
+      if (signal?.aborted) return;
+      setHealth(hResp);
+      setDatasets(dsResp);
+      setPresets(prResp);
+      const driveList = drResp?.drives || [];
+      setDrives(driveList);
+      setModelsCatalog(mdlResp);
+      setRuns(runsResp?.runs || []);
+
+      if (driveList.length > 0) {
+        setSelectedDriveId((prev) =>
+          prev && driveList.some((d) => d.drive_id === prev) ? prev : driveList[0].drive_id,
+        );
+      }
+    } catch (err) {
+      if (!signal?.aborted) {
+        setError(err?.message || "Failed connecting to INFERA Flask backend.");
+      }
+    } finally {
+      if (!signal?.aborted) {
+        setLoading(false);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void refreshConnection(controller.signal);
+    return () => controller.abort();
+  }, [refreshConnection]);
+
+  useEffect(() => {
+    if (!selectedDriveId) return undefined;
+    const controller = new AbortController();
+    fetchSamples({ driveId: selectedDriveId, limit: 100 }, controller.signal)
+      .then((res) => {
+        const list = res?.samples || [];
+        setSamples(list);
+        if (list.length > 0) {
+          setSelectedSampleId((prev) =>
+            prev && list.some((s) => s.sample_id === prev) ? prev : list[0].sample_id,
+          );
+        } else {
+          setSelectedSampleId("");
+        }
+      })
+      .catch((err) => {
+        if (!controller.signal.aborted) {
+          setActionError(err?.message || "Unable to load samples for selected drive.");
+        }
+      });
+    return () => controller.abort();
+  }, [selectedDriveId]);
+
+  useEffect(() => {
+    if (!selectedSampleId) return undefined;
+    const controller = new AbortController();
+    fetchSampleSensorStatus(selectedSampleId, controller.signal)
+      .then((res) => setSensorStatusData(res))
+      .catch((err) => {
+        if (!controller.signal.aborted) {
+          setActionError(err?.message || "Unable to inspect sample sensor status.");
+        }
+      });
+    return () => controller.abort();
+  }, [selectedSampleId]);
+
+  const executeInference = useCallback(
+    async (payload = {}) => {
+      if (!selectedSampleId) return null;
+      setInferring(true);
+      setActionError(null);
+      try {
+        const res = await runSampleInference(selectedSampleId, payload);
+        setLatestInference(res);
+        const [prov, runsRes] = await Promise.all([
+          res?.run_id ? fetchRunProvenance(res.run_id) : Promise.resolve(null),
+          fetchRuns({ limit: 15 }),
+        ]);
+        if (prov) setLatestProvenance(prov);
+        if (runsRes?.runs) setRuns(runsRes.runs);
+        return res;
+      } catch (err) {
+        setActionError(err?.message || "Inference execution failed.");
+        return null;
+      } finally {
+        setInferring(false);
+      }
+    },
+    [selectedSampleId],
+  );
+
+  const runQuickRecoveryProbe = useCallback(async () => {
+    setSimulatingRecovery(true);
+    setActionError(null);
+    try {
+      const sim = await simulateRecovery({
+        faulty_sensor: "rgb",
+        fault_mode: "MISSING",
+        outage_start: 1,
+        outage_end: 3,
+      });
+      setLatestRecovery(sim);
+      return sim;
+    } catch (err) {
+      setActionError(err?.message || "Recovery simulation failed.");
+      return null;
+    } finally {
+      setSimulatingRecovery(false);
+    }
+  }, []);
+
+  const value = {
+    health,
+    datasets,
+    presets,
+    drives,
+    samples,
+    modelsCatalog,
+    runs,
+    selectedDriveId,
+    setSelectedDriveId,
+    selectedSampleId,
+    setSelectedSampleId,
+    sensorStatusData,
+    latestInference,
+    latestProvenance,
+    latestRecovery,
+    loading,
+    inferring,
+    simulatingRecovery,
+    error,
+    actionError,
+    connected: Boolean(health?.api_ready),
+    adminToken,
+    setAdminToken: updateAdminToken,
+    refreshConnection,
+    executeInference,
+    runQuickRecoveryProbe,
+  };
+
+  return <InferaContext.Provider value={value}>{children}</InferaContext.Provider>;
+}
+
+export function useInfera() {
+  const ctx = useContext(InferaContext);
+  if (!ctx) {
+    throw new Error("useInfera must be used inside <InferaProvider>.");
+  }
+  return ctx;
+}

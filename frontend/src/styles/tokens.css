@@ -1,0 +1,61 @@
+/* INFERA Design Tokens — Obsidian Telemetry Surface & Semantic Epistemic Palette */
+
+:root {
+  --radius: 0.65rem;
+  --radius-sm: 0.35rem;
+  --radius-lg: 0.9rem;
+
+  /* Core surfaces */
+  --sf-canvas: oklch(0.1738 0.0244 265.2);
+  --sf-surface: oklch(0.2379 0.0365 258.87);
+  --sf-raised: oklch(0.2631 0.0396 259.34);
+  --sf-surface-muted: oklch(0.2093 0.0323 262.41);
+
+  /* Ink & borders */
+  --sf-ink: oklch(0.9597 0.012 259.82);
+  --sf-ink-soft: oklch(0.7683 0.0314 256.03);
+  --sf-muted: oklch(0.6087 0.0398 257.41);
+  --sf-line: oklch(0.3295 0.0425 256.87);
+  --sf-line-strong: oklch(0.41 0.048 256.87);
+  --sf-white: oklch(1 0 0);
+
+  /* Sidebar tones */
+  --sf-forest: oklch(0.2093 0.0323 262.41);
+  --sf-forest-raised: oklch(0.2379 0.0365 258.87);
+
+  /* Primary accents */
+  --sf-teal: oklch(0.7925 0.1335 191.15);
+  --sf-teal-wash: oklch(0.29 0.055 220);
+  --sf-blue: oklch(0.7206 0.131 251.57);
+  --sf-brass: oklch(0.7441 0.1204 74.23);
+  --sf-brass-wash: oklch(0.3 0.055 74);
+  --sf-coral: oklch(0.6563 0.1346 13.9);
+  --sf-coral-dark: oklch(0.5507 0.1397 26.92);
+  --sf-coral-wash: oklch(0.27 0.055 20);
+
+  /* Modality identity tokens (supports both radar & radar_cmht aliases) */
+  --sf-sensor-rgb: oklch(0.5246 0.0669 180.51);
+  --sf-sensor-thermal: oklch(0.6801 0.1155 66.45);
+  --sf-sensor-lidar: oklch(0.5698 0.079 252.84);
+  --sf-sensor-radar: oklch(0.6266 0.1205 38.2);
+  --sf-sensor-radar_cmht: oklch(0.6266 0.1205 38.2);
+  --sf-sensor-imu: oklch(0.5887 0.0721 296.82);
+  --sf-sensor-gps: oklch(0.6464 0.0847 120.27);
+
+  /* 8 Runtime Sensor Health States */
+  --sf-healthy: oklch(0.5278 0.0758 163.64);
+  --sf-degraded: oklch(0.628 0.1128 69.5);
+  --sf-missing: oklch(0.6203 0.0139 164.54);
+  --sf-stale: oklch(0.5836 0.0559 251.44);
+  --sf-malformed: oklch(0.5507 0.1397 26.92);
+  --sf-unsynced: oklch(0.5745 0.0806 310.95);
+  --sf-recovering: oklch(0.5695 0.0787 302.32);
+  --sf-unknown: oklch(0.6087 0.0398 257.41);
+
+  /* Typography */
+  --font-sans: "Space Grotesk", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Motion */
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+}

@@ -1,0 +1,321 @@
+.shell {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr);
+  background:
+    linear-gradient(color-mix(in oklab, var(--sf-line) 9%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in oklab, var(--sf-line) 9%, transparent) 1px, transparent 1px),
+    var(--sf-canvas);
+  background-size: 48px 48px;
+}
+
+.sidebar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  gap: 1.4rem;
+  padding: 1.35rem 0.9rem 1rem;
+  overflow-y: auto;
+  border-right: 1px solid var(--sf-line);
+  background: color-mix(in oklab, var(--sf-surface-muted) 97%, transparent);
+}
+
+.sidebarTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.brandLink {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.72rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+.brandMark {
+  width: 2.2rem;
+  height: 2.2rem;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  border: 1px solid color-mix(in oklab, var(--sf-teal) 42%, var(--sf-line));
+  border-radius: 0.55rem;
+  background: color-mix(in oklab, var(--sf-teal) 8%, var(--sf-surface-muted));
+  color: var(--sf-teal);
+}
+
+.brandCopy {
+  min-width: 0;
+  display: grid;
+  gap: 0.18rem;
+}
+
+.brandName {
+  color: var(--sf-ink);
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  line-height: 1;
+}
+
+.brandSubtitle {
+  overflow: hidden;
+  color: var(--sf-muted);
+  font-family: var(--font-mono);
+  font-size: 0.54rem;
+  letter-spacing: 0.03em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.mobileMenuBtn {
+  display: none;
+  padding: 0.42rem;
+  border: 1px solid var(--sf-line-strong);
+  border-radius: 0.42rem;
+  background: var(--sf-raised);
+  color: var(--sf-ink);
+  cursor: pointer;
+}
+
+.navBlock {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.navLabel {
+  padding: 0 0.65rem;
+  color: var(--sf-muted);
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.sideNav {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.navLink {
+  position: relative;
+  display: flex;
+  min-height: 2.45rem;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0 0.75rem;
+  border: 1px solid transparent;
+  border-radius: 0.48rem;
+  color: var(--sf-ink-soft);
+  font-size: 0.8rem;
+  text-decoration: none;
+  transition: border-color 160ms ease, background-color 160ms ease, color 160ms ease;
+}
+
+.navLink svg {
+  color: var(--sf-muted);
+  flex: 0 0 auto;
+}
+
+.navLink:hover {
+  background: var(--sf-forest-raised);
+  color: var(--sf-ink);
+}
+
+.navLinkActive {
+  border-color: color-mix(in oklab, var(--sf-teal) 26%, var(--sf-line));
+  background: color-mix(in oklab, var(--sf-teal) 8%, var(--sf-forest-raised));
+  color: var(--sf-ink);
+}
+
+.navLinkActive::before {
+  content: "";
+  position: absolute;
+  left: -1px;
+  width: 2px;
+  height: 1.15rem;
+  border-radius: 2px;
+  background: var(--sf-teal);
+}
+
+.navLinkActive svg {
+  color: var(--sf-teal);
+}
+
+.sideFoot {
+  margin-top: auto;
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.85rem 0.65rem 0;
+  border-top: 1px solid var(--sf-line);
+  color: var(--sf-muted);
+  font-family: var(--font-mono);
+  font-size: 0.56rem;
+  letter-spacing: 0.04em;
+}
+
+.footRow {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.footRow strong {
+  color: var(--sf-ink-soft);
+}
+
+.tagline {
+  margin: 0.25rem 0 0;
+  color: var(--sf-teal);
+  font-size: 0.56rem;
+  line-height: 1.45;
+}
+
+.main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 15;
+  min-height: 4.1rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.65rem 1.85rem;
+  border-bottom: 1px solid var(--sf-line);
+  background: color-mix(in oklab, var(--sf-canvas) 90%, transparent);
+  backdrop-filter: blur(14px);
+}
+
+.topbarGroup {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 1.8rem;
+}
+
+.contextItem {
+  min-width: 0;
+}
+
+.contextValue {
+  max-width: 26rem;
+  margin-top: 0.2rem;
+  overflow: hidden;
+  color: var(--sf-ink-soft);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.topbarRight {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.statusPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.48rem;
+  padding: 0.35rem 0.65rem;
+  border: 1px solid var(--sf-line);
+  border-radius: 999px;
+  background: var(--sf-surface-muted);
+  color: var(--sf-muted);
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+}
+
+.statusPill[data-connected="true"] {
+  border-color: color-mix(in oklab, var(--sf-healthy) 42%, var(--sf-line));
+  color: var(--sf-ink-soft);
+}
+
+.statusLight {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: var(--sf-missing);
+}
+
+.statusPill[data-connected="true"] .statusLight {
+  background: var(--sf-healthy);
+}
+
+.spinning {
+  animation: sf-core-rotate 1s linear infinite;
+}
+
+.pageContainer {
+  width: min(100%, 1520px);
+  margin: 0 auto;
+  padding: 1.5rem 1.85rem 2.75rem;
+}
+
+@media (max-width: 960px) {
+  .shell {
+    display: block;
+  }
+
+  .sidebar {
+    position: relative;
+    height: auto;
+    gap: 0.85rem;
+    padding: 0.85rem 1rem;
+    overflow: visible;
+    border-right: 0;
+    border-bottom: 1px solid var(--sf-line);
+  }
+
+  .mobileMenuBtn {
+    display: inline-flex;
+  }
+
+  .navBlock,
+  .sideFoot {
+    display: none;
+  }
+
+  .sidebar[data-open="true"] .navBlock {
+    display: grid;
+  }
+
+  .sidebar[data-open="true"] .sideFoot {
+    display: grid;
+  }
+
+  .sideNav {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .topbar {
+    position: relative;
+    padding: 0.65rem 1rem;
+  }
+
+  .modelContext {
+    display: none;
+  }
+
+  .pageContainer {
+    padding: 1.15rem 1rem 2rem;
+  }
+}

@@ -1,0 +1,73 @@
+/* INFERA Keyframe Animations & Reduced Motion Safeguards */
+
+@keyframes sf-core-rotate {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes sf-signal-flow {
+  to {
+    stroke-dashoffset: -52;
+  }
+}
+
+@keyframes sf-pulse-ring {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in oklab, var(--sf-healthy) 40%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 5px color-mix(in oklab, var(--sf-healthy) 0%, transparent);
+  }
+}
+
+@keyframes sf-loading-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@keyframes sf-panel-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.sf-animate-enter {
+  animation: sf-panel-enter 320ms var(--ease-out-expo) both;
+}
+
+.sf-animate-stagger-1 {
+  animation: sf-panel-enter 340ms var(--ease-out-expo) 40ms both;
+}
+
+.sf-animate-stagger-2 {
+  animation: sf-panel-enter 360ms var(--ease-out-expo) 90ms both;
+}
+
+.sf-animate-stagger-3 {
+  animation: sf-panel-enter 380ms var(--ease-out-expo) 140ms both;
+}
+
+.sf-pulse-live {
+  animation: sf-pulse-ring 2.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
