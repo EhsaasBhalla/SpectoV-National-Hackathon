@@ -171,7 +171,7 @@ export function LoginPage() {
       await loginAccount({ email: "demo@infera.ai", password: "InferaDemo1" });
       navigate("/overview");
     } catch (err) {
-      setSubmitError(err?.message || "Demo operator verification failed — confirm Flask API is running.");
+      setSubmitError(err?.message || "Demo operator verification failed — confirm backend service is reachable.");
     } finally {
       setSubmitting(false);
     }

@@ -219,7 +219,7 @@ export function EvaluationPage() {
       ) : null}
 
       {loading && !data ? (
-        <article className="sf-card">Loading evaluation reports from GET /api/v1/evaluation...</article>
+        <article className="sf-card">Loading held-out evaluation reports and calibration benchmarks...</article>
       ) : !data ? null : (
         <>
           {/* Summary KPI Grid */}
@@ -676,7 +676,7 @@ export function EvaluationPage() {
             <div className={styles.tableToolbar}>
               <div>
                 <h2 className={styles.cardTitle}>Per-Drive &amp; Per-Mask Evaluation Slices</h2>
-                <p className={styles.cardNote}>Parsed from per_drive_metrics.csv &amp; per_mask_metrics.csv</p>
+                <p className={styles.cardNote}>Held-out benchmark performance by driving sequence and surviving sensor mask</p>
               </div>
               <div className={styles.searchBox}>
                 <Search size={14} aria-hidden="true" />
@@ -765,11 +765,6 @@ export function EvaluationPage() {
               </div>
             </div>
           </article>
-
-          <details className={styles.devDrawer}>
-            <summary className={styles.devSummary}>Raw Evaluation Summary JSON (Developer Inspector)</summary>
-            <pre className={styles.devPre}>{JSON.stringify(data, null, 2)}</pre>
-          </details>
         </>
       )}
     </div>

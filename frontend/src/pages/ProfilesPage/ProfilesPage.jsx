@@ -155,7 +155,7 @@ export function ProfilesPage() {
         <div className={styles.tableHead}>
           <div>
             <h2 className={styles.sectionTitle}>Audited Replay Drives & Sensor Eligibility</h2>
-            <p className={styles.sectionNote}>Eligibility rates measured directly from replay_index.json</p>
+            <p className={styles.sectionNote}>Per-drive stream availability measured across audited replay frames</p>
           </div>
         </div>
         {drives.length === 0 ? (
@@ -219,7 +219,7 @@ export function ProfilesPage() {
       {/* Tensor Schema Matrix */}
       {schemaEntries.length > 0 ? (
         <section className="sf-card">
-          <h2 className={styles.sectionTitle}>Reported Tensor Input Schema (sensor_schema.json)</h2>
+          <h2 className={styles.sectionTitle}>Declared Sensor Input Contract</h2>
           <div className="sf-table-wrap">
             <table className="sf-table">
               <thead>
@@ -232,7 +232,27 @@ export function ProfilesPage() {
                 {schemaEntries.map(([drv, spec]) => (
                   <tr key={drv}>
                     <td className="sf-mono">{drv}</td>
-                    <td className="sf-mono">{JSON.stringify(spec)}</td>
+                    <td>
+                      <div className={styles.covList}>
+                        {spec && typeof spec === "object" ? (
+                          Object.entries(spec).map(([stream, dims]) => {
+                            const label = SENSOR_SHORT_LABELS[stream] || stream;
+                            const shapeStr = Array.isArray(dims)
+                              ? dims.join("×")
+                              : dims && typeof dims === "object" && Array.isArray(dims.shape)
+                                ? dims.shape.join("×")
+                                : String(dims ?? "—");
+                            return (
+                              <span key={stream} className={styles.covChip} data-active="true">
+                                {label} · {shapeStr}
+                              </span>
+                            );
+                          })
+                        ) : (
+                          <span className={styles.covChip}>{String(spec ?? "—")}</span>
+                        )}
+                      </div>
+                    </td>
                   </tr>
                 ))}
               </tbody>

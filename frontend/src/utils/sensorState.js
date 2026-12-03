@@ -96,3 +96,17 @@ export function nextDemonstrationState(state) {
   const idx = DEMONSTRATION_SEQUENCE.indexOf(norm);
   return DEMONSTRATION_SEQUENCE[(idx + 1) % DEMONSTRATION_SEQUENCE.length] || "healthy";
 }
+
+export function formatAuditActor(actor) {
+  const key = String(actor || "system").trim().toLowerCase();
+  if (key === "startup" || key === "startup_fallback" || key === "startup_cache_fallback") return "System Startup";
+  if (key === "local_dev_operator") return "Local Operator";
+  if (key === "admin") return "Admin Operator";
+  if (key === "system") return "System";
+  return actor || "System";
+}
+
+export function formatStreamList(ids) {
+  if (!Array.isArray(ids) || ids.length === 0) return "none";
+  return ids.map((id) => SENSOR_SHORT_LABELS[canonicalSensorId(id)] || SENSOR_SHORT_LABELS[id] || id).join(", ");
+}

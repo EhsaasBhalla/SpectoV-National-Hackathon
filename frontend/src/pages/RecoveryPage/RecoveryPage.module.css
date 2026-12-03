@@ -371,32 +371,6 @@
   font-size: 0.68rem;
 }
 
-.devDrawer {
-  border: 1px solid var(--sf-line);
-  border-radius: 0.5rem;
-  background: var(--sf-surface-muted);
-}
-
-.devSummary {
-  padding: 0.65rem 0.85rem;
-  color: var(--sf-ink-soft);
-  font-family: var(--font-mono);
-  font-size: 0.66rem;
-  cursor: pointer;
-}
-
-.devPre {
-  margin: 0;
-  padding: 0.75rem 0.85rem;
-  border-top: 1px solid var(--sf-line);
-  color: var(--sf-ink-soft);
-  font-family: var(--font-mono);
-  font-size: 0.64rem;
-  line-height: 1.5;
-  overflow-x: auto;
-  max-height: 18rem;
-}
-
 @media (max-width: 1024px) {
   .twoColGrid {
     grid-template-columns: 1fr;

@@ -308,8 +308,8 @@ export function FailureLabPage() {
               markModified();
             }}
           >
-            <option value="accuracy_first">accuracy_first</option>
-            <option value="fast">fast</option>
+            <option value="accuracy_first">Accuracy First (Calibrated)</option>
+            <option value="fast">Low-Latency Fast Path</option>
           </select>
         </div>
 
@@ -436,7 +436,7 @@ export function FailureLabPage() {
             <h2 className={styles.cardTitle}>6-Sensor Mask &amp; Seeded Corruption Controls</h2>
             <p className={styles.cardNote}>
               {hasPresets
-                ? "Presets populated dynamically from GET /api/v1/presets"
+                ? "Select an incident preset or toggle individual stream masks and corruption severities"
                 : "No corruption presets declared by service yet — availability masks remain active"}
             </p>
           </div>
@@ -539,7 +539,7 @@ export function FailureLabPage() {
             <p className={styles.cardNote}>
               {comparisonRun
                 ? `Run ${comparisonRun.run_id} · ${baselineSnap ? "Comparing clean baseline vs. injected fault" : "Clean baseline snapshot (no faults injected)"}`
-                : "Outputs populate strictly after Flask returns live inference results"}
+                : "Side-by-side predictions populate immediately after running counterfactual inference"}
             </p>
           </div>
           {comparisonRun?.run_id ? (
@@ -700,11 +700,6 @@ export function FailureLabPage() {
                 })}
               </div>
             </div>
-
-            <details className={styles.devDrawer}>
-              <summary className={styles.devSummary}>Raw Counterfactual Response Payload (Developer JSON)</summary>
-              <pre className={styles.devPre}>{JSON.stringify(comparisonRun, null, 2)}</pre>
-            </details>
           </div>
         )}
       </article>

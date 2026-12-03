@@ -417,13 +417,6 @@ export function ProvenancePage() {
               <GateAllocationPanel sensorStatus={sensorStatus} />
             </article>
           </section>
-
-          {provenanceData ? (
-            <details className={styles.devDrawer}>
-              <summary className={styles.devSummary}>Raw Provenance Ledger JSON (Developer Inspector)</summary>
-              <pre className={styles.devPre}>{JSON.stringify(provenanceData, null, 2)}</pre>
-            </details>
-          ) : null}
         </>
       )}
     </div>

@@ -10,7 +10,7 @@ import { BevPointViewer } from "../../components/BevPointViewer/BevPointViewer.j
 import { ImuGpsPanel } from "../../components/ImuGpsPanel/ImuGpsPanel.jsx";
 import { TimestampHealthRow } from "../../components/TimestampHealthRow/TimestampHealthRow.jsx";
 import { useInfera } from "../../state/InferaContext.jsx";
-import { SENSOR_IDS } from "../../utils/sensorState.js";
+import { SENSOR_IDS, formatStreamList } from "../../utils/sensorState.js";
 import styles from "./SensorMonitorPage.module.css";
 
 function _tone(val) {
@@ -277,7 +277,7 @@ export function SensorMonitorPage() {
               <h2 className={styles.cardTitle}>RGB Optical Camera</h2>
               <p className={styles.cardNote}>
                 <Eye size={11} className={styles.inlineIcon} aria-hidden="true" />{" "}
-                {faultType === "none" ? "Raw shard frame" : `Injected ${faultType} (severity ${faultSeverity})`}
+                {faultType === "none" ? "Synchronized sensor frame" : `Injected ${faultType} (severity ${faultSeverity})`}
               </p>
             </div>
             <span className="sf-badge" data-tone={faultType !== "none" ? "degraded" : _tone(activeSensorMap.rgb?.state)}>
@@ -360,14 +360,14 @@ export function SensorMonitorPage() {
         </article>
       </section>
 
-      {/* Timestamp Synchrony Matrix & Developer Metadata Drawer */}
+      {/* Timestamp Synchrony Matrix & Frame Contract */}
       <article className="sf-card">
         <div className={styles.cardHead}>
           <div>
             <h2 className={styles.cardTitle}>6-Stream Synchrony Audit &amp; Frame Contract</h2>
             <p className={styles.cardNote}>
               {sampleDetail
-                ? `Split: ${sampleDetail.split || "held-out"} · Available streams: ${(sampleDetail.available_streams || []).join(", ") || "none"}`
+                ? `Split: ${sampleDetail.split || "held-out"} · Available streams: ${formatStreamList(sampleDetail.available_streams)}`
                 : "Timestamp offsets measured against 150 ms anchor budget"}
             </p>
           </div>
@@ -378,13 +378,6 @@ export function SensorMonitorPage() {
             <TimestampHealthRow key={sid} sensorId={sid} status={activeSensorMap[sid]} />
           ))}
         </div>
-
-        {sampleDetail ? (
-          <details className={styles.devDrawer}>
-            <summary className={styles.devSummary}>Frame Ground Truth &amp; Sync Metadata (Developer JSON)</summary>
-            <pre className={styles.devPre}>{JSON.stringify(sampleDetail, null, 2)}</pre>
-          </details>
-        ) : null}
       </article>
     </div>
   );

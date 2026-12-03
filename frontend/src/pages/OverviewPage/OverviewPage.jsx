@@ -249,7 +249,7 @@ export function OverviewPage() {
             sensors={constellationSensors}
             focused={focusedSensor}
             onNodeClick={(id) => setFocusedSensor(id)}
-            legendNote="Live states reflect current Flask health + fault masks · click any sensor to focus card"
+            legendNote="Live telemetry states + fault masks · click any sensor to inspect"
           />
         </article>
 
@@ -297,7 +297,7 @@ export function OverviewPage() {
           <div className={styles.cardHead}>
             <div>
               <h2 className={styles.cardTitle}>Live Held-Out Camera &amp; Thermal Shards</h2>
-              <p className={styles.cardNote}>Decoded directly from .npz shards by Flask ReplayService</p>
+              <p className={styles.cardNote}>Synchronized camera frames decoded directly from multi-sensor telemetry</p>
             </div>
             <div className={styles.mediaActions}>
               <button
@@ -319,7 +319,7 @@ export function OverviewPage() {
           <div className={styles.mediaGrid}>
             <figure className={styles.mediaBox}>
               <figcaption className={styles.mediaCaption}>
-                <span>RGB Stream {previewBlur ? "(Blurred Sev-3 Preview)" : "(Raw Unnormalized)"}</span>
+                <span>RGB Stream {previewBlur ? "(Blurred Sev-3 Preview)" : "(Unmodified)"}</span>
                 <span className="sf-badge" data-tone={previewBlur ? "degraded" : _tone(activeSensorMap.rgb?.state)}>
                   {previewBlur ? "PREVIEW FAULT" : activeSensorMap.rgb?.state || "LOADING"}
                 </span>
@@ -396,22 +396,15 @@ export function OverviewPage() {
               ms)
             </div>
           ) : null}
-
-          {latestInference ? (
-            <details className={styles.devDrawer}>
-              <summary className={styles.devSummary}>Raw Inference &amp; Provenance Payload (Developer JSON)</summary>
-              <pre className={styles.devPre}>
-                {JSON.stringify({ inference: latestInference, provenance: latestProvenance }, null, 2)}
-              </pre>
-            </details>
-          ) : null}
         </article>
 
         <article className={`sf-card ${styles.fullWidthCard}`}>
           <div className={styles.cardHead}>
             <div>
               <h2 className={styles.cardTitle}>Persisted Database Run Trail</h2>
-              <p className={styles.cardNote}>Loaded from GET /api/v1/runs ({dbInfo.mode || "db"})</p>
+              <p className={styles.cardNote}>
+                Recent perception predictions persisted in {dbInfo.mode === "postgres" ? "PostgreSQL" : dbInfo.mode || "database"}
+              </p>
             </div>
           </div>
 

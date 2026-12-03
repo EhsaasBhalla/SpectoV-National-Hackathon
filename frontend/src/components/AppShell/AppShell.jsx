@@ -118,17 +118,15 @@ export function AppShell() {
           <div className={styles.footRow}>
             <Database size={13} aria-hidden="true" />
             <span>
-              Runtime: <strong>{dbConnected ? dbMode.toUpperCase() : "OFFLINE"}</strong> · Profile:{" "}
-              <strong>{profile}</strong>
+              <strong>{dbConnected ? (dbMode === "postgres" ? "PostgreSQL" : dbMode.toUpperCase()) : "Offline"}</strong> ·{" "}
+              {profile}
             </span>
           </div>
           {currentUser ? (
             <div className={styles.userRow}>
-              <span className={styles.userIdentity}>
+              <span className={styles.userIdentity} title={`${currentUser.full_name} (${currentUser.role})`}>
                 <UserCheck size={12} aria-hidden="true" />
-                <span>
-                  {currentUser.full_name} ({currentUser.role})
-                </span>
+                <span>{currentUser.full_name}</span>
               </span>
               <button
                 type="button"

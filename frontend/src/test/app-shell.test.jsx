@@ -220,7 +220,7 @@ describe("INFERA frontend observatory, Sensor Monitor, Profiles & API integratio
     render(<App router={router} />);
 
     await waitFor(() => {
-      expect(screen.getByText(/Ada Lovelace \(operator\)/i)).toBeInTheDocument();
+      expect(screen.getByText(/Ada Lovelace/i)).toBeInTheDocument();
     });
 
     fireEvent.click(screen.getByRole("button", { name: /Sign out/i }));
@@ -338,7 +338,7 @@ describe("INFERA frontend observatory, Sensor Monitor, Profiles & API integratio
       expect(screen.getByText("API + DB READY")).toBeInTheDocument();
       expect(screen.getByText("ALL REQUESTED")).toBeInTheDocument();
     });
-    expect(screen.getByText("POSTGRES")).toBeInTheDocument();
+    expect(screen.getByText("PostgreSQL")).toBeInTheDocument();
     expect(screen.getByText("run_persisted_1")).toBeInTheDocument();
     expect(screen.getByText("Scene Verdict")).toBeInTheDocument();
     expect(screen.getByText("AWAITING RUN")).toBeInTheDocument();
@@ -352,7 +352,7 @@ describe("INFERA frontend observatory, Sensor Monitor, Profiles & API integratio
       expect(screen.getByText(/Calibrated Scene Entropy/i)).toBeInTheDocument();
     });
     expect(screen.getByText(/72%/)).toBeInTheDocument();
-    expect(screen.getByText(/Raw Inference & Provenance Payload/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Developer JSON/i)).toBeNull();
     expect(screen.getByRole("link", { name: /Open 6-Stream Monitor/i })).toHaveAttribute("href", "/sensor-monitor");
     expect(screen.getAllByRole("link", { name: /Audit/i })[0]).toHaveAttribute("href", "/provenance");
   });
@@ -840,7 +840,7 @@ describe("INFERA frontend observatory, Sensor Monitor, Profiles & API integratio
     await waitFor(() => {
       expect(screen.getByRole("alert")).toHaveTextContent(/could not be reached/i);
     });
-    expect(screen.getAllByText("OFFLINE").length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText(/^offline$/i).length).toBeGreaterThanOrEqual(2);
   });
 
   it("renders RecoveryPage with simulation playback, SVG curve, and step stepping", async () => {

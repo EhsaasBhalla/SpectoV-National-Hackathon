@@ -594,11 +594,6 @@ export function RecoveryPage() {
               </article>
             </section>
           ) : null}
-
-          <details className={styles.devDrawer}>
-            <summary className={styles.devSummary}>Raw Recovery Simulation JSON (Developer Inspector)</summary>
-            <pre className={styles.devPre}>{JSON.stringify(latestRecovery, null, 2)}</pre>
-          </details>
         </>
       )}
     </div>

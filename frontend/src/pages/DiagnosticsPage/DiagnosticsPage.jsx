@@ -13,6 +13,7 @@ import {
 
 import { fetchModelAudit } from "../../api/models.js";
 import { useInfera } from "../../state/InferaContext.jsx";
+import { formatAuditActor } from "../../utils/sensorState.js";
 import styles from "./DiagnosticsPage.module.css";
 
 export function DiagnosticsPage() {
@@ -118,7 +119,7 @@ export function DiagnosticsPage() {
       <section className={styles.diagGrid} aria-label="Subsystem diagnostic checks">
         <article className="sf-card">
           <div className={styles.cardTop}>
-            <span className="sf-data-label">Flask Runtime</span>
+            <span className="sf-data-label">API Runtime Engine</span>
             <Server size={15} className={styles.teal} aria-hidden="true" />
           </div>
           <div className={styles.bigVal}>{health?.status ? String(health.status).toUpperCase() : "OFFLINE"}</div>
@@ -139,8 +140,8 @@ export function DiagnosticsPage() {
           <ul className={styles.kvList}>
             <li>Dialect: {db.dialect || "—"}</li>
             <li>Target: {db.summary_label || db.target_masked || "—"}</li>
-            <li>SQLite Fallback: {String(Boolean(db.fallback_to_sqlite))}</li>
-            <li>Pool Pre-Ping: {String(Boolean(db.pool_pre_ping))}</li>
+            <li>Local Store Fallback: {String(Boolean(db.fallback_to_sqlite))}</li>
+            <li>Connection Health Probe: {String(Boolean(db.pool_pre_ping))}</li>
           </ul>
         </article>
 
@@ -223,7 +224,7 @@ export function DiagnosticsPage() {
                   <tr key={ev.id || `${ev.action}-${idx}`}>
                     <td className="sf-mono">{ev.action}</td>
                     <td className="sf-mono">{ev.reference || "—"}</td>
-                    <td className="sf-mono">{ev.actor || "system"}</td>
+                    <td className="sf-mono">{formatAuditActor(ev.actor)}</td>
                     <td>
                       <span
                         className="sf-badge"
@@ -240,13 +241,6 @@ export function DiagnosticsPage() {
           </div>
         )}
       </article>
-
-      {health ? (
-        <details className={styles.devDrawer}>
-          <summary className={styles.devSummary}>Raw Sanitized /api/v1/health Payload (Developer Inspector)</summary>
-          <pre className={styles.devPre}>{JSON.stringify(health, null, 2)}</pre>
-        </details>
-      ) : null}
     </div>
   );
 }

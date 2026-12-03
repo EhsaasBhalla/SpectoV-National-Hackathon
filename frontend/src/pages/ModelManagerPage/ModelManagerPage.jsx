@@ -21,7 +21,7 @@ import {
   rollbackModel,
 } from "../../api/models.js";
 import { useInfera } from "../../state/InferaContext.jsx";
-import { SENSOR_IDS, SENSOR_SHORT_LABELS } from "../../utils/sensorState.js";
+import { SENSOR_IDS, SENSOR_SHORT_LABELS, formatAuditActor } from "../../utils/sensorState.js";
 import styles from "./ModelManagerPage.module.css";
 
 export function ModelManagerPage() {
@@ -30,7 +30,8 @@ export function ModelManagerPage() {
   const [catalog, setCatalog] = useState(null);
   const [activeInfo, setActiveInfo] = useState(null);
   const [auditEvents, setAuditEvents] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [catalogLoading, setCatalogLoading] = useState(true);
+  const [auditLoading, setAuditLoading] = useState(true);
   const [busyAction, setBusyAction] = useState("");
   const [feedback, setFeedback] = useState(null);
   const [tokenDraft, setTokenDraft] = useState("");
@@ -40,32 +41,45 @@ export function ModelManagerPage() {
   const [comparing, setComparing] = useState(false);
   const [compareResult, setCompareResult] = useState(null);
 
-  const loadRegistry = useCallback(async (guard) => {
-    setLoading(true);
-    try {
-      const [mRes, aRes, auditRes] = await Promise.all([
-        fetchModels(),
-        fetchActiveModel(),
-        fetchModelAudit(25),
-      ]);
-      if (guard?.aborted) return;
-      setCatalog(mRes);
-      setActiveInfo(aRes);
-      setAuditEvents(auditRes?.events || []);
-    } catch (err) {
-      if (!guard?.aborted && err?.name !== "AbortError") {
-        setFeedback({ kind: "error", text: err?.message || "Failed loading model registry catalog." });
-      }
-    } finally {
-      if (!guard?.aborted) setLoading(false);
-    }
+  const loadRegistry = useCallback(async (signal) => {
+    setCatalogLoading(true);
+    setAuditLoading(true);
+
+    const catalogPromise = Promise.all([fetchModels(signal), fetchActiveModel(signal)])
+      .then(([mRes, aRes]) => {
+        if (signal?.aborted) return;
+        setCatalog(mRes);
+        setActiveInfo(aRes);
+      })
+      .catch((err) => {
+        if (!signal?.aborted && err?.name !== "AbortError") {
+          setFeedback({ kind: "error", text: err?.message || "Failed loading model registry catalog." });
+        }
+      })
+      .finally(() => {
+        if (!signal?.aborted) setCatalogLoading(false);
+      });
+
+    const auditPromise = fetchModelAudit(25, signal)
+      .then((auditRes) => {
+        if (signal?.aborted) return;
+        setAuditEvents(auditRes?.events || []);
+      })
+      .catch(() => {
+        // Keep registry functional even if slow database audit log fails or aborts
+      })
+      .finally(() => {
+        if (!signal?.aborted) setAuditLoading(false);
+      });
+
+    await Promise.allSettled([catalogPromise, auditPromise]);
   }, []);
 
   useEffect(() => {
-    const guard = { aborted: false };
-    void loadRegistry(guard);
+    const controller = new AbortController();
+    void loadRegistry(controller.signal);
     return () => {
-      guard.aborted = true;
+      controller.abort();
     };
   }, [loadRegistry]);
 
@@ -126,6 +140,8 @@ export function ModelManagerPage() {
   };
 
   const activeModel = activeInfo?.active_model || catalog?.active_model || health?.active_model;
+  const isReady = Boolean(activeInfo?.ready ?? health?.model_ready);
+  const modelSource = activeInfo?.model_source || catalog?.model_source || health?.model_source || "local";
   const models = Array.isArray(catalog?.models) ? catalog.models : [];
   const canRollback = Boolean(catalog?.can_rollback);
   const requiresToken = Boolean(health?.permissions?.requires_admin_token || health?.auth?.mode === "token");
@@ -201,8 +217,8 @@ export function ModelManagerPage() {
             <div>
               <h2 className={styles.cardTitle}>Operator Authorization (Session-Only)</h2>
               <p className={styles.cardNote}>
-                Server Auth Mode: <strong>{health?.auth?.mode || "unknown"}</strong> · Held strictly in{" "}
-                <code className="sf-mono">sessionStorage</code> (zero <code className="sf-mono">VITE_*</code> secrets)
+                Registry Guard: <strong>{requiresToken ? "Admin Token Required" : "Local Operator Session"}</strong> · Held
+                only for this active browser session
               </p>
             </div>
             <span className="sf-badge" data-tone={adminToken ? "healthy" : requiresToken ? "degraded" : "inferred"}>
@@ -217,14 +233,14 @@ export function ModelManagerPage() {
               e.preventDefault();
               setAdminToken(tokenDraft);
               setTokenDraft("");
-              setFeedback({ kind: "success", text: "Operator session token saved in browser sessionStorage." });
+              setFeedback({ kind: "success", text: "Operator authorization token saved for this browser session." });
             }}
           >
             <div className={styles.tokenRow}>
               <input
                 type="password"
                 className="sf-input"
-                placeholder="Enter runtime X-Admin-Token..."
+                placeholder="Enter operator authorization token..."
                 aria-label="Runtime Admin Token"
                 value={tokenDraft}
                 onChange={(e) => setTokenDraft(e.target.value)}
@@ -252,13 +268,13 @@ export function ModelManagerPage() {
             <div>
               <h2 className={styles.cardTitle}>Active Model Bundle</h2>
               <p className={styles.cardNote}>
-                Source: {activeInfo?.model_source || catalog?.model_source || "unknown"} · Rollback Strategy:{" "}
+                Source: {modelSource} · Rollback Strategy:{" "}
                 {catalog?.rollback_mode || "in_memory"}
               </p>
             </div>
-            <span className="sf-badge" data-tone={activeInfo?.ready ? "healthy" : "malformed"}>
+            <span className="sf-badge" data-tone={isReady ? "healthy" : "malformed"}>
               <Cpu size={11} aria-hidden="true" />
-              <span>{activeInfo?.ready ? "READY" : "STANDBY"}</span>
+              <span>{isReady ? "READY" : "STANDBY"}</span>
             </span>
           </div>
 
@@ -301,7 +317,7 @@ export function ModelManagerPage() {
           <div>
             <h2 className={styles.cardTitle}>Approved Artifact Catalog &amp; Activation</h2>
             <p className={styles.cardNote}>
-              Allowed references: {allowedRefs.join(", ")} (`latest` rejected unless explicitly allowed)
+              Allowed channels: {allowedRefs.join(", ")} (unpinned latest tag blocked)
             </p>
           </div>
 
@@ -337,7 +353,7 @@ export function ModelManagerPage() {
           </div>
         </div>
 
-        {loading && models.length === 0 ? (
+        {catalogLoading && models.length === 0 ? (
           <div className={styles.emptyBox}>Loading artifact catalog...</div>
         ) : models.length === 0 ? (
           <div className={styles.emptyBox}>No candidate artifacts enumerated by active provider.</div>
@@ -497,11 +513,13 @@ export function ModelManagerPage() {
         <div className={styles.cardHead}>
           <div>
             <h2 className={styles.cardTitle}>Model Switching &amp; Security Audit Trail</h2>
-            <p className={styles.cardNote}>Loaded from GET /api/v1/models/audit</p>
+            <p className={styles.cardNote}>Chronological registry swaps, promotions, and authorization checks</p>
           </div>
         </div>
 
-        {auditEvents.length === 0 ? (
+        {auditLoading && auditEvents.length === 0 ? (
+          <div className={styles.emptyBox}>Loading model switching &amp; security audit events...</div>
+        ) : auditEvents.length === 0 ? (
           <div className={styles.emptyBox}>No model activation or security events recorded yet.</div>
         ) : (
           <div className="sf-table-wrap">
@@ -521,7 +539,7 @@ export function ModelManagerPage() {
                   <tr key={ev.id || `${ev.action}-${idx}`}>
                     <td className="sf-mono">{ev.action}</td>
                     <td className="sf-mono">{ev.reference || "—"}</td>
-                    <td className="sf-mono">{ev.actor || "system"}</td>
+                    <td className="sf-mono">{formatAuditActor(ev.actor)}</td>
                     <td>
                       <span
                         className="sf-badge"
