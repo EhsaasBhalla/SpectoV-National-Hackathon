@@ -1,0 +1,261 @@
+"""End-to-end Flask HTTP API tests for blueprints, auth middleware, rate limiting, CORS, and DB persistence."""
+
+from __future__ import annotations
+
+import json
+import shutil
+from pathlib import Path
+
+from app import create_app
+from app.config import (
+    AppSettings,
+    AuthSettings,
+    DatabaseSettings,
+    ProfileBudget,
+    ReplaySettings,
+    WandbSettings,
+)
+from app.providers.local_provider import LocalArtifactProvider
+from app.providers.wandb_provider import WandbArtifactProvider
+from infera_core.constants import CLASS_NAMES, SENSOR_ORDER
+from infera_core.enums import DeployProfile
+
+
+def _make_app_settings(
+    tmp_path: Path,
+    export_dir: Path,
+    replay_dir: Path,
+    *,
+    auth_mode: str = "token",
+    admin_token: str | None = "test-admin-secret-token-9876",
+    rate_limit: int = 30,
+    model_ref: str = "candidate",
+    profile: DeployProfile = DeployProfile.STANDARD,
+):
+    return AppSettings(
+        wandb=WandbSettings(
+            enabled=False,
+            entity="test-entity",
+            project="infera",
+            artifact_name="infera-model",
+            model_ref=model_ref,
+            auto_fetch_on_start=False,
+            allow_latest=False,
+            fallback_enabled=True,
+            local_cache_dir=tmp_path / "cache",
+            local_artifact_dir=export_dir,
+            allowed_refs=("production", "best-validation", "candidate", "staging"),
+            api_key="dummy_wandb_credential_must_never_leak",
+        ),
+        auth=AuthSettings(mode=auth_mode, admin_token=admin_token, rate_limit_per_min=rate_limit),
+        replay=ReplaySettings(
+            replay_bundle_dir=replay_dir,
+            cors_allowed_origins=("http://localhost:5173",),
+        ),
+        database=DatabaseSettings(
+            url=f"sqlite:///{(tmp_path / 'api_state.db').as_posix()}",
+            fallback_to_sqlite=True,
+            fallback_sqlite_path=tmp_path / "api_fallback.db",
+        ),
+        budget=ProfileBudget.for_profile(profile),
+    )
+
+
+def test_http_health_datasets_samples_and_previews(tmp_path: Path, dev_bundle_dirs):
+    cfg = _make_app_settings(tmp_path, dev_bundle_dirs["export_dir"], dev_bundle_dirs["replay_dir"])
+    app = create_app(settings=cfg)
+    client = app.test_client()
+
+    try:
+        # Health endpoint exposes status & budget without any secret leaks
+        resp = client.get("/api/v1/health", headers={"Origin": "http://localhost:5173"})
+        assert resp.status_code == 200
+        assert resp.headers.get("Access-Control-Allow-Origin") == "http://localhost:5173"
+        assert resp.headers.get("X-Content-Type-Options") == "nosniff"
+        body = resp.get_json()
+        assert body["status"] == "ok"
+        assert body["api_ready"] is True
+        assert body["model_ready"] is True
+        assert body["replay_available"] is True
+        assert body["database"]["connected"] is True
+        dumped = json.dumps(body)
+        assert "dummy_wandb_credential_must_never_leak" not in dumped
+        assert "test-admin-secret-token-9876" not in dumped
+
+        # Datasets & presets
+        ds_resp = client.get("/api/v1/datasets")
+        assert ds_resp.status_code == 200
+        assert "cmht-exact6" in ds_resp.get_json()["dataset_profiles"]
+
+        pr_resp = client.get("/api/v1/presets")
+        assert pr_resp.status_code == 200
+        assert "blur" in pr_resp.get_json()["corruption_presets"]["rgb"]
+        assert "drop_rgb" in pr_resp.get_json()["quick_masks"]
+
+        # Drives, samples, and sensor status
+        drives = client.get("/api/v1/drives").get_json()["drives"]
+        assert len(drives) == 2
+
+        samples = client.get("/api/v1/samples?drive_id=drive_dusk_clear_0&limit=3").get_json()
+        assert samples["total"] == 6 and len(samples["samples"]) == 3
+        sid = samples["samples"][0]["sample_id"]
+
+        detail_resp = client.get(f"/api/v1/samples/{sid}")
+        assert detail_resp.status_code == 200
+        assert detail_resp.get_json()["previous_sample_id"] is None
+
+        st_resp = client.get(f"/api/v1/samples/{sid}/sensor-status")
+        assert st_resp.status_code == 200
+        assert st_resp.get_json()["support_tier"] == "exact_six"
+
+        # Multimodal previews
+        rgb = client.get(f"/api/v1/samples/{sid}/preview/rgb")
+        assert rgb.status_code == 200 and rgb.mimetype == "image/png" and rgb.data.startswith(b"\x89PNG")
+
+        rgb_blur = client.get(f"/api/v1/samples/{sid}/preview/rgb?corruption_type=blur&severity=3")
+        assert rgb_blur.status_code == 200 and rgb_blur.data != rgb.data
+
+        th = client.get(f"/api/v1/samples/{sid}/preview/thermal")
+        assert th.status_code == 200 and th.mimetype == "image/png" and th.data.startswith(b"\x89PNG")
+
+        radar = client.get(f"/api/v1/samples/{sid}/preview/radar?max_points=10")
+        assert radar.status_code == 200 and radar.get_json()["modality"] == "radar_cmht"
+
+        aux = client.get(f"/api/v1/samples/{sid}/preview/imu")
+        assert aux.status_code == 200 and aux.get_json()["imu"]["steps"] == 16
+
+        # Unknown / traversal blocked
+        assert client.get("/api/v1/samples/missing_sample_xyz").status_code == 404
+        assert client.get("/api/v1/samples/..bad_id").status_code == 400
+    finally:
+        app.extensions["infera"].db_manager.dispose()
+
+
+def test_http_inference_provenance_recovery_and_evaluation(tmp_path: Path, dev_bundle_dirs):
+    cfg = _make_app_settings(tmp_path, dev_bundle_dirs["export_dir"], dev_bundle_dirs["replay_dir"])
+    app = create_app(settings=cfg)
+    client = app.test_client()
+
+    try:
+        sid = "drive_dusk_clear_0_test_0000"
+
+        # 1) Clean baseline inference + persisted run/provenance
+        inf_resp = client.post(f"/api/v1/inference/{sid}", json={"mode": "accuracy_first"})
+        assert inf_resp.status_code == 200
+        inf_data = inf_resp.get_json()
+        assert inf_data["decision"] == "ESTIMATE"
+        run_id = inf_data["run_id"]
+
+        runs_resp = client.get("/api/v1/runs?limit=10")
+        assert runs_resp.status_code == 200
+        assert any(r["run_id"] == run_id for r in runs_resp.get_json()["runs"])
+
+        prov_resp = client.get(f"/api/v1/provenance/{run_id}")
+        assert prov_resp.status_code == 200
+        assert len(prov_resp.get_json()["fields"]) == len(CLASS_NAMES)
+
+        # 2) Requested availability blackout -> ABSTAIN
+        abs_resp = client.post(
+            f"/api/v1/inference/{sid}",
+            json={"requested_availability_mask": {s: False for s in SENSOR_ORDER}, "compare_baseline": False},
+        )
+        assert abs_resp.status_code == 200
+        assert abs_resp.get_json()["decision"] == "ABSTAIN"
+
+        # 3) Recovery simulation + retrieval
+        rec_resp = client.post(
+            "/api/v1/recovery/simulate",
+            json={"faulty_sensor": "rgb", "fault_mode": "MISSING", "outage_start": 1, "outage_end": 3},
+        )
+        assert rec_resp.status_code == 200
+        rec_data = rec_resp.get_json()
+        assert rec_data["recovered_steps"] == 4
+        assert client.get(f"/api/v1/recovery/{rec_data['sim_id']}").status_code == 200
+
+        # 4) Evaluation dashboard bundle
+        ev_resp = client.get("/api/v1/evaluation")
+        assert ev_resp.status_code == 200
+        ev_data = ev_resp.get_json()
+        assert ev_data["metrics"]["macro_f1_supported_classes"] == 0.74
+        assert len(ev_data["slices"]["per_drive_metrics"]) == 2
+    finally:
+        app.extensions["infera"].db_manager.dispose()
+
+
+def test_http_admin_auth_hotswap_rollback_ratelimit_and_standby(tmp_path: Path, versioned_catalog: Path, dev_bundle_dirs):
+    cfg = _make_app_settings(
+        tmp_path,
+        versioned_catalog,
+        dev_bundle_dirs["replay_dir"],
+        auth_mode="token",
+        admin_token="admin-secret-9999",
+        rate_limit=5,
+        model_ref="candidate",
+    )
+    provider = LocalArtifactProvider(versioned_catalog, allow_latest=False)
+    app = create_app(settings=cfg, primary_provider=provider, fallback_provider=provider)
+    client = app.test_client()
+
+    try:
+        assert client.get("/api/v1/models/active").get_json()["active_model"]["version"] == "v1"
+
+        # 1) Unauthorized admin call blocked + audited
+        unauth = client.post("/api/v1/admin/models/activate", json={"artifact_name": "infera-model", "reference": "production"})
+        assert unauth.status_code == 401
+        audit_events = client.get("/api/v1/models/audit").get_json()["events"]
+        assert any(ev["status"] == "rejected" for ev in audit_events)
+
+        # 2) Disallowed 'latest' rejected even with valid Bearer token
+        headers = {"Authorization": "Bearer admin-secret-9999"}
+        bad_ref = client.post("/api/v1/admin/models/activate", json={"reference": "latest"}, headers=headers)
+        assert bad_ref.status_code == 400
+
+        # 3) Valid activation to 'production' (v2) then rollback to v1, then empty rollback 409
+        ok_act = client.post("/api/v1/admin/models/activate", json={"reference": "production"}, headers=headers)
+        assert ok_act.status_code == 200
+        assert ok_act.get_json()["active_model"]["version"] == "v2"
+
+        ok_rb = client.post("/api/v1/admin/models/rollback", headers=headers)
+        assert ok_rb.status_code == 200
+        assert ok_rb.get_json()["active_model"]["version"] == "v1"
+
+        # 4) Empty rollback 409 (request #5 of 5), then request #6 exceeds rate_limit=5 -> HTTP 429 cleanly
+        empty_rb = client.post("/api/v1/admin/models/rollback", headers=headers)
+        assert empty_rb.status_code == 409
+        rate_limited = client.post("/api/v1/admin/models/refresh", headers=headers)
+        assert rate_limited.status_code == 429
+        assert int(rate_limited.headers.get("Retry-After", "0")) >= 1
+    finally:
+        app.extensions["infera"].db_manager.dispose()
+
+    # 5) Offline W&B with empty local dir boots gracefully in degraded_unloaded standby & returns 503 on inference
+    standby_root = tmp_path / "standby"
+    empty_export = standby_root / "no_models"
+    empty_export.mkdir(parents=True, exist_ok=True)
+    replay_copy = standby_root / "replay"
+    shutil.copytree(dev_bundle_dirs["replay_dir"], replay_copy)
+
+    standby_cfg = _make_app_settings(standby_root, empty_export, replay_copy, auth_mode="local_dev", admin_token=None)
+    wb_down = WandbArtifactProvider(
+        entity="test",
+        project="infera",
+        artifact_name="infera-model",
+        cache_root=standby_root / "empty_cache",
+        api_factory=lambda: (_ for _ in ()).throw(ConnectionError("Offline W&B test")),
+    )
+    standby_app = create_app(settings=standby_cfg, primary_provider=wb_down, fallback_provider=LocalArtifactProvider(empty_export))
+    standby_client = standby_app.test_client()
+    try:
+        h = standby_client.get("/api/v1/health")
+        assert h.status_code == 200
+        assert h.get_json()["model_ready"] is False
+        assert h.get_json()["model_source"] == "degraded_unloaded"
+
+        inf_503 = standby_client.post("/api/v1/inference/drive_dusk_clear_0_test_0000", json={})
+        assert inf_503.status_code == 503
+        assert inf_503.get_json()["error"] == "model_not_ready"
+
+        # Replay sensor-status still works in standby!
+        assert standby_client.get("/api/v1/samples/drive_dusk_clear_0_test_0000/sensor-status").status_code == 200
+    finally:
+        standby_app.extensions["infera"].db_manager.dispose()
