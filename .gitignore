@@ -1,0 +1,39 @@
+# Python / Virtualenvs
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Secrets & local environment overrides
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Runtime caches & generated binary bundles
+backend/model_cache/
+backend/local_artifacts/
+model_cache/
+wandb/
+infera_work/
+checkpoints/
+
+# Frontend build / deps (for upcoming UI work)
+node_modules/
+frontend/dist/
+frontend/.vite/
+
+# Local third-party reference UI clone (not part of app deliverables)
+reference/
+
+# OS / IDE clutter
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
