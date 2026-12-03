@@ -42,6 +42,7 @@ export function SensorMonitorPage() {
   const [loadingStreams, setLoadingStreams] = useState(false);
   const [streamError, setStreamError] = useState(null);
   const [faultType, setFaultType] = useState("none");
+  const [thermalFaultType, setThermalFaultType] = useState("none");
   const [faultSeverity, setFaultSeverity] = useState(2);
 
   useEffect(() => {
@@ -83,19 +84,20 @@ export function SensorMonitorPage() {
 
   const rgbFaultPresets = presets?.corruption_presets?.rgb || [
     "blur",
-    "darkness",
-    "glare",
-    "rain_haze",
-    "sensor_dropout",
+    "noise",
+    "exposure",
+    "occlusion",
   ];
-  const thermalFaultPresets = presets?.corruption_presets?.thermal || [];
+  const thermalFaultPresets = presets?.corruption_presets?.thermal || [
+    "contrast_loss",
+    "saturation",
+    "noise",
+  ];
   const activeSensorMap = latestInference?.sensor_status || sensorStatusData?.sensor_status || {};
 
   const applyRgbFault = faultType !== "none" ? { corruptionType: faultType, severity: faultSeverity } : {};
   const applyThermalFault =
-    faultType !== "none" && thermalFaultPresets.includes(faultType)
-      ? { corruptionType: faultType, severity: faultSeverity }
-      : {};
+    thermalFaultType !== "none" ? { corruptionType: thermalFaultType, severity: faultSeverity } : {};
 
   const rgbUrl = selectedSampleId ? getSamplePreviewUrl(selectedSampleId, "rgb", applyRgbFault) : "";
   const thermalUrl = selectedSampleId ? getSamplePreviewUrl(selectedSampleId, "thermal", applyThermalFault) : "";
@@ -195,7 +197,7 @@ export function SensorMonitorPage() {
 
         <div className={styles.controlField}>
           <label className="sf-data-label" htmlFor="monitor-fault-select">
-            Visual Fault Preview
+            RGB Fault Preview
           </label>
           <select
             id="monitor-fault-select"
@@ -203,8 +205,27 @@ export function SensorMonitorPage() {
             value={faultType}
             onChange={(e) => setFaultType(e.target.value)}
           >
-            <option value="none">Clean Uncorrupted</option>
+            <option value="none">Clean RGB</option>
             {rgbFaultPresets.map((preset) => (
+              <option key={preset} value={preset}>
+                {preset}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className={styles.controlField}>
+          <label className="sf-data-label" htmlFor="monitor-thermal-fault-select">
+            Thermal Fault Preview
+          </label>
+          <select
+            id="monitor-thermal-fault-select"
+            className="sf-select"
+            value={thermalFaultType}
+            onChange={(e) => setThermalFaultType(e.target.value)}
+          >
+            <option value="none">Clean Thermal</option>
+            {thermalFaultPresets.map((preset) => (
               <option key={preset} value={preset}>
                 {preset}
               </option>
@@ -220,7 +241,7 @@ export function SensorMonitorPage() {
             id="monitor-severity-select"
             className="sf-select"
             value={faultSeverity}
-            disabled={faultType === "none"}
+            disabled={faultType === "none" && thermalFaultType === "none"}
             onChange={(e) => setFaultSeverity(Number(e.target.value))}
           >
             <option value={1}>Sev 1</option>

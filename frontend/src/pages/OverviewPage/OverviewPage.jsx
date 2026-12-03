@@ -37,6 +37,7 @@ export function OverviewPage() {
     setSelectedDriveId,
     selectedSampleId,
     setSelectedSampleId,
+    setSelectedRunId,
     sensorStatusData,
     latestInference,
     latestProvenance,
@@ -407,6 +408,7 @@ export function OverviewPage() {
                     <th>Support Tier</th>
                     <th>Uncertainty</th>
                     <th>Latency</th>
+                    <th>Audit</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -422,6 +424,16 @@ export function OverviewPage() {
                       <td className="sf-mono">{r.support_tier}</td>
                       <td className="sf-mono">{Number(r.uncertainty_score).toFixed(3)}</td>
                       <td className="sf-mono">{r.latency_ms} ms</td>
+                      <td>
+                        <Link
+                          to="/provenance"
+                          className="sf-btn-ghost"
+                          onClick={() => setSelectedRunId(r.run_id)}
+                        >
+                          <span>Audit</span>
+                          <ArrowUpRight size={13} aria-hidden="true" />
+                        </Link>
+                      </td>
                     </tr>
                   ))}
                 </tbody>

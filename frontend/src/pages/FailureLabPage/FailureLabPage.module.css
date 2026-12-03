@@ -385,6 +385,21 @@
   gap: 0.5rem;
 }
 
+.diffBadges {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.gtTag {
+  padding: 0.14rem 0.4rem;
+  border: 1px solid var(--sf-line);
+  border-radius: 0.28rem;
+  color: var(--sf-muted);
+  font-family: var(--font-mono);
+  font-size: 0.56rem;
+}
+
 .bucketCompare {
   display: flex;
   flex-wrap: wrap;

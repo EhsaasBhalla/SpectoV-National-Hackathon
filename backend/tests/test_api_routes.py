@@ -163,7 +163,10 @@ def test_http_inference_provenance_recovery_and_evaluation(tmp_path: Path, dev_b
 
         prov_resp = client.get(f"/api/v1/provenance/{run_id}")
         assert prov_resp.status_code == 200
-        assert len(prov_resp.get_json()["fields"]) == len(CLASS_NAMES)
+        prov_json = prov_resp.get_json()
+        assert len(prov_json["fields"]) == len(CLASS_NAMES)
+        assert prov_json["uncertainty_score"] is not None
+        assert prov_json["calibration_ref"] is not None
 
         # 2) Requested availability blackout -> ABSTAIN
         abs_resp = client.post(
@@ -171,7 +174,11 @@ def test_http_inference_provenance_recovery_and_evaluation(tmp_path: Path, dev_b
             json={"requested_availability_mask": {s: False for s in SENSOR_ORDER}, "compare_baseline": False},
         )
         assert abs_resp.status_code == 200
-        assert abs_resp.get_json()["decision"] == "ABSTAIN"
+        abs_data = abs_resp.get_json()
+        assert abs_data["decision"] == "ABSTAIN"
+        abs_prov = client.get(f"/api/v1/provenance/{abs_data['run_id']}")
+        assert abs_prov.status_code == 200
+        assert abs_prov.get_json()["abstain_reason"] is not None
 
         # 3) Recovery simulation + retrieval
         rec_resp = client.post(

@@ -179,9 +179,24 @@ export function ProvenancePage() {
               <span className="sf-data-label">Model Ref</span>
               <div className={styles.metaVal}>{provenanceData.model_ref || "—"}</div>
             </div>
+            {provenanceData.uncertainty_score != null ? (
+              <div>
+                <span className="sf-data-label">Scene Entropy</span>
+                <div className={styles.metaVal}>H = {Number(provenanceData.uncertainty_score).toFixed(4)}</div>
+              </div>
+            ) : null}
           </div>
         ) : null}
       </section>
+
+      {provenanceData?.abstain_reason ? (
+        <div className={styles.errorBanner} role="status">
+          <AlertTriangle size={16} aria-hidden="true" />
+          <span>
+            <strong>Abstention Reason:</strong> {provenanceData.abstain_reason}
+          </span>
+        </div>
+      ) : null}
 
       {!activeRunId ? (
         <article className={`sf-card ${styles.emptyState}`}>

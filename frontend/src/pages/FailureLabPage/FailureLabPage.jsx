@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   Activity,
@@ -77,13 +77,17 @@ export function FailureLabPage() {
   const [mode, setMode] = useState("accuracy_first");
   const [seed, setSeed] = useState(42);
   const [comparisonRun, setComparisonRun] = useState(() =>
-    latestInference?.baseline ? latestInference : null,
+    latestInference?.baseline && latestInference?.sample_id === selectedSampleId ? latestInference : null,
   );
   const [isDirty, setIsDirty] = useState(false);
+  const prevSampleIdRef = useRef(selectedSampleId);
 
   useEffect(() => {
-    setComparisonRun(null);
-    setIsDirty(false);
+    if (prevSampleIdRef.current !== selectedSampleId) {
+      prevSampleIdRef.current = selectedSampleId;
+      setComparisonRun(null);
+      setIsDirty(false);
+    }
   }, [selectedSampleId]);
 
   const corruptionCatalog = presets?.corruption_presets || {};
@@ -601,6 +605,7 @@ export function FailureLabPage() {
                     modCls?.presence_prob != null ? Math.round(Number(modCls.presence_prob) * 100) : null;
                   const pctShift = basePct != null && modPct != null ? modPct - basePct : null;
                   const shiftedBucket = baseCls && baseCls.count_bucket !== modCls.count_bucket;
+                  const gtCount = comparisonRun.ground_truth?.[cname];
 
                   return (
                     <div
@@ -610,7 +615,17 @@ export function FailureLabPage() {
                     >
                       <div className={styles.diffTop}>
                         <strong>{cname}</strong>
-                        <EvidenceBadge value={modCls.status || "ABSTAINED"} />
+                        <div className={styles.diffBadges}>
+                          {gtCount != null ? (
+                            <span
+                              className={styles.gtTag}
+                              title={comparisonRun.label_provenance || "Held-out LiDAR-annotated reference"}
+                            >
+                              Ref: {gtCount}
+                            </span>
+                          ) : null}
+                          <EvidenceBadge value={modCls.status || "ABSTAINED"} />
+                        </div>
                       </div>
 
                       <div className={styles.bucketCompare}>

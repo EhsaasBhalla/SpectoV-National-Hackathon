@@ -200,6 +200,7 @@ describe("INFERA frontend observatory, Sensor Monitor, Profiles & API integratio
     expect(screen.getByText(/72%/)).toBeInTheDocument();
     expect(screen.getByText(/Raw Inference & Provenance Payload/i)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Open 6-Stream Monitor/i })).toHaveAttribute("href", "/sensor-monitor");
+    expect(screen.getAllByRole("link", { name: /Audit/i })[0]).toHaveAttribute("href", "/provenance");
   });
 
   it("renders SensorMonitorPage with BEV LiDAR/Radar counts, IMU/GPS waveforms, and frame stepping", async () => {
@@ -222,7 +223,14 @@ describe("INFERA frontend observatory, Sensor Monitor, Profiles & API integratio
         });
       }
       if (target.endsWith("/api/v1/datasets")) return jsonOk({ dataset_profiles: ["cmht-core3", "cmht-exact6"] });
-      if (target.endsWith("/api/v1/presets")) return jsonOk({ corruption_presets: { rgb: ["blur", "darkness"] } });
+      if (target.endsWith("/api/v1/presets")) {
+        return jsonOk({
+          corruption_presets: {
+            rgb: ["blur", "noise", "exposure", "occlusion"],
+            thermal: ["contrast_loss", "saturation", "noise"],
+          },
+        });
+      }
       if (target.endsWith("/api/v1/drives")) {
         return jsonOk({ drives: [{ drive_id: "drive_dusk_clear_0", sample_count: 2 }] });
       }
@@ -314,6 +322,10 @@ describe("INFERA frontend observatory, Sensor Monitor, Profiles & API integratio
     expect(screen.getByText("0.042")).toBeInTheDocument();
     expect(screen.getByText("8.450")).toBeInTheDocument();
     expect(screen.getByText("Heading: 30°")).toBeInTheDocument();
+    expect(screen.getByLabelText("RGB Fault Preview")).toBeInTheDocument();
+    expect(screen.getByLabelText("Thermal Fault Preview")).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "contrast_loss" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "occlusion" })).toBeInTheDocument();
 
     const prevBtn = screen.getByRole("button", { name: /Previous Frame/i });
     const nextBtn = screen.getByRole("button", { name: /Next Frame/i });
@@ -465,6 +477,7 @@ describe("INFERA frontend observatory, Sensor Monitor, Profiles & API integratio
           abstain_reason: "Calibrated scene uncertainty (0.941) exceeded threshold (0.920).",
           support_tier: "partial_core",
           uncertainty_score: 0.941,
+          ground_truth: { Car: 1 },
           class_names: ["Car"],
           sensor_status: {
             rgb: { state: "MISSING", available: false, telemetry_status: "UNAVAILABLE", gate_weight: 0.0 },
@@ -538,6 +551,7 @@ describe("INFERA frontend observatory, Sensor Monitor, Profiles & API integratio
     expect(postedBody.corruption_preset.lidar).toEqual({ type: "jitter", severity: 2 });
     expect(screen.getByText(/Δ -0\.35/)).toBeInTheDocument();
     expect(screen.getByText(/Δ \+0\.20/)).toBeInTheDocument();
+    expect(screen.getByText("Ref: 1")).toBeInTheDocument();
     expect(screen.getByText(/View Provenance \(run_lab_cmp_1\)/i)).toBeInTheDocument();
   });
 
@@ -575,6 +589,8 @@ describe("INFERA frontend observatory, Sensor Monitor, Profiles & API integratio
           sample_id: "drive_dusk_clear_0_test_0000",
           model_ref: "infera-model:v1-dev",
           decision: "ESTIMATE",
+          uncertainty_score: 0.28,
+          abstain_reason: null,
           support_tier: "full_core",
           sensor_status: {
             rgb: { state: "HEALTHY", telemetry_status: "OBSERVED", delta_ms: 4.0, gate_weight: 0.42, quality: 0.94 },
@@ -620,6 +636,7 @@ describe("INFERA frontend observatory, Sensor Monitor, Profiles & API integratio
       expect(screen.getByRole("heading", { name: /Evidence Ledger \(2 Class Fields\)/i })).toBeInTheDocument();
     });
     expect(screen.getByText("SOLID = OBSERVED · DASHED = INFERRED · BROKEN = ABSTAINED / UNAVAILABLE")).toBeInTheDocument();
+    expect(screen.getByText("H = 0.2800")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Car" }));
     await waitFor(() => {
