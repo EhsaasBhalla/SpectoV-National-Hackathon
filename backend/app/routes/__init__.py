@@ -10,6 +10,7 @@ from werkzeug.exceptions import HTTPException
 
 from app.config import ConfigurationError, mask_database_url
 from app.providers.base import ArtifactRefRejectedError, ArtifactResolutionError
+from app.routes.auth_routes import auth_bp
 from app.routes.dataset_routes import dataset_bp
 from app.routes.evaluation_routes import evaluation_bp
 from app.routes.health_routes import health_bp, root_probe_bp
@@ -18,6 +19,7 @@ from app.routes.model_routes import model_bp
 from app.routes.recovery_routes import recovery_bp
 from app.routes.sample_routes import sample_bp
 from app.services.artifact_verifier import ArtifactVerificationError
+from app.services.auth_service import AuthConflictError, AuthUnauthorizedError, AuthValidationError
 from app.services.contract_validator import ContractValidationError
 from app.services.inference_service import InvalidInferenceRequestError, ModelNotReadyError
 from app.services.model_loader import ModelLoadError
@@ -31,6 +33,9 @@ logger = logging.getLogger(__name__)
 _ERROR_TABLE: Tuple[Tuple[Type[Exception], int, str], ...] = (
     (ReplayNotFoundError, 404, "not_found"),
     (ReplayAccessError, 400, "invalid_request"),
+    (AuthValidationError, 400, "validation_error"),
+    (AuthUnauthorizedError, 401, "invalid_credentials"),
+    (AuthConflictError, 409, "account_exists"),
     (InvalidInferenceRequestError, 400, "invalid_request"),
     (InvalidRecoveryRequestError, 400, "invalid_request"),
     (ConfigurationError, 400, "configuration_error"),
@@ -50,6 +55,7 @@ def register_blueprints(app: Flask) -> None:
     for bp in (
         root_probe_bp,
         health_bp,
+        auth_bp,
         dataset_bp,
         sample_bp,
         inference_bp,

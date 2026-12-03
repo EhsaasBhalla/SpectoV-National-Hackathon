@@ -4,6 +4,7 @@
  */
 
 const ADMIN_TOKEN_STORAGE_KEY = "infera_admin_token";
+const USER_TOKEN_STORAGE_KEY = "infera_user_session_token";
 const SESSION_ID_STORAGE_KEY = "infera_session_key";
 
 const rawBaseUrl =
@@ -12,13 +13,15 @@ const rawBaseUrl =
 export const API_BASE_URL = String(rawBaseUrl).replace(/\/+$/, "");
 
 let memoryAdminToken = "";
+let memoryUserToken = "";
 
 export class InferaApiError extends Error {
-  constructor(message, status = 0, code = "api_error") {
+  constructor(message, status = 0, code = "api_error", fields = null) {
     super(message);
     this.name = "InferaApiError";
     this.status = status;
     this.code = code;
+    this.fields = fields && typeof fields === "object" ? fields : null;
   }
 }
 
@@ -50,6 +53,29 @@ export function setAdminToken(token) {
   }
 }
 
+export function getSessionToken() {
+  if (memoryUserToken) return memoryUserToken;
+  try {
+    return window.sessionStorage.getItem(USER_TOKEN_STORAGE_KEY) || "";
+  } catch {
+    return "";
+  }
+}
+
+export function setSessionToken(token) {
+  const clean = String(token || "").trim();
+  memoryUserToken = clean;
+  try {
+    if (clean) {
+      window.sessionStorage.setItem(USER_TOKEN_STORAGE_KEY, clean);
+    } else {
+      window.sessionStorage.removeItem(USER_TOKEN_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage restriction cleanly
+  }
+}
+
 export function getSessionKey() {
   try {
     let existing = window.sessionStorage.getItem(SESSION_ID_STORAGE_KEY);
@@ -64,7 +90,7 @@ export function getSessionKey() {
 }
 
 export async function requestApiJson(path, options = {}) {
-  const { method = "GET", body, signal, admin = false, timeoutMs = 15000 } = options;
+  const { method = "GET", body, signal, admin = false, auth = false, timeoutMs = 15000 } = options;
 
   const controller = new AbortController();
   let timedOut = false;
@@ -85,6 +111,12 @@ export async function requestApiJson(path, options = {}) {
     const token = getAdminToken();
     if (token) {
       headers.set("X-Admin-Token", token);
+    }
+  }
+  if (auth) {
+    const userTok = getSessionToken();
+    if (userTok) {
+      headers.set("X-Session-Token", userTok);
     }
   }
 
@@ -111,7 +143,8 @@ export async function requestApiJson(path, options = {}) {
         (payload && typeof payload === "object" && (payload.detail || payload.message || payload.error)) ||
         `Service returned HTTP ${response.status}.`;
       const code = (payload && typeof payload === "object" && payload.error) || "http_error";
-      throw new InferaApiError(String(detail), response.status, String(code));
+      const fields = payload && typeof payload === "object" ? payload.fields || null : null;
+      throw new InferaApiError(String(detail), response.status, String(code), fields);
     }
 
     return payload;

@@ -449,15 +449,23 @@ export function EvaluationPage() {
                       </tr>
                     </thead>
                     <tbody>
-                      {drivesRows.map((r) => (
-                        <tr key={r.drive_id}>
-                          <td className="sf-mono">{r.drive_id}</td>
-                          <td className="sf-mono">{r.n_samples}</td>
-                          <td className="sf-mono">{_fmtNum(r.macro_f1_supported ?? r.macro_f1, 3)}</td>
-                          <td className="sf-mono">{_fmtPct(r.mean_bucket_acc)}</td>
-                          <td className="sf-mono">{_fmtNum(r.ece, 3)}</td>
+                      {drivesRows.length === 0 ? (
+                        <tr>
+                          <td colSpan={5} className="sf-mono">
+                            No drives match filter &quot;{sliceFilter}&quot;.
+                          </td>
                         </tr>
-                      ))}
+                      ) : (
+                        drivesRows.map((r) => (
+                          <tr key={r.drive_id}>
+                            <td className="sf-mono">{r.drive_id}</td>
+                            <td className="sf-mono">{r.n_samples}</td>
+                            <td className="sf-mono">{_fmtNum(r.macro_f1_supported ?? r.macro_f1, 3)}</td>
+                            <td className="sf-mono">{_fmtPct(r.mean_bucket_acc)}</td>
+                            <td className="sf-mono">{_fmtNum(r.ece, 3)}</td>
+                          </tr>
+                        ))
+                      )}
                     </tbody>
                   </table>
                 </div>
@@ -477,15 +485,23 @@ export function EvaluationPage() {
                       </tr>
                     </thead>
                     <tbody>
-                      {maskRows.map((r) => (
-                        <tr key={r.mask_name}>
-                          <td className="sf-mono">{r.mask_name}</td>
-                          <td className="sf-mono">{r.support_tier || r.mask_bits || "—"}</td>
-                          <td className="sf-mono">{r.n_samples}</td>
-                          <td className="sf-mono">{_fmtNum(r.macro_f1_supported ?? r.macro_f1, 3)}</td>
-                          <td className="sf-mono">{_fmtPct(r.abstain_rate)}</td>
+                      {maskRows.length === 0 ? (
+                        <tr>
+                          <td colSpan={5} className="sf-mono">
+                            No masks match filter &quot;{sliceFilter}&quot;.
+                          </td>
                         </tr>
-                      ))}
+                      ) : (
+                        maskRows.map((r) => (
+                          <tr key={r.mask_name}>
+                            <td className="sf-mono">{r.mask_name}</td>
+                            <td className="sf-mono">{r.support_tier || r.mask_bits || "—"}</td>
+                            <td className="sf-mono">{r.n_samples}</td>
+                            <td className="sf-mono">{_fmtNum(r.macro_f1_supported ?? r.macro_f1, 3)}</td>
+                            <td className="sf-mono">{_fmtPct(r.abstain_rate)}</td>
+                          </tr>
+                        ))
+                      )}
                     </tbody>
                   </table>
                 </div>

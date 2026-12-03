@@ -1,6 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 
-import { getAdminToken, setAdminToken as persistAdminToken } from "../api/client.js";
+import {
+  getAdminToken,
+  getSessionToken,
+  setAdminToken as persistAdminToken,
+  setSessionToken as persistSessionToken,
+} from "../api/client.js";
+import { fetchCurrentUser, loginUser, logoutUser, registerUser } from "../api/auth.js";
 import { fetchDatasets, fetchPresets } from "../api/datasets.js";
 import { fetchHealth } from "../api/health.js";
 import { fetchRunProvenance, fetchRuns, runSampleInference } from "../api/inference.js";
@@ -33,6 +39,8 @@ export function InferaProvider({ children }) {
   const [error, setError] = useState(null);
   const [actionError, setActionError] = useState(null);
   const [adminToken, setAdminTokenState] = useState(() => getAdminToken());
+  const [currentUser, setCurrentUser] = useState(null);
+  const [authChecked, setAuthChecked] = useState(false);
   const [exploredAbstain, setExploredAbstain] = useState(false);
   const [switchedDrive, setSwitchedDrive] = useState(false);
 
@@ -70,6 +78,17 @@ export function InferaProvider({ children }) {
       if (runList.length > 0) {
         setSelectedRunId((prev) => (prev && runList.some((r) => r.run_id === prev) ? prev : runList[0].run_id));
       }
+
+      if (getSessionToken()) {
+        try {
+          const meRes = await fetchCurrentUser(signal);
+          if (!signal?.aborted) setCurrentUser(meRes?.user || null);
+        } catch {
+          persistSessionToken("");
+          if (!signal?.aborted) setCurrentUser(null);
+        }
+      }
+      if (!signal?.aborted) setAuthChecked(true);
 
       if (driveList.length > 0) {
         setSelectedDriveId((prev) =>
@@ -179,6 +198,35 @@ export function InferaProvider({ children }) {
 
   const runQuickRecoveryProbe = useCallback(() => runRecoverySimulation(), [runRecoverySimulation]);
 
+  const loginAccount = useCallback(async ({ email, password }) => {
+    const res = await loginUser({ email, password });
+    if (res?.token) persistSessionToken(res.token);
+    setCurrentUser(res?.user || null);
+    setAuthChecked(true);
+    return res;
+  }, []);
+
+  const registerAccount = useCallback(async (payload) => {
+    const res = await registerUser(payload);
+    if (res?.token) persistSessionToken(res.token);
+    setCurrentUser(res?.user || null);
+    setAuthChecked(true);
+    return res;
+  }, []);
+
+  const logoutAccount = useCallback(async () => {
+    try {
+      if (getSessionToken()) {
+        await logoutUser();
+      }
+    } catch {
+      // Clear local session cleanly even if backend session already expired
+    } finally {
+      persistSessionToken("");
+      setCurrentUser(null);
+    }
+  }, []);
+
   const missions = [
     { id: "inspect", label: "Inspect live stream audit", done: Boolean(sensorStatusData), xp: 20 },
     { id: "estimate", label: "Run calibrated inference", done: Boolean(latestInference || runs.length > 0), xp: 30 },
@@ -219,6 +267,11 @@ export function InferaProvider({ children }) {
     connected: Boolean(health?.api_ready),
     adminToken,
     setAdminToken: updateAdminToken,
+    currentUser,
+    authChecked,
+    loginAccount,
+    registerAccount,
+    logoutAccount,
     refreshConnection,
     executeInference,
     runRecoverySimulation,

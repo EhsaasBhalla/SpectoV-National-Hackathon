@@ -93,3 +93,8 @@ class AuditStatus(StrEnumMixin):
     ACTIVATED = "activated"
     REJECTED = "rejected"
     DEGRADED_UNLOADED = "degraded_unloaded"
+
+
+class UserRole(StrEnumMixin):
+    OPERATOR = "operator"
+    REVIEWER = "reviewer"

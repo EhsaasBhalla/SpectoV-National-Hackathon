@@ -277,3 +277,83 @@ def test_http_admin_auth_hotswap_rollback_ratelimit_and_standby(tmp_path: Path, 
         assert standby_client.get("/api/v1/samples/drive_dusk_clear_0_test_0000/sensor-status").status_code == 200
     finally:
         standby_app.extensions["infera"].db_manager.dispose()
+
+
+def test_http_auth_register_login_validation_sessions_and_logout(tmp_path: Path, dev_bundle_dirs):
+    cfg = _make_app_settings(tmp_path, dev_bundle_dirs["export_dir"], dev_bundle_dirs["replay_dir"])
+    app = create_app(settings=cfg)
+    client = app.test_client()
+
+    try:
+        # 1) Reject malformed signup fields with structured HTTP 400 validation errors
+        bad_reg = client.post(
+            "/api/v1/auth/register",
+            json={
+                "full_name": "A",
+                "email": "not-an-email",
+                "password": "weak",
+                "confirm_password": "different",
+                "role": "superadmin",
+            },
+        )
+        assert bad_reg.status_code == 400
+        bad_body = bad_reg.get_json()
+        assert bad_body["error"] == "validation_error"
+        for field_key in ("full_name", "email", "password", "confirm_password", "role"):
+            assert field_key in bad_body["fields"]
+
+        # 2) Register a new operator cleanly (hash stored in DB, never returned in JSON)
+        ok_reg = client.post(
+            "/api/v1/auth/register",
+            json={
+                "full_name": "Ada Lovelace",
+                "email": "Ada@Infera.AI",
+                "password": "StrongPass9",
+                "confirm_password": "StrongPass9",
+                "organization": "SenseFusion QA",
+                "role": "operator",
+            },
+        )
+        assert ok_reg.status_code == 201
+        reg_data = ok_reg.get_json()
+        assert reg_data["authenticated"] is True
+        assert reg_data["user"]["email"] == "ada@infera.ai"
+        assert "password_hash" not in json.dumps(reg_data)
+        tok = reg_data["token"]
+
+        # 3) Duplicate email registration returns HTTP 409 conflict
+        dup_reg = client.post(
+            "/api/v1/auth/register",
+            json={
+                "full_name": "Duplicate Ada",
+                "email": "ada@infera.ai",
+                "password": "StrongPass9",
+                "confirm_password": "StrongPass9",
+            },
+        )
+        assert dup_reg.status_code == 409
+
+        # 4) Active DB session verified via /auth/me
+        me_ok = client.get("/api/v1/auth/me", headers={"X-Session-Token": tok})
+        assert me_ok.status_code == 200
+        assert me_ok.get_json()["user"]["full_name"] == "Ada Lovelace"
+
+        # 5) Login validation, bad password (401), valid login, and seeded demo operator login
+        bad_login = client.post("/api/v1/auth/login", json={"email": "bad-email", "password": ""})
+        assert bad_login.status_code == 400
+        assert "email" in bad_login.get_json()["fields"]
+        assert "password" in bad_login.get_json()["fields"]
+
+        wrong_pw = client.post("/api/v1/auth/login", json={"email": "ada@infera.ai", "password": "WrongPass1"})
+        assert wrong_pw.status_code == 401
+
+        demo_login = client.post("/api/v1/auth/login", json={"email": "demo@infera.ai", "password": "InferaDemo1"})
+        assert demo_login.status_code == 200
+        assert demo_login.get_json()["user"]["is_demo"] is True
+
+        # 6) Logout revokes token cleanly
+        out_resp = client.post("/api/v1/auth/logout", headers={"X-Session-Token": tok})
+        assert out_resp.status_code == 200 and out_resp.get_json()["revoked"] is True
+        assert client.get("/api/v1/auth/me", headers={"X-Session-Token": tok}).status_code == 401
+    finally:
+        app.extensions["infera"].db_manager.dispose()

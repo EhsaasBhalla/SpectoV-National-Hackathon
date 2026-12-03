@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { AlertTriangle, CheckCircle2, Layers, ShieldCheck } from "lucide-react";
+import { Link } from "react-router-dom";
+import { AlertTriangle, ArrowUpRight, CheckCircle2, Layers, ShieldCheck } from "lucide-react";
 
 import { fetchActiveModel } from "../../api/models.js";
 import { useInfera } from "../../state/InferaContext.jsx";
@@ -7,7 +8,7 @@ import { SENSOR_IDS, SENSOR_SHORT_LABELS } from "../../utils/sensorState.js";
 import styles from "./ProfilesPage.module.css";
 
 export function ProfilesPage() {
-  const { datasets, drives, health, error } = useInfera();
+  const { datasets, drives, health, error, setSelectedDriveId } = useInfera();
   const [activeModelInfo, setActiveModelInfo] = useState(null);
 
   useEffect(() => {
@@ -156,6 +157,7 @@ export function ProfilesPage() {
                   <th>Exact-6 Fraction</th>
                   <th>Recovery Clip</th>
                   <th>Per-Sensor Coverage</th>
+                  <th>Inspect</th>
                 </tr>
               </thead>
               <tbody>
@@ -181,6 +183,16 @@ export function ProfilesPage() {
                           );
                         })}
                       </div>
+                    </td>
+                    <td>
+                      <Link
+                        to="/sensor-monitor"
+                        className="sf-btn-ghost"
+                        onClick={() => setSelectedDriveId(d.drive_id)}
+                      >
+                        <span>Frames</span>
+                        <ArrowUpRight size={13} aria-hidden="true" />
+                      </Link>
                     </td>
                   </tr>
                 ))}

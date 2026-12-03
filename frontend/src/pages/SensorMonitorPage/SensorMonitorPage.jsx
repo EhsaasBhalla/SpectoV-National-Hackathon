@@ -44,6 +44,8 @@ export function SensorMonitorPage() {
   const [faultType, setFaultType] = useState("none");
   const [thermalFaultType, setThermalFaultType] = useState("none");
   const [faultSeverity, setFaultSeverity] = useState(2);
+  const [rgbFailed, setRgbFailed] = useState(false);
+  const [thermalFailed, setThermalFailed] = useState(false);
 
   useEffect(() => {
     if (!selectedSampleId) {
@@ -101,6 +103,14 @@ export function SensorMonitorPage() {
 
   const rgbUrl = selectedSampleId ? getSamplePreviewUrl(selectedSampleId, "rgb", applyRgbFault) : "";
   const thermalUrl = selectedSampleId ? getSamplePreviewUrl(selectedSampleId, "thermal", applyThermalFault) : "";
+
+  useEffect(() => {
+    setRgbFailed(false);
+  }, [rgbUrl]);
+
+  useEffect(() => {
+    setThermalFailed(false);
+  }, [thermalUrl]);
 
   const prevId = sampleDetail?.previous_sample_id || null;
   const nextId = sampleDetail?.next_sample_id || null;
@@ -266,10 +276,17 @@ export function SensorMonitorPage() {
               {faultType !== "none" ? `FAULT: ${faultType.toUpperCase()}` : activeSensorMap.rgb?.state || "LOADING"}
             </span>
           </div>
-          {rgbUrl ? (
-            <img className={styles.streamImg} src={rgbUrl} alt={`RGB camera frame for ${selectedSampleId}`} />
+          {rgbUrl && !rgbFailed ? (
+            <img
+              className={styles.streamImg}
+              src={rgbUrl}
+              alt={`RGB camera frame for ${selectedSampleId}`}
+              onError={() => setRgbFailed(true)}
+            />
           ) : (
-            <div className={styles.emptyMedia}>Waiting for sample selection...</div>
+            <div className={styles.emptyMedia}>
+              {rgbFailed ? "RGB preview unavailable for this sample." : "Waiting for sample selection..."}
+            </div>
           )}
         </article>
 
@@ -292,10 +309,17 @@ export function SensorMonitorPage() {
                 : activeSensorMap.thermal?.state || "LOADING"}
             </span>
           </div>
-          {thermalUrl ? (
-            <img className={styles.streamImg} src={thermalUrl} alt={`Thermal IR frame for ${selectedSampleId}`} />
+          {thermalUrl && !thermalFailed ? (
+            <img
+              className={styles.streamImg}
+              src={thermalUrl}
+              alt={`Thermal IR frame for ${selectedSampleId}`}
+              onError={() => setThermalFailed(true)}
+            />
           ) : (
-            <div className={styles.emptyMedia}>Waiting for sample selection...</div>
+            <div className={styles.emptyMedia}>
+              {thermalFailed ? "Thermal IR preview unavailable for this sample." : "Waiting for sample selection..."}
+            </div>
           )}
         </article>
       </section>

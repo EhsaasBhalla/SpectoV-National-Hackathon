@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   Activity,
@@ -53,6 +53,8 @@ export function OverviewPage() {
 
   const [previewBlur, setPreviewBlur] = useState(false);
   const [focusedSensor, setFocusedSensor] = useState("rgb");
+  const [rgbFailed, setRgbFailed] = useState(false);
+  const [thermalFailed, setThermalFailed] = useState(false);
 
   const dbInfo = health?.database || {};
   const activeModel = health?.active_model;
@@ -74,6 +76,14 @@ export function OverviewPage() {
     ? getSamplePreviewUrl(selectedSampleId, "rgb", previewBlur ? { corruptionType: "blur", severity: 3 } : {})
     : "";
   const thermalUrl = selectedSampleId ? getSamplePreviewUrl(selectedSampleId, "thermal") : "";
+
+  useEffect(() => {
+    setRgbFailed(false);
+  }, [rgbUrl]);
+
+  useEffect(() => {
+    setThermalFailed(false);
+  }, [thermalUrl]);
 
   return (
     <div className={`${styles.root} sf-animate-enter`}>
@@ -320,10 +330,17 @@ export function OverviewPage() {
                   {previewBlur ? "PREVIEW FAULT" : activeSensorMap.rgb?.state || "LOADING"}
                 </span>
               </figcaption>
-              {rgbUrl ? (
-                <img className={styles.streamImg} src={rgbUrl} alt={`RGB stream for ${selectedSampleId}`} />
+              {rgbUrl && !rgbFailed ? (
+                <img
+                  className={styles.streamImg}
+                  src={rgbUrl}
+                  alt={`RGB stream for ${selectedSampleId}`}
+                  onError={() => setRgbFailed(true)}
+                />
               ) : (
-                <div className={styles.emptyMedia}>Waiting for sample selection...</div>
+                <div className={styles.emptyMedia}>
+                  {rgbFailed ? "RGB preview unavailable for this sample." : "Waiting for sample selection..."}
+                </div>
               )}
             </figure>
 
@@ -334,10 +351,17 @@ export function OverviewPage() {
                   {activeSensorMap.thermal?.state || "LOADING"}
                 </span>
               </figcaption>
-              {thermalUrl ? (
-                <img className={styles.streamImg} src={thermalUrl} alt={`Thermal IR stream for ${selectedSampleId}`} />
+              {thermalUrl && !thermalFailed ? (
+                <img
+                  className={styles.streamImg}
+                  src={thermalUrl}
+                  alt={`Thermal IR stream for ${selectedSampleId}`}
+                  onError={() => setThermalFailed(true)}
+                />
               ) : (
-                <div className={styles.emptyMedia}>Waiting for sample selection...</div>
+                <div className={styles.emptyMedia}>
+                  {thermalFailed ? "Thermal preview unavailable for this sample." : "Waiting for sample selection..."}
+                </div>
               )}
             </figure>
           </div>

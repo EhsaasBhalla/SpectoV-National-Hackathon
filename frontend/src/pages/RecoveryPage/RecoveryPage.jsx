@@ -59,6 +59,7 @@ export function RecoveryPage() {
 
   const [activeStepIdx, setActiveStepIdx] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [formError, setFormError] = useState("");
 
   useEffect(() => {
     if (selectableDrives.length > 0 && !clipDriveId) {
@@ -93,17 +94,31 @@ export function RecoveryPage() {
 
   const handleRunSimulation = async (e) => {
     e.preventDefault();
-    const sStart = Math.max(0, Number(outageStart) || 0);
-    const sEnd = Math.max(sStart + 1, Number(outageEnd) || sStart + 1);
-    const boundedMax = Math.max(3, Math.min(budgetMaxSteps, Number(maxSteps) || budgetMaxSteps));
+    setFormError("");
+    const sStart = Number(outageStart);
+    const sEnd = Number(outageEnd);
+    const sMax = Number(maxSteps);
+
+    if (!Number.isInteger(sStart) || sStart < 0) {
+      setFormError("Start step must be a whole number >= 0.");
+      return;
+    }
+    if (!Number.isInteger(sEnd) || sEnd <= sStart) {
+      setFormError("End step must be greater than Start step.");
+      return;
+    }
+    if (!Number.isInteger(sMax) || sMax < 3 || sMax > budgetMaxSteps) {
+      setFormError(`Max steps must be between 3 and ${budgetMaxSteps} for this deploy profile.`);
+      return;
+    }
 
     await runRecoverySimulation({
       clip_drive_id: clipDriveId || undefined,
       faulty_sensor: faultySensor,
       fault_mode: faultMode,
       outage_start: sStart,
-      outage_end: sEnd,
-      max_steps: boundedMax,
+      outage_end: Math.min(sEnd, sMax),
+      max_steps: sMax,
     });
   };
 
@@ -135,10 +150,10 @@ export function RecoveryPage() {
         </div>
       </div>
 
-      {(error || actionError) && (
+      {(error || actionError || formError) && (
         <div className={styles.errorBanner} role="alert">
           <AlertTriangle size={16} aria-hidden="true" />
-          <span>{error || actionError}</span>
+          <span>{formError || error || actionError}</span>
         </div>
       )}
 

@@ -10,10 +10,12 @@ import {
   GitBranch,
   Home,
   Layers,
+  LogOut,
   Menu,
   RefreshCw,
   ShieldCheck,
   TrendingUp,
+  UserCheck,
   X,
 } from "lucide-react";
 
@@ -37,7 +39,17 @@ const NAV_ITEMS = [
 
 export function AppShell() {
   const [mobileOpen, setMobileOpen] = useState(false);
-  const { health, selectedDriveId, selectedSampleId, connected, loading, missions, refreshConnection } = useInfera();
+  const {
+    health,
+    selectedDriveId,
+    selectedSampleId,
+    connected,
+    loading,
+    missions,
+    currentUser,
+    logoutAccount,
+    refreshConnection,
+  } = useInfera();
 
   const activeModel = health?.active_model;
   const dbMode = health?.database?.mode || "connecting";
@@ -97,13 +109,30 @@ export function AppShell() {
               DB: <strong>{dbConnected ? dbMode : "offline"}</strong> · Profile: <strong>{profile}</strong>
             </span>
           </div>
+          {currentUser ? (
+            <div className={styles.userRow}>
+              <span className={styles.userIdentity}>
+                <UserCheck size={12} aria-hidden="true" />
+                <span>{currentUser.full_name} ({currentUser.role})</span>
+              </span>
+              <button
+                type="button"
+                className={styles.logoutBtn}
+                onClick={() => void logoutAccount()}
+                title="Revoke active session"
+              >
+                <LogOut size={11} aria-hidden="true" />
+                <span>Sign out</span>
+              </button>
+            </div>
+          ) : null}
           <div className={styles.footLinks}>
             <NavLink to="/" onClick={() => setMobileOpen(false)} className={styles.footLink}>
               <Home size={11} aria-hidden="true" />
               <span>Platform Home</span>
             </NavLink>
             <NavLink to="/login" onClick={() => setMobileOpen(false)} className={styles.footLink}>
-              <span>Demo Sign in</span>
+              <span>{currentUser ? "Account" : "Sign in / Sign up"}</span>
             </NavLink>
           </div>
         </div>

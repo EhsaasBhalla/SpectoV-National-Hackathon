@@ -6,7 +6,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { App } from "../app/App.jsx";
 import { routesConfig } from "../app/router.jsx";
-import { InferaApiError, getAdminToken, setAdminToken } from "../api/client.js";
+import {
+  InferaApiError,
+  getAdminToken,
+  getSessionToken,
+  setAdminToken,
+  setSessionToken,
+} from "../api/client.js";
 import { fetchEvaluation } from "../api/evaluation.js";
 import { activateModel } from "../api/models.js";
 import { simulateRecovery } from "../api/recovery.js";
@@ -25,6 +31,8 @@ function _walkFiles(dir) {
 describe("INFERA frontend observatory, Sensor Monitor, Profiles & API integration", () => {
   afterEach(() => {
     vi.restoreAllMocks();
+    setAdminToken("");
+    setSessionToken("");
     window.sessionStorage.clear();
   });
 
@@ -64,18 +72,162 @@ describe("INFERA frontend observatory, Sensor Monitor, Profiles & API integratio
     expect(screen.getByRole("button", { name: /Cycle simulated state of LiDAR/i })).toHaveAttribute("data-state", "missing");
   });
 
-  it("renders split-panel LoginPage without checking or persisting secrets", () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => new Response(JSON.stringify({ api_ready: false }), { status: 200 })),
-    );
+  it("renders LoginPage with full frontend/backend validation, signup, login, demo sign-in, and sign out", async () => {
+    const authCalls = [];
+    const mockFetch = vi.fn(async (url, init) => {
+      const target = String(url);
+      const method = init?.method || "GET";
+      const jsonRes = (data, status = 200) =>
+        new Response(JSON.stringify(data), {
+          status,
+          headers: { "Content-Type": "application/json" },
+        });
+
+      if (target.endsWith("/api/v1/auth/register") && method === "POST") {
+        const body = JSON.parse(init.body);
+        authCalls.push({ path: "/register", body });
+        return jsonRes(
+          {
+            authenticated: true,
+            token: "tok_signup_123",
+            user: {
+              id: "usr_1",
+              full_name: body.full_name,
+              email: body.email.toLowerCase(),
+              role: body.role,
+              organization: body.organization,
+            },
+          },
+          201,
+        );
+      }
+      if (target.endsWith("/api/v1/auth/login") && method === "POST") {
+        const body = JSON.parse(init.body);
+        authCalls.push({ path: "/login", body });
+        if (body.password === "WrongPass1") {
+          return jsonRes({ error: "invalid_credentials", detail: "Invalid email or password." }, 401);
+        }
+        return jsonRes({
+          authenticated: true,
+          token: "tok_login_456",
+          user: { id: "usr_demo", full_name: "Demo Operator", email: body.email, role: "operator" },
+        });
+      }
+      if (target.endsWith("/api/v1/auth/logout") && method === "POST") {
+        authCalls.push({ path: "/logout", tok: init?.headers?.get("X-Session-Token") });
+        return jsonRes({ status: "logged_out", revoked: true });
+      }
+      if (target.endsWith("/api/v1/health")) {
+        return jsonRes({ status: "ok", api_ready: true, model_ready: true, database: { mode: "postgres", connected: true } });
+      }
+      if (target.endsWith("/api/v1/datasets")) return jsonRes({ dataset_profiles: [] });
+      if (target.endsWith("/api/v1/presets")) return jsonRes({ corruption_presets: {} });
+      if (target.endsWith("/api/v1/drives")) return jsonRes({ drives: [] });
+      if (target.endsWith("/api/v1/models")) return jsonRes({ models: [] });
+      if (target.startsWith("/api/v1/runs")) return jsonRes({ runs: [] });
+      if (target.startsWith("/api/v1/samples?")) return jsonRes({ total: 0, samples: [] });
+      return jsonRes({});
+    });
+
+    vi.stubGlobal("fetch", mockFetch);
 
     const router = createMemoryRouter(routesConfig, { initialEntries: ["/login"] });
     render(<App router={router} />);
 
     expect(screen.getByRole("heading", { name: /Enter the observatory\./i })).toBeInTheDocument();
     expect(screen.getByText(/One core\. Changing evidence\./i)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Enter Console/i })).toBeInTheDocument();
+
+    // 1) Client-side validation catches empty/bad email before network request
+    fireEvent.change(screen.getByLabelText(/Operator Email/i), { target: { value: "invalid-email" } });
+    fireEvent.click(screen.getByRole("button", { name: /Enter Console/i }));
+    expect(screen.getByText(/Enter a valid email address/i)).toBeInTheDocument();
+    expect(authCalls).toHaveLength(0);
+
+    // 2) Wrong credentials trigger backend HTTP 401 banner cleanly
+    fireEvent.change(screen.getByLabelText(/Operator Email/i), { target: { value: "ada@infera.ai" } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "WrongPass1" } });
+    fireEvent.click(screen.getByRole("button", { name: /Enter Console/i }));
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent(/Invalid email or password/i);
+    });
+
+    // 3) Switch to Create Account -> test client validation -> submit valid signup -> signs in cleanly
+    fireEvent.click(screen.getByRole("tab", { name: "Create Account" }));
+    fireEvent.change(screen.getByLabelText(/Full Name/i), { target: { value: "A" } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "weak" } });
+    fireEvent.change(screen.getByLabelText("Confirm Password"), { target: { value: "mismatch" } });
+    fireEvent.click(screen.getByRole("button", { name: /Create Operator Account/i }));
+
+    expect(screen.getByText(/Full name must be between 2 and 80 characters/i)).toBeInTheDocument();
+    expect(screen.getByText(/Passwords do not match/i)).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/Full Name/i), { target: { value: "Ada Lovelace" } });
+    fireEvent.change(screen.getByLabelText(/Operator Email/i), { target: { value: "ada@infera.ai" } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "StrongPass9" } });
+    fireEvent.change(screen.getByLabelText("Confirm Password"), { target: { value: "StrongPass9" } });
+    fireEvent.click(screen.getByRole("button", { name: /Create Operator Account/i }));
+
+    await waitFor(() => {
+      expect(getSessionToken()).toBe("tok_signup_123");
+      expect(screen.getByText(/Signed in as/i)).toBeInTheDocument();
+      expect(screen.getByText(/Ada Lovelace/i)).toBeInTheDocument();
+    });
+
+    // 4) Sign out revokes session cleanly in backend and removes user banner
+    fireEvent.click(screen.getByRole("button", { name: /Sign Out/i }));
+    await waitFor(() => {
+      expect(getSessionToken()).toBe("");
+      expect(authCalls.some((c) => c.path === "/logout" && c.tok === "tok_signup_123")).toBe(true);
+    });
+  });
+
+  it("verifies stored session token via /api/v1/auth/me in AppShell and signs out cleanly", async () => {
+    setSessionToken("tok_persisted_789");
+    let loggedOut = false;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url, init) => {
+        const target = String(url);
+        const jsonOk = (data) =>
+          new Response(JSON.stringify(data), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          });
+        if (target.endsWith("/api/v1/auth/me")) {
+          return jsonOk({
+            authenticated: true,
+            user: { full_name: "Ada Lovelace", email: "ada@infera.ai", role: "operator" },
+          });
+        }
+        if (target.endsWith("/api/v1/auth/logout")) {
+          loggedOut = init?.headers?.get("X-Session-Token") === "tok_persisted_789";
+          return jsonOk({ status: "logged_out", revoked: true });
+        }
+        if (target.endsWith("/api/v1/health")) {
+          return jsonOk({ status: "ok", api_ready: true, model_ready: true, database: { mode: "postgres", connected: true } });
+        }
+        if (target.endsWith("/api/v1/datasets")) return jsonOk({ dataset_profiles: [] });
+        if (target.endsWith("/api/v1/presets")) return jsonOk({ corruption_presets: {} });
+        if (target.endsWith("/api/v1/drives")) return jsonOk({ drives: [] });
+        if (target.endsWith("/api/v1/models")) return jsonOk({ models: [] });
+        if (target.startsWith("/api/v1/runs")) return jsonOk({ runs: [] });
+        if (target.startsWith("/api/v1/samples?")) return jsonOk({ total: 0, samples: [] });
+        return jsonOk({});
+      }),
+    );
+
+    const router = createMemoryRouter(routesConfig, { initialEntries: ["/overview"] });
+    render(<App router={router} />);
+
+    await waitFor(() => {
+      expect(screen.getByText(/Ada Lovelace \(operator\)/i)).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Sign out/i }));
+    await waitFor(() => {
+      expect(loggedOut).toBe(true);
+      expect(getSessionToken()).toBe("");
+    });
   });
 
   it("renders Overview telemetry primitives (Constellation, IntegrityMeter, SceneStateCard, UncertaintyPanel, MissionTracker)", async () => {

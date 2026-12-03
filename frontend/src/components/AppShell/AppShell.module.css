@@ -136,6 +136,40 @@
   color: var(--sf-ink-soft);
 }
 
+.userRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  padding: 0.35rem 0.45rem;
+  border: 1px solid var(--sf-line);
+  border-radius: 0.35rem;
+  background: var(--sf-surface);
+}
+
+.userIdentity {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: var(--sf-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.logoutBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.16rem 0.38rem;
+  border: 1px solid color-mix(in oklab, var(--sf-coral) 40%, transparent);
+  border-radius: 0.28rem;
+  background: transparent;
+  color: var(--sf-coral);
+  font-size: 0.54rem;
+  cursor: pointer;
+}
+
 .footLinks {
   display: flex;
   justify-content: space-between;

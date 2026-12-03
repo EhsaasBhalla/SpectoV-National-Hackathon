@@ -103,7 +103,7 @@
   gap: 0.5rem;
 }
 
-.tokenRow .sf-input {
+.tokenRow :global(.sf-input) {
   flex: 1 1 13rem;
 }
 
@@ -137,7 +137,7 @@
   gap: 0.5rem;
 }
 
-.customForm .sf-select {
+.customForm :global(.sf-select) {
   width: auto;
   min-width: 10.5rem;
 }

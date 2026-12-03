@@ -17,6 +17,7 @@ from app.providers.base import ModelArtifactProvider
 from app.providers.local_provider import LocalArtifactProvider
 from app.providers.wandb_provider import WandbArtifactProvider
 from app.routes import register_blueprints
+from app.services.auth_service import AuthService
 from app.services.evaluation_service import EvaluationService
 from app.services.inference_service import InferenceService
 from app.services.model_manager import ModelManager
@@ -43,7 +44,7 @@ def create_app(
         app,
         resources={r"/api/*": {"origins": list(cfg.replay.cors_allowed_origins)}},
         supports_credentials=False,
-        allow_headers=["Content-Type", "Authorization", "X-Admin-Token", "X-Actor", "X-Session-Key"],
+        allow_headers=["Content-Type", "Authorization", "X-Admin-Token", "X-Actor", "X-Session-Key", "X-Session-Token"],
         methods=["GET", "POST", "OPTIONS"],
     )
 
@@ -112,6 +113,8 @@ def create_app(
         model_manager=model_manager,
     )
     rate_limiter = AdminRateLimiter(max_per_minute=cfg.auth.rate_limit_per_min)
+    auth_service = AuthService(db_manager=db_manager)
+    auth_service.ensure_demo_user()
 
     app.extensions["infera"] = ServiceContainer(
         settings=cfg,
@@ -124,6 +127,7 @@ def create_app(
         recovery_service=recovery_service,
         evaluation_service=evaluation_service,
         rate_limiter=rate_limiter,
+        auth_service=auth_service,
     )
 
     register_blueprints(app)
@@ -131,7 +135,11 @@ def create_app(
     @app.after_request
     def _security_headers(resp):
         resp.headers.setdefault("X-Content-Type-Options", "nosniff")
-        if request.path.startswith("/api/v1/admin") or request.path == "/api/v1/health":
+        if (
+            request.path.startswith("/api/v1/admin")
+            or request.path.startswith("/api/v1/auth")
+            or request.path == "/api/v1/health"
+        ):
             resp.headers["Cache-Control"] = "no-store"
         return resp
 

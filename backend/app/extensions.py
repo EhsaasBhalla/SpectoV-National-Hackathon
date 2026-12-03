@@ -10,6 +10,7 @@ from app.config import AppSettings
 from app.db.engine import DatabaseEngineManager
 from app.db.repository import RunStore
 from app.middleware.auth import AdminRateLimiter
+from app.services.auth_service import AuthService
 from app.services.evaluation_service import EvaluationService
 from app.services.inference_service import InferenceService
 from app.services.model_manager import ModelManager
@@ -30,6 +31,7 @@ class ServiceContainer:
     recovery_service: RecoveryService
     evaluation_service: EvaluationService
     rate_limiter: AdminRateLimiter
+    auth_service: AuthService
 
 
 def get_container() -> ServiceContainer:

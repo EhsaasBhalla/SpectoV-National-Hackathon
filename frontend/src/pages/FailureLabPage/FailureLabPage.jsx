@@ -80,7 +80,12 @@ export function FailureLabPage() {
     latestInference?.baseline && latestInference?.sample_id === selectedSampleId ? latestInference : null,
   );
   const [isDirty, setIsDirty] = useState(false);
+  const [thumbFailed, setThumbFailed] = useState({ rgb: false, thermal: false });
   const prevSampleIdRef = useRef(selectedSampleId);
+
+  useEffect(() => {
+    setThumbFailed({ rgb: false, thermal: false });
+  }, [selectedSampleId, corruptions, seed]);
 
   useEffect(() => {
     if (prevSampleIdRef.current !== selectedSampleId) {
@@ -366,7 +371,7 @@ export function FailureLabPage() {
             <div className={styles.previewStrip}>
               <span className="sf-data-label">Live Shard Corruption Preview</span>
               <div className={styles.previewThumbs}>
-                {rgbCorr ? (
+                {rgbCorr && !thumbFailed.rgb ? (
                   <figure className={styles.thumbBox}>
                     <figcaption>
                       RGB ({rgbCorr.type} Sev-{rgbCorr.severity})
@@ -378,10 +383,11 @@ export function FailureLabPage() {
                         seed,
                       })}
                       alt={`RGB ${rgbCorr.type} corruption preview`}
+                      onError={() => setThumbFailed((p) => ({ ...p, rgb: true }))}
                     />
                   </figure>
                 ) : null}
-                {thermalCorr ? (
+                {thermalCorr && !thumbFailed.thermal ? (
                   <figure className={styles.thumbBox}>
                     <figcaption>
                       Thermal ({thermalCorr.type} Sev-{thermalCorr.severity})
@@ -393,6 +399,7 @@ export function FailureLabPage() {
                         seed,
                       })}
                       alt={`Thermal ${thermalCorr.type} corruption preview`}
+                      onError={() => setThumbFailed((p) => ({ ...p, thermal: true }))}
                     />
                   </figure>
                 ) : null}

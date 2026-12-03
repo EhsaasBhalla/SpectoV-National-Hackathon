@@ -319,7 +319,7 @@
   font-weight: 650;
 }
 
-.sensorMini .sf-mono {
+.sensorMini :global(.sf-mono) {
   color: var(--sf-muted);
   font-size: 0.58rem;
 }

@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any, Dict, List, Optional
 
-from sqlalchemy import Enum as SAEnum, Float, ForeignKey, Index, Integer, JSON, String, Text
+from sqlalchemy import Boolean, DateTime, Enum as SAEnum, Float, ForeignKey, Index, Integer, JSON, String, Text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 from app.db.mixins import (
@@ -23,6 +24,7 @@ from infera_core.enums import (
     SensorName,
     SupportTier,
     UncertaintyBand,
+    UserRole,
 )
 
 
@@ -124,3 +126,43 @@ class ModelAuditEventRecord(Base, UUIDPrimaryKeyMixin, TimestampMixin, Serializa
     status: Mapped[AuditStatus] = mapped_column(_portable_enum(AuditStatus), index=True, nullable=False)
     source_kind: Mapped[str] = mapped_column(String(32), nullable=False, default="unknown")
     detail: Mapped[str] = mapped_column(Text, nullable=False, default="")
+
+
+class UserAccountRecord(Base, UUIDPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, SerializableMixin):
+    __tablename__ = "user_accounts"
+    __table_args__ = (
+        Index("ix_user_email_active", "email", "deleted_at"),
+    )
+
+    email: Mapped[str] = mapped_column(String(160), unique=True, index=True, nullable=False)
+    full_name: Mapped[str] = mapped_column(String(100), nullable=False)
+    organization: Mapped[str] = mapped_column(String(120), nullable=False, default="INFERA Observatory")
+    role: Mapped[UserRole] = mapped_column(_portable_enum(UserRole), nullable=False, default=UserRole.OPERATOR)
+    password_hash: Mapped[str] = mapped_column(String(256), nullable=False)
+    is_demo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    last_login_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    sessions: Mapped[List["UserSessionRecord"]] = relationship(
+        back_populates="user",
+        cascade="all, delete-orphan",
+        lazy="select",
+    )
+
+
+class UserSessionRecord(Base, UUIDPrimaryKeyMixin, TimestampMixin, SerializableMixin):
+    __tablename__ = "user_sessions"
+    __table_args__ = (
+        Index("ix_user_sessions_expires", "expires_at", "revoked_at"),
+    )
+
+    user_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("user_accounts.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    revoked_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    user: Mapped[UserAccountRecord] = relationship(back_populates="sessions")
