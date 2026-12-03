@@ -21,6 +21,7 @@ export function InferaProvider({ children }) {
 
   const [selectedDriveId, setSelectedDriveId] = useState("");
   const [selectedSampleId, setSelectedSampleId] = useState("");
+  const [selectedRunId, setSelectedRunId] = useState("");
   const [sensorStatusData, setSensorStatusData] = useState(null);
   const [latestInference, setLatestInference] = useState(null);
   const [latestProvenance, setLatestProvenance] = useState(null);
@@ -64,7 +65,11 @@ export function InferaProvider({ children }) {
       const driveList = drResp?.drives || [];
       setDrives(driveList);
       setModelsCatalog(mdlResp);
-      setRuns(runsResp?.runs || []);
+      const runList = runsResp?.runs || [];
+      setRuns(runList);
+      if (runList.length > 0) {
+        setSelectedRunId((prev) => (prev && runList.some((r) => r.run_id === prev) ? prev : runList[0].run_id));
+      }
 
       if (driveList.length > 0) {
         setSelectedDriveId((prev) =>
@@ -132,6 +137,7 @@ export function InferaProvider({ children }) {
       try {
         const res = await runSampleInference(selectedSampleId, payload);
         setLatestInference(res);
+        if (res?.run_id) setSelectedRunId(res.run_id);
         const [prov, runsRes] = await Promise.all([
           res?.run_id ? fetchRunProvenance(res.run_id) : Promise.resolve(null),
           fetchRuns({ limit: 15 }),
@@ -196,6 +202,8 @@ export function InferaProvider({ children }) {
     setSelectedDriveId: selectDrive,
     selectedSampleId,
     setSelectedSampleId,
+    selectedRunId,
+    setSelectedRunId,
     sensorStatusData,
     latestInference,
     latestProvenance,

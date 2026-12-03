@@ -398,6 +398,236 @@ describe("INFERA frontend observatory, Sensor Monitor, Profiles & API integratio
     expect(screen.getByText("cmht_core")).toBeInTheDocument();
   });
 
+  it("renders FailureLabPage with live presets, corruption controls, baseline vs modified diffs, and ABSTAIN trigger", async () => {
+    let postedBody = null;
+    const mockFetch = vi.fn(async (url, init) => {
+      const target = String(url);
+      const method = init?.method || "GET";
+      const jsonOk = (data) =>
+        new Response(JSON.stringify(data), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+
+      if (target.endsWith("/api/v1/health")) {
+        return jsonOk({
+          status: "ok",
+          api_ready: true,
+          model_ready: true,
+          database: { mode: "postgres", connected: true },
+          active_model: { model_ref: "infera-model:v1-dev" },
+        });
+      }
+      if (target.endsWith("/api/v1/datasets")) return jsonOk({ dataset_profiles: ["cmht-core3"] });
+      if (target.endsWith("/api/v1/presets")) {
+        return jsonOk({
+          sensor_order: ["rgb", "thermal", "lidar", "radar_cmht", "imu", "gps"],
+          corruption_presets: {
+            rgb: ["blur", "noise", "occlusion"],
+            thermal: ["contrast_loss"],
+            lidar: ["point_dropout", "jitter"],
+            radar_cmht: ["point_dropout"],
+            imu: ["frozen"],
+            gps: ["jump"],
+          },
+          severity_levels: [1, 2, 3],
+          quick_masks: {
+            all_six: { rgb: true, thermal: true, lidar: true, radar_cmht: true, imu: true, gps: true },
+            drop_rgb: { rgb: false, thermal: true, lidar: true, radar_cmht: true, imu: true, gps: true },
+            zero_evidence_abstain: { rgb: false, thermal: false, lidar: false, radar_cmht: false, imu: false, gps: false },
+          },
+        });
+      }
+      if (target.endsWith("/api/v1/drives")) {
+        return jsonOk({ drives: [{ drive_id: "drive_dusk_clear_0", sample_count: 1 }] });
+      }
+      if (target.endsWith("/api/v1/models")) return jsonOk({ models: [] });
+      if (target.startsWith("/api/v1/runs")) return jsonOk({ runs: [] });
+      if (target.startsWith("/api/v1/samples?")) {
+        return jsonOk({
+          total: 1,
+          samples: [{ sample_id: "drive_dusk_clear_0_test_0000", drive_id: "drive_dusk_clear_0" }],
+        });
+      }
+      if (target.includes("/sensor-status")) {
+        const ok = { state: "HEALTHY", available: true, synchrony_grade: "EXACT", telemetry_status: "OBSERVED" };
+        return jsonOk({
+          support_tier: "exact_six",
+          sensor_status: { rgb: ok, thermal: ok, lidar: ok, radar_cmht: ok, imu: ok, gps: ok },
+        });
+      }
+      if (target.includes("/api/v1/inference/") && method === "POST") {
+        postedBody = JSON.parse(init.body);
+        return jsonOk({
+          run_id: "run_lab_cmp_1",
+          sample_id: "drive_dusk_clear_0_test_0000",
+          decision: "ABSTAIN",
+          abstain_reason: "Calibrated scene uncertainty (0.941) exceeded threshold (0.920).",
+          support_tier: "partial_core",
+          uncertainty_score: 0.941,
+          class_names: ["Car"],
+          sensor_status: {
+            rgb: { state: "MISSING", available: false, telemetry_status: "UNAVAILABLE", gate_weight: 0.0 },
+            thermal: { state: "HEALTHY", available: true, telemetry_status: "OBSERVED", gate_weight: 0.45 },
+            lidar: { state: "DEGRADED", available: true, telemetry_status: "OBSERVED", gate_weight: 0.55 },
+            radar_cmht: { state: "HEALTHY", available: true, telemetry_status: "OBSERVED", gate_weight: 0.0 },
+            imu: { state: "HEALTHY", available: true, telemetry_status: "OBSERVED", gate_weight: 0.0 },
+            gps: { state: "HEALTHY", available: true, telemetry_status: "OBSERVED", gate_weight: 0.0 },
+          },
+          scene_state: {
+            Car: {
+              count_bucket: "ABSTAINED",
+              presence_prob: null,
+              bucket_probs: { "0": 0.34, "1": 0.33, "2+": 0.33 },
+              status: "ABSTAINED",
+            },
+          },
+          baseline: {
+            decision: "ESTIMATE",
+            support_tier: "exact_six",
+            uncertainty_score: 0.24,
+            sensor_status: {
+              rgb: { state: "HEALTHY", available: true, telemetry_status: "OBSERVED", gate_weight: 0.35 },
+              thermal: { state: "HEALTHY", available: true, telemetry_status: "OBSERVED", gate_weight: 0.25 },
+              lidar: { state: "HEALTHY", available: true, telemetry_status: "OBSERVED", gate_weight: 0.40 },
+              radar_cmht: { state: "HEALTHY", available: true, telemetry_status: "OBSERVED", gate_weight: 0.0 },
+              imu: { state: "HEALTHY", available: true, telemetry_status: "OBSERVED", gate_weight: 0.0 },
+              gps: { state: "HEALTHY", available: true, telemetry_status: "OBSERVED", gate_weight: 0.0 },
+            },
+            scene_state: {
+              Car: {
+                count_bucket: "1",
+                presence_prob: 0.88,
+                bucket_probs: { "0": 0.12, "1": 0.72, "2+": 0.16 },
+                status: "INFERRED",
+              },
+            },
+          },
+        });
+      }
+      if (target.includes("/api/v1/provenance/")) {
+        return jsonOk({ run_id: "run_lab_cmp_1", fields: [] });
+      }
+      return jsonOk({});
+    });
+
+    vi.stubGlobal("fetch", mockFetch);
+
+    const router = createMemoryRouter(routesConfig, { initialEntries: ["/failure-lab"] });
+    render(<App router={router} />);
+
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: /Failure Laboratory/i })).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Drop RGB" }));
+    fireEvent.change(screen.getByLabelText("Corruption", { selector: "#corr-type-lidar" }), {
+      target: { value: "jitter" },
+    });
+
+    const compareBtn = screen.getByRole("button", { name: /Run Baseline \+ Modified Inference/i });
+    await waitFor(() => expect(compareBtn).toBeEnabled());
+    fireEvent.click(compareBtn);
+
+    await waitFor(() => {
+      expect(screen.getByText(/ESTIMATE → ABSTAIN Triggered/i)).toBeInTheDocument();
+    });
+
+    expect(postedBody.compare_baseline).toBe(true);
+    expect(postedBody.requested_availability_mask.rgb).toBe(false);
+    expect(postedBody.corruption_preset.lidar).toEqual({ type: "jitter", severity: 2 });
+    expect(screen.getByText(/Δ -0\.35/)).toBeInTheDocument();
+    expect(screen.getByText(/Δ \+0\.20/)).toBeInTheDocument();
+    expect(screen.getByText(/View Provenance \(run_lab_cmp_1\)/i)).toBeInTheDocument();
+  });
+
+  it("renders ProvenancePage ledger table, solid vs dashed boundary links, and detail bucket breakdown", async () => {
+    const mockFetch = vi.fn(async (url) => {
+      const target = String(url);
+      const jsonOk = (data) =>
+        new Response(JSON.stringify(data), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+
+      if (target.endsWith("/api/v1/health")) {
+        return jsonOk({ status: "ok", api_ready: true, model_ready: true, database: { mode: "postgres", connected: true } });
+      }
+      if (target.endsWith("/api/v1/datasets")) return jsonOk({ dataset_profiles: ["cmht-core3"] });
+      if (target.endsWith("/api/v1/presets")) return jsonOk({ corruption_presets: {} });
+      if (target.endsWith("/api/v1/drives")) return jsonOk({ drives: [] });
+      if (target.endsWith("/api/v1/models")) return jsonOk({ models: [] });
+      if (target.startsWith("/api/v1/samples?")) return jsonOk({ total: 0, samples: [] });
+      if (target.startsWith("/api/v1/runs")) {
+        return jsonOk({
+          runs: [
+            {
+              run_id: "run_prov_1",
+              sample_id: "drive_dusk_clear_0_test_0000",
+              decision: "ESTIMATE",
+            },
+          ],
+        });
+      }
+      if (target.includes("/api/v1/provenance/run_prov_1")) {
+        return jsonOk({
+          run_id: "run_prov_1",
+          sample_id: "drive_dusk_clear_0_test_0000",
+          model_ref: "infera-model:v1-dev",
+          decision: "ESTIMATE",
+          support_tier: "full_core",
+          sensor_status: {
+            rgb: { state: "HEALTHY", telemetry_status: "OBSERVED", delta_ms: 4.0, gate_weight: 0.42, quality: 0.94 },
+            thermal: { state: "HEALTHY", telemetry_status: "OBSERVED", delta_ms: 6.0, gate_weight: 0.28, quality: 0.90 },
+            lidar: { state: "HEALTHY", telemetry_status: "OBSERVED", delta_ms: 2.0, gate_weight: 0.30, quality: 0.95 },
+            radar_cmht: { state: "MISSING", telemetry_status: "UNAVAILABLE", delta_ms: null, gate_weight: 0.0, quality: 0.0 },
+            imu: { state: "STALE", telemetry_status: "STALE", delta_ms: 190.0, gate_weight: 0.0, quality: 0.25 },
+            gps: { state: "MISSING", telemetry_status: "UNAVAILABLE", delta_ms: null, gate_weight: 0.0, quality: 0.0 },
+          },
+          fields: [
+            {
+              field: "Car",
+              value: "2+",
+              presence_prob: 0.91,
+              bucket_probs: { "0": 0.09, "1": 0.21, "2+": 0.70 },
+              status: "INFERRED",
+              uncertainty: "LOW",
+              uncertainty_score: 0.28,
+              sources: ["rgb", "lidar"],
+            },
+            {
+              field: "Pedestrian",
+              value: "ABSTAINED",
+              presence_prob: null,
+              bucket_probs: { "0": 0.34, "1": 0.33, "2+": 0.33 },
+              status: "ABSTAINED",
+              uncertainty: "HIGH",
+              uncertainty_score: 0.96,
+              sources: [],
+            },
+          ],
+        });
+      }
+      return jsonOk({});
+    });
+
+    vi.stubGlobal("fetch", mockFetch);
+
+    const router = createMemoryRouter(routesConfig, { initialEntries: ["/provenance"] });
+    render(<App router={router} />);
+
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: /Evidence Ledger \(2 Class Fields\)/i })).toBeInTheDocument();
+    });
+    expect(screen.getByText("SOLID = OBSERVED · DASHED = INFERRED · BROKEN = ABSTAINED / UNAVAILABLE")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Car" }));
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: /Car — Bucket 2\+/i })).toBeInTheDocument();
+    });
+    expect(screen.getByText("70%")).toBeInTheDocument();
+  });
+
   it("attaches X-Admin-Token only on admin actions and builds preview/recovery/eval calls cleanly", async () => {
     setAdminToken("ops-secret-token");
     const calls = [];

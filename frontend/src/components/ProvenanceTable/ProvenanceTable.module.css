@@ -1,0 +1,53 @@
+.empty {
+  padding: 1rem;
+  border: 1px dashed var(--sf-line-strong);
+  border-radius: 0.5rem;
+  color: var(--sf-muted);
+  font-size: 0.78rem;
+}
+
+.selectedRow td {
+  background: color-mix(in oklab, var(--sf-teal) 7%, var(--sf-surface-muted));
+}
+
+.fieldBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--sf-line-strong);
+  border-radius: 0.35rem;
+  background: var(--sf-surface-muted);
+  color: var(--sf-ink);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.fieldBtn[aria-pressed="true"],
+.fieldBtn:hover {
+  border-color: var(--sf-teal);
+  color: var(--sf-teal);
+}
+
+.sourceList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.sourceChip {
+  padding: 0.14rem 0.42rem;
+  border: 1px solid color-mix(in oklab, var(--c) 38%, transparent);
+  border-radius: 0.28rem;
+  background: color-mix(in oklab, var(--c) 11%, transparent);
+  color: var(--sf-ink);
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+}
+
+.noneText {
+  color: var(--sf-muted);
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+}

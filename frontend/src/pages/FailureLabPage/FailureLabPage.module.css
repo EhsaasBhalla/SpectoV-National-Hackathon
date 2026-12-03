@@ -1,0 +1,496 @@
+.root {
+  display: grid;
+  gap: 1.25rem;
+  min-width: 0;
+}
+
+.root > *,
+.header > *,
+.hudGrid > * {
+  min-width: 0;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.title {
+  margin: 0.4rem 0 0;
+  color: var(--sf-ink);
+  font-size: clamp(1.45rem, 2.5vw, 1.95rem);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+
+.subtitle {
+  max-width: 48rem;
+  margin: 0.45rem 0 0;
+  color: var(--sf-ink-soft);
+  font-size: 0.85rem;
+  line-height: 1.55;
+}
+
+.headerActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+.errorBanner {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.8rem 1rem;
+  border: 1px solid color-mix(in oklab, var(--sf-coral) 45%, var(--sf-line));
+  border-radius: var(--radius);
+  background: color-mix(in oklab, var(--sf-coral) 9%, var(--sf-surface-muted));
+  color: var(--sf-coral);
+  font-size: 0.78rem;
+}
+
+.controlsBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.9rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--sf-line);
+  border-radius: var(--radius);
+  background: color-mix(in oklab, var(--sf-surface-muted) 88%, transparent);
+}
+
+.controlField {
+  display: grid;
+  gap: 0.35rem;
+  flex: 1 1 13rem;
+}
+
+.controlFieldSmall {
+  display: grid;
+  gap: 0.35rem;
+  flex: 0 1 9.5rem;
+}
+
+.controlFieldSeed {
+  display: grid;
+  gap: 0.35rem;
+  flex: 0 0 6.5rem;
+}
+
+.hudGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.15fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.cardHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.85rem;
+}
+
+.cardTitle {
+  margin: 0;
+  color: var(--sf-ink);
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.cardNote {
+  margin: 0.25rem 0 0;
+  color: var(--sf-muted);
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+}
+
+.maskBlock {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.chipRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.maskChip {
+  padding: 0.38rem 0.68rem;
+  border: 1px solid var(--sf-line-strong);
+  border-radius: 0.42rem;
+  background: var(--sf-surface-muted);
+  color: var(--sf-ink-soft);
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  cursor: pointer;
+}
+
+.maskChip[aria-pressed="true"] {
+  border-color: var(--sf-teal);
+  background: color-mix(in oklab, var(--sf-teal) 14%, transparent);
+  color: var(--sf-teal);
+}
+
+.previewStrip {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 1rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--sf-line);
+}
+
+.previewThumbs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.7rem;
+}
+
+.thumbBox {
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--sf-line);
+  border-radius: 0.45rem;
+  background: var(--sf-canvas);
+}
+
+.thumbBox figcaption {
+  padding: 0.38rem 0.55rem;
+  border-bottom: 1px solid var(--sf-line);
+  background: var(--sf-surface-muted);
+  color: var(--sf-brass);
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+}
+
+.thumbBox img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+}
+
+.rackIconLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--sf-ink-soft);
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+}
+
+.sensorRack {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.rackCard {
+  display: grid;
+  gap: 0.65rem;
+  padding: 0.85rem;
+  border: 1px solid var(--sf-line);
+  border-radius: 0.55rem;
+  background: var(--sf-surface-muted);
+  transition: opacity 150ms ease, border-color 150ms ease;
+}
+
+.rackCard[data-disabled="true"] {
+  opacity: 0.62;
+  border-style: dashed;
+}
+
+.rackTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.rackNameGroup {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.dot {
+  width: 0.52rem;
+  height: 0.52rem;
+  border-radius: 999px;
+  background: var(--sensor-c);
+}
+
+.rackName {
+  color: var(--sf-ink);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.switchBtn {
+  min-width: 3.1rem;
+  padding: 0.25rem 0.55rem;
+  border: 1px solid var(--sf-teal);
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--sf-teal) 14%, transparent);
+  color: var(--sf-teal);
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.switchBtn[aria-checked="false"] {
+  border-color: var(--sf-coral);
+  background: color-mix(in oklab, var(--sf-coral) 12%, transparent);
+  color: var(--sf-coral);
+}
+
+.rackStatusRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.rackMeta {
+  color: var(--sf-muted);
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+}
+
+.presetControls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 4.6rem;
+  gap: 0.45rem;
+}
+
+.presetField,
+.sevField {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.smallLabel {
+  color: var(--sf-muted);
+  font-family: var(--font-mono);
+  font-size: 0.56rem;
+  text-transform: uppercase;
+}
+
+.staleNotice {
+  margin-bottom: 0.85rem;
+  padding: 0.6rem 0.85rem;
+  border: 1px solid color-mix(in oklab, var(--sf-brass) 45%, transparent);
+  border-radius: 0.45rem;
+  background: color-mix(in oklab, var(--sf-brass) 10%, var(--sf-surface-muted));
+  color: var(--sf-brass);
+  font-size: 0.74rem;
+}
+
+.emptyComparison {
+  padding: 1.1rem;
+  border: 1px dashed var(--sf-line-strong);
+  border-radius: 0.5rem;
+  color: var(--sf-muted);
+  font-size: 0.78rem;
+  line-height: 1.55;
+}
+
+.comparisonContent {
+  display: grid;
+  gap: 1.15rem;
+}
+
+.abstainBanner {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid color-mix(in oklab, var(--sf-coral) 50%, var(--sf-line));
+  border-radius: 0.5rem;
+  background: color-mix(in oklab, var(--sf-coral) 11%, var(--sf-surface-muted));
+  color: var(--sf-ink);
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+
+.abstainBanner svg {
+  flex: 0 0 auto;
+  margin-top: 0.1rem;
+  color: var(--sf-coral);
+}
+
+.summaryPair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: 0.8rem;
+}
+
+.summaryBox {
+  display: grid;
+  gap: 0.45rem;
+  padding: 0.8rem 0.9rem;
+  border: 1px solid var(--sf-line);
+  border-radius: 0.5rem;
+  background: var(--sf-surface-muted);
+}
+
+.summaryRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.74rem;
+  color: var(--sf-ink-soft);
+}
+
+.subHeading {
+  margin: 0 0 0.65rem;
+  color: var(--sf-ink);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.diffGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.diffCard {
+  display: grid;
+  gap: 0.55rem;
+  padding: 0.8rem;
+  border: 1px solid var(--sf-line);
+  border-radius: 0.5rem;
+  background: var(--sf-surface-muted);
+}
+
+.diffCard[data-shifted="true"] {
+  border-color: color-mix(in oklab, var(--sf-brass) 45%, var(--sf-line));
+}
+
+.diffTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.bucketCompare {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+}
+
+.baseTag {
+  color: var(--sf-muted);
+}
+
+.modTag {
+  color: var(--sf-ink);
+  font-weight: 600;
+}
+
+.shiftVal {
+  color: var(--sf-brass);
+}
+
+.miniBuckets {
+  display: grid;
+  gap: 0.32rem;
+}
+
+.miniRow {
+  display: grid;
+  grid-template-columns: 1.5rem minmax(0, 1fr) 2.4rem;
+  align-items: center;
+  gap: 0.4rem;
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+}
+
+.miniKey {
+  color: var(--sf-muted);
+}
+
+.miniTrack {
+  position: relative;
+  height: 0.36rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--sf-line) 55%, transparent);
+}
+
+.miniBaseFill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: color-mix(in oklab, var(--sf-ink-soft) 35%, transparent);
+}
+
+.miniModFill {
+  position: relative;
+  height: 100%;
+  background: var(--sf-teal);
+  transition: width 260ms var(--ease-out-expo);
+}
+
+.miniPct {
+  text-align: right;
+  color: var(--sf-ink-soft);
+}
+
+.devDrawer {
+  border: 1px solid var(--sf-line);
+  border-radius: 0.5rem;
+  background: var(--sf-surface-muted);
+}
+
+.devSummary {
+  padding: 0.65rem 0.85rem;
+  color: var(--sf-ink-soft);
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  cursor: pointer;
+}
+
+.devPre {
+  margin: 0;
+  padding: 0.75rem 0.85rem;
+  border-top: 1px solid var(--sf-line);
+  color: var(--sf-ink-soft);
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  line-height: 1.5;
+  overflow-x: auto;
+  max-height: 18rem;
+}
+
+@media (max-width: 1120px) {
+  .hudGrid {
+    grid-template-columns: 1fr;
+  }
+  .sensorRack,
+  .diffGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .sensorRack,
+  .diffGrid,
+  .previewThumbs {
+    grid-template-columns: 1fr;
+  }
+}

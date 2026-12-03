@@ -47,4 +47,4 @@ INFERA separates offline multimodal training from online failure-resilient servi
 
 - **Pure JavaScript + Vanilla CSS Modules:** Zero TypeScript, zero Tailwind CSS, zero shadcn/ui, and zero secrets in `VITE_*` variables.
 - **Obsidian Telemetry System (`styles/tokens.css`, `global.css`, `animations.css`):** Preserves semantic identity colors across all 6 streams (supporting `radar` / `radar_cmht` aliases), 8 runtime sensor states, and `prefers-reduced-motion` accessibility safeguards.
-- **Domain API Layer (`src/api/*.js`) & Shared Context (`src/state/InferaContext.jsx`):** Connects live Flask `/api/v1/*` endpoints, runtime-only `sessionStorage` admin token helpers, and Neon PostgreSQL persisted run history with a fixed-sidebar responsive `AppShell`, `OverviewPage`, `SensorMonitorPage`, and `ProfilesPage`.
+- **Domain API Layer (`src/api/*.js`) & Shared Context (`src/state/InferaContext.jsx`):** Connects live Flask `/api/v1/*` endpoints, runtime-only `sessionStorage` admin token helpers, and Neon PostgreSQL persisted run history with a fixed-sidebar responsive `AppShell`, `OverviewPage`, `SensorMonitorPage`, `ProfilesPage`, `FailureLabPage`, and `ProvenancePage`.
