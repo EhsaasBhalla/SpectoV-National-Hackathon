@@ -18,6 +18,20 @@ from infera_core.constants import (
     TAGLINE,
     canonical_sensor_name,
 )
+from infera_core.enums import (
+    AuditAction,
+    AuditStatus,
+    DecisionType,
+    DeployProfile,
+    HealthState,
+    InferenceMode,
+    ProvenanceStatus,
+    SensorName,
+    SupportTier,
+    SynchronyGrade,
+    TelemetryStatus,
+    UncertaintyBand,
+)
 from infera_core.health import (
     SensorRecoveryStateMachine,
     apply_sensor_corruption,
@@ -67,4 +81,16 @@ __all__ = [
     "build_inference_provenance",
     "classify_telemetry_status",
     "compute_support_tier",
+    "AuditAction",
+    "AuditStatus",
+    "DecisionType",
+    "DeployProfile",
+    "HealthState",
+    "InferenceMode",
+    "ProvenanceStatus",
+    "SensorName",
+    "SupportTier",
+    "SynchronyGrade",
+    "TelemetryStatus",
+    "UncertaintyBand",
 ]

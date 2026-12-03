@@ -4,15 +4,24 @@ from __future__ import annotations
 
 from dataclasses import replace
 from datetime import datetime, timezone
+import gc
+import logging
 import threading
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Union
+
+import torch
 
 from app.config import AppSettings
+from app.db.repository import RunStore
 from app.providers.base import ArtifactResolutionError, ModelArtifactProvider, ResolvedArtifact
 from app.services.artifact_verifier import ArtifactVerifier
 from app.services.contract_validator import ModelContractValidator
 from app.services.model_loader import LoadedModelBundle, ModelLoader
 from app.services.warmup_service import ModelWarmupService
+from infera_core.enums import AuditAction, AuditStatus, DeployProfile
+from infera_core.models import InferaEnsembleWrapper
+
+logger = logging.getLogger(__name__)
 
 
 class RollbackUnavailableError(RuntimeError):
@@ -34,6 +43,7 @@ class ModelManager:
         validator: Optional[ModelContractValidator] = None,
         loader: Optional[ModelLoader] = None,
         warmup: Optional[ModelWarmupService] = None,
+        run_store: Optional[RunStore] = None,
     ):
         self.settings = settings
         self.primary_provider = primary_provider
@@ -42,10 +52,18 @@ class ModelManager:
         self.validator = validator or ModelContractValidator()
         self.loader = loader or ModelLoader()
         self.warmup = warmup or ModelWarmupService()
+        self.run_store = run_store
+
+        if self.settings.budget.torch_num_threads > 0:
+            try:
+                torch.set_num_threads(self.settings.budget.torch_num_threads)
+            except RuntimeError:
+                pass
 
         self._lock = threading.RLock()
         self._active_bundle: Optional[LoadedModelBundle] = None
-        self._history: List[LoadedModelBundle] = []
+        self._history: List[Union[LoadedModelBundle, ResolvedArtifact]] = []
+        self._max_history = 3
         self._model_source: str = "degraded_unloaded"
         self._last_error: Optional[str] = None
         self._audit_log: List[Dict[str, Any]] = []
@@ -118,12 +136,13 @@ class ModelManager:
             self._model_source = "degraded_unloaded"
             self._last_error = reason
             self._record_audit(
-                action="startup_degraded",
+                action=AuditAction.STARTUP_DEGRADED.value,
                 actor="system",
                 artifact_name=self.settings.wandb.artifact_name,
                 reference=self.settings.wandb.model_ref,
                 version=None,
-                status="degraded_unloaded",
+                status=AuditStatus.DEGRADED_UNLOADED.value,
+                source_kind="degraded_unloaded",
                 detail=reason,
             )
         return None
@@ -135,12 +154,13 @@ class ModelManager:
         except Exception as exc:
             with self._lock:
                 self._record_audit(
-                    action="activate_rejected",
+                    action=AuditAction.ACTIVATE_REJECTED.value,
                     actor=actor,
                     artifact_name=artifact_name,
                     reference=reference,
                     version=None,
-                    status="rejected",
+                    status=AuditStatus.REJECTED.value,
+                    source_kind="none",
                     detail=str(exc),
                 )
             raise
@@ -150,23 +170,58 @@ class ModelManager:
         return self.activate(self.settings.wandb.artifact_name, self.settings.wandb.model_ref, actor=actor)
 
     def rollback(self, actor: str = "admin") -> LoadedModelBundle:
-        """Atomically restore the immediately preceding validated LoadedModelBundle."""
+        """
+        Restore the preceding validated model bundle.
+
+        - Under ``standard`` profile: O(1) instant atomic swap from in-memory history.
+        - Under ``render_free`` profile: clears the active bundle and runs ``gc.collect()``
+          before reloading the preceding verified artifact from disk to keep RSS bounded.
+        """
         with self._lock:
             if not self._history:
                 raise RollbackUnavailableError("No previous known-good model bundle is available for rollback.")
-            target = self._history.pop()
+            target_entry = self._history.pop()
             prev = self._active_bundle
+            prev_ref = prev.model_ref if prev else "none"
+
+            if isinstance(target_entry, LoadedModelBundle):
+                target = target_entry
+            else:
+                self._active_bundle = None
+                del prev
+                gc.collect()
+                try:
+                    self.verifier.verify(target_entry.path)
+                    self.validator.validate(target_entry.path)
+                    target = self.loader.load(target_entry)
+                    self.warmup.warmup_and_verify(target)
+                except Exception as exc:
+                    self._model_source = "degraded_unloaded"
+                    self._last_error = f"Rollback reload failed cleanly without crash: {exc}"
+                    self._record_audit(
+                        action=AuditAction.ACTIVATE_REJECTED.value,
+                        actor=actor,
+                        artifact_name=target_entry.artifact_name,
+                        reference=target_entry.reference,
+                        version=target_entry.version,
+                        status=AuditStatus.REJECTED.value,
+                        source_kind=target_entry.source_kind,
+                        detail=self._last_error,
+                    )
+                    raise
+
             self._active_bundle = target
             self._model_source = target.resolved.source_kind
             self._last_error = None
             self._record_audit(
-                action="rollback",
+                action=AuditAction.ROLLBACK.value,
                 actor=actor,
                 artifact_name=target.resolved.artifact_name,
                 reference=target.resolved.reference,
                 version=target.resolved.version,
-                status="activated",
-                detail=f"Rolled back from {prev.model_ref if prev else 'none'} to {target.model_ref}",
+                status=AuditStatus.ACTIVATED.value,
+                source_kind=target.resolved.source_kind,
+                detail=f"Rolled back from {prev_ref} to {target.model_ref}",
             )
             return target
 
@@ -222,6 +277,8 @@ class ModelManager:
             "models": enriched,
             "model_source": source,
             "can_rollback": can_rollback,
+            "deploy_profile": self.settings.budget.profile.value,
+            "rollback_mode": "in_memory" if self.settings.budget.keep_live_rollback_in_memory else "lazy_reload",
             "last_error": last_err,
         }
 
@@ -229,6 +286,14 @@ class ModelManager:
         bundle = self.get_active_bundle()
         if bundle is None:
             return None
+        is_ensemble = isinstance(bundle.model, InferaEnsembleWrapper) or (
+            bundle.model_config.get("architecture") == "InferaEnsembleWrapper"
+        )
+        runtime_note = (
+            "InferaEnsembleWrapper runs sequential member forward passes with bounded threads under render_free."
+            if (is_ensemble and self.settings.budget.profile == DeployProfile.RENDER_FREE)
+            else None
+        )
         return {
             "artifact_name": bundle.resolved.artifact_name,
             "reference": bundle.resolved.reference,
@@ -246,6 +311,8 @@ class ModelManager:
             "contract_version": bundle.model_contract.get("contract_version"),
             "preprocess_version": bundle.model_contract.get("preprocess_version"),
             "calibration_version": bundle.model_contract.get("calibration_version"),
+            "deploy_profile": self.settings.budget.profile.value,
+            "runtime_note": runtime_note,
             "evaluation_summary": bundle.metrics_summary,
         }
 
@@ -262,6 +329,14 @@ class ModelManager:
             raise ArtifactResolutionError(f"Provider verification failed for {resolved.path}")
         return self._activate_resolved(resolved, source_override=source_override, actor=actor)
 
+    def _push_history_locked(self, bundle: LoadedModelBundle) -> None:
+        entry: Union[LoadedModelBundle, ResolvedArtifact] = (
+            bundle if self.settings.budget.keep_live_rollback_in_memory else bundle.resolved
+        )
+        self._history.append(entry)
+        if len(self._history) > self._max_history:
+            self._history.pop(0)
+
     def _activate_resolved(
         self,
         resolved: ResolvedArtifact,
@@ -275,21 +350,33 @@ class ModelManager:
         candidate = self.loader.load(resolved)
         self.warmup.warmup_and_verify(candidate)
 
+        is_ensemble = isinstance(candidate.model, InferaEnsembleWrapper) or (
+            candidate.model_config.get("architecture") == "InferaEnsembleWrapper"
+        )
+        detail = f"Activated {candidate.model_ref} ({resolved.source_kind})"
+        if is_ensemble and self.settings.budget.profile == DeployProfile.RENDER_FREE:
+            detail += " | render_free sequential ensemble guard active"
+
         with self._lock:
-            if self._active_bundle is not None:
-                self._history.append(self._active_bundle)
+            prev_bundle = self._active_bundle
+            if prev_bundle is not None:
+                self._push_history_locked(prev_bundle)
             self._active_bundle = candidate
             self._model_source = resolved.source_kind
             self._last_error = None
             self._record_audit(
-                action="activate",
+                action=AuditAction.ACTIVATE.value,
                 actor=actor,
                 artifact_name=resolved.artifact_name,
                 reference=resolved.reference,
                 version=resolved.version,
-                status="activated",
-                detail=f"Activated {candidate.model_ref} ({resolved.source_kind})",
+                status=AuditStatus.ACTIVATED.value,
+                source_kind=resolved.source_kind,
+                detail=detail,
             )
+            if not self.settings.budget.keep_live_rollback_in_memory and prev_bundle is not None:
+                del prev_bundle
+                gc.collect()
             return candidate
 
     def _record_audit(
@@ -301,8 +388,9 @@ class ModelManager:
         version: Optional[str],
         status: str,
         detail: str,
+        source_kind: str = "unknown",
     ) -> None:
-        self._audit_log.append({
+        event = {
             "timestamp_utc": datetime.now(timezone.utc).isoformat(),
             "action": action,
             "actor": actor,
@@ -310,5 +398,14 @@ class ModelManager:
             "reference": reference,
             "version": version,
             "status": status,
+            "source_kind": source_kind,
             "detail": detail,
-        })
+        }
+        self._audit_log.append(event)
+        if len(self._audit_log) > 500:
+            self._audit_log = self._audit_log[-500:]
+        if self.run_store is not None:
+            try:
+                self.run_store.record_model_audit(event)
+            except Exception as exc:  # pragma: no cover - defensive DB isolation
+                logger.warning("Failed persisting model audit event to RunStore: %s", exc)

@@ -44,6 +44,15 @@ def write_json(data: Any, path: Path) -> None:
     path.write_text(json.dumps(data, indent=2, sort_keys=True), encoding="utf-8")
 
 
+def _apply_dev_prior(net: InferaMultiModalNet) -> None:
+    """Seed realistic non-uniform final-layer biases so dev bundles emit ESTIMATE on valid inputs while still abstaining on zero evidence."""
+    with torch.no_grad():
+        b = net.fusion_head[-1].bias.view(len(CLASS_NAMES), len(COUNT_BUCKETS))
+        b.zero_()
+        b[0].copy_(torch.tensor([-0.8, 2.2, -0.8], dtype=torch.float32))
+        b[1:].copy_(torch.tensor([1.9, -0.7, -0.9], dtype=torch.float32))
+
+
 def build_dev_bundle(
     output_root: Path,
     version_tag: str = "v1-dev",
@@ -70,6 +79,8 @@ def build_dev_bundle(
     if ensemble:
         m1 = InferaMultiModalNet(emb_dim=64, fusion_mode="gated", use_pretrained_rgb=False, rgb_backbone="compact_cnn", thermal_backbone="compact_cnn")
         m2 = InferaMultiModalNet(emb_dim=64, fusion_mode="attention", use_pretrained_rgb=False, rgb_backbone="mini_resnet", thermal_backbone="mini_resnet_1ch")
+        _apply_dev_prior(m1)
+        _apply_dev_prior(m2)
         torch.save({"m1": m1.state_dict(), "m2": m2.state_dict()}, export_dir / "model_state.pt")
         model_cfg: Dict[str, Any] = {
             "architecture": "InferaEnsembleWrapper",
@@ -86,6 +97,7 @@ def build_dev_bundle(
         }
     else:
         net = InferaMultiModalNet(emb_dim=64, fusion_mode="gated", use_pretrained_rgb=False, rgb_backbone="compact_cnn", thermal_backbone="compact_cnn")
+        _apply_dev_prior(net)
         torch.save(net.state_dict(), export_dir / "model_state.pt")
         model_cfg = {
             "architecture": "InferaMultiModalNet",
@@ -200,8 +212,8 @@ def build_dev_bundle(
     write_json(manifest, export_dir / "artifact_manifest.json")
 
     rep_entries = []
-    for drv, is_e6 in [("drive_dusk_clear_0", True), ("drive_night_rain_2", False)]:
-        for i in range(6):
+    for drv, is_e6, count in [("drive_dusk_clear_0", True, 6), ("drive_night_rain_2", False, 12)]:
+        for i in range(count):
             sid = f"{drv}_test_{i:04d}"
             rgb = rng.integers(35, 220, size=(3, img_sz, img_sz), dtype=np.uint8)
             rgb[:, 12:44, 18:46] = np.clip(rgb[:, 12:44, 18:46].astype(np.int32) + 35, 0, 255).astype(np.uint8)
@@ -244,6 +256,38 @@ def build_dev_bundle(
             })
 
     write_json(metrics_summary, eval_dir / "metrics.json")
+    write_json(calibration, eval_dir / "calibration.json")
+    write_json(
+        {"n_samples": 6, "macro_f1_supported_classes": 0.81, "mean_bucket_acc": 0.87, "ece": 0.07, "within_drive_warning": "Reported strictly as within-drive subset."},
+        eval_dir / "exact6_metrics.json",
+    )
+    write_json(
+        {"missing_detected_rate": 1.0, "degraded_detected_rate": 1.0, "recovery_k_required": 4, "degraded_enter_windows_n": 3},
+        eval_dir / "sensor_health_eval.json",
+    )
+    write_json(
+        {"zero_evidence_abstain_rate": 1.0, "synthetic_freeze_detected": True, "blur_precision": 0.96},
+        eval_dir / "validation_stress_tests.json",
+    )
+    write_json(
+        {"fusion_vs_rgb_only_f1_gain": 0.14, "fusion_vs_lidar_only_f1_gain": 0.05, "missing_lidar_macro_f1": 0.64},
+        eval_dir / "counterfactual_utility.json",
+    )
+    (eval_dir / "per_drive_metrics.csv").write_text(
+        "drive_id,split,n_samples,macro_f1,mean_bucket_acc,ece,exact_six_fraction\n"
+        "drive_dusk_clear_0,test,6,0.79,0.85,0.07,1.0\n"
+        "drive_night_rain_2,test,12,0.71,0.80,0.09,0.0\n",
+        encoding="utf-8",
+    )
+    (eval_dir / "per_mask_metrics.csv").write_text(
+        "mask_name,support_tier,n_samples,macro_f1,mean_bucket_acc,ece,abstain_rate\n"
+        "all_core,full_core,18,0.78,0.84,0.08,0.04\n"
+        "one_core_missing,partial_core,18,0.69,0.77,0.11,0.12\n"
+        "two_core_missing,partial_core,18,0.56,0.68,0.14,0.28\n"
+        "exact_six,exact_six,6,0.81,0.87,0.07,0.02\n"
+        "missing_lidar,partial_core,18,0.64,0.73,0.12,0.18\n",
+        encoding="utf-8",
+    )
     write_json({"contract_version": MODEL_CONTRACT_VERSION, "image_dtype": "uint8_0_255", "normalization_applied": False, "samples": rep_entries}, replay_dir / "replay_index.json")
     return {"export_dir": export_dir, "replay_dir": replay_dir}
 

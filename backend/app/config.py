@@ -1,11 +1,14 @@
-"""Validated environment configuration for INFERA backend (never exposes secrets)."""
+"""Validated environment configuration and standard/render_free deploy profile switch."""
 
 from __future__ import annotations
 
 import os
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Tuple
+
+from infera_core.enums import DeployProfile
 
 try:
     from dotenv import load_dotenv
@@ -28,6 +31,99 @@ def _parse_csv(raw: str | None, default: Tuple[str, ...]) -> Tuple[str, ...]:
         return default
     items = tuple(p.strip() for p in raw.split(",") if p.strip())
     return items or default
+
+
+def normalize_database_url(raw_url: str) -> str:
+    """Normalize Heroku/Neon postgres:// scheme into SQLAlchemy postgresql+psycopg2:// cleanly."""
+    url = raw_url.strip()
+    if url.startswith("postgres://"):
+        return "postgresql://" + url[len("postgres://"):]
+    return url
+
+
+def mask_database_url(url: str) -> str:
+    """Redact credentials before logging or returning database health info."""
+    return re.sub(r":([^:@/\s]+)@", ":***@", url)
+
+
+@dataclass(frozen=True)
+class ProfileBudget:
+    """Runtime resource bounds determined cleanly by INFERA_DEPLOY_PROFILE."""
+
+    profile: DeployProfile
+    keep_live_rollback_in_memory: bool
+    torch_num_threads: int
+    replay_shard_lru_max: int
+    preview_lru_max: int
+    session_health_lru_max: int
+    max_recovery_steps: int
+    db_pool_size: int
+    db_max_overflow: int
+    run_retention_limit: int
+
+    @classmethod
+    def for_profile(cls, profile: DeployProfile) -> "ProfileBudget":
+        if profile == DeployProfile.RENDER_FREE:
+            return cls(
+                profile=profile,
+                keep_live_rollback_in_memory=False,
+                torch_num_threads=1,
+                replay_shard_lru_max=8,
+                preview_lru_max=16,
+                session_health_lru_max=32,
+                max_recovery_steps=10,
+                db_pool_size=2,
+                db_max_overflow=2,
+                run_retention_limit=100,
+            )
+        return cls(
+            profile=DeployProfile.STANDARD,
+            keep_live_rollback_in_memory=True,
+            torch_num_threads=0,
+            replay_shard_lru_max=64,
+            preview_lru_max=128,
+            session_health_lru_max=256,
+            max_recovery_steps=30,
+            db_pool_size=5,
+            db_max_overflow=10,
+            run_retention_limit=500,
+        )
+
+    def to_public_dict(self) -> dict:
+        return {
+            "deploy_profile": self.profile.value,
+            "keep_live_rollback_in_memory": self.keep_live_rollback_in_memory,
+            "torch_num_threads": self.torch_num_threads,
+            "replay_shard_lru_max": self.replay_shard_lru_max,
+            "preview_lru_max": self.preview_lru_max,
+            "max_recovery_steps": self.max_recovery_steps,
+            "db_pool_size": self.db_pool_size,
+            "run_retention_limit": self.run_retention_limit,
+        }
+
+
+@dataclass(frozen=True)
+class DatabaseSettings:
+    url: str = field(repr=False)
+    fallback_to_sqlite: bool
+    fallback_sqlite_path: Path
+    pool_pre_ping: bool = True
+    pool_recycle: int = 300
+    connect_timeout: int = 10
+
+    def validate(self) -> None:
+        if not self.url:
+            raise ConfigurationError("DATABASE_URL must not be empty.")
+
+    def to_public_dict(self) -> dict:
+        scheme = self.url.split(":", 1)[0] if ":" in self.url else "unknown"
+        return {
+            "dialect": scheme,
+            "target_masked": mask_database_url(self.url),
+            "fallback_to_sqlite": self.fallback_to_sqlite,
+            "pool_pre_ping": self.pool_pre_ping,
+            "pool_recycle": self.pool_recycle,
+        }
 
 
 @dataclass(frozen=True)
@@ -108,10 +204,13 @@ class AppSettings:
     wandb: WandbSettings
     auth: AuthSettings
     replay: ReplaySettings
+    database: DatabaseSettings
+    budget: ProfileBudget
 
     def validate(self) -> None:
         self.wandb.validate()
         self.auth.validate()
+        self.database.validate()
 
 
 def load_settings(backend_root: Path | None = None, load_env_file: bool = True) -> AppSettings:
@@ -122,13 +221,34 @@ def load_settings(backend_root: Path | None = None, load_env_file: bool = True) 
         if env_path.exists():
             load_dotenv(dotenv_path=env_path, override=False)
 
+    raw_profile = (os.getenv("INFERA_DEPLOY_PROFILE") or DeployProfile.STANDARD.value).strip().lower()
+    try:
+        profile = DeployProfile(raw_profile)
+    except ValueError as exc:
+        raise ConfigurationError(
+            f"Invalid INFERA_DEPLOY_PROFILE '{raw_profile}'; expected 'standard' or 'render_free'."
+        ) from exc
+    budget = ProfileBudget.for_profile(profile)
+
     cache_raw = os.getenv("MODEL_LOCAL_CACHE", "./model_cache")
     local_raw = os.getenv("LOCAL_ARTIFACT_DIR", "./local_artifacts/model_export")
     replay_raw = os.getenv("REPLAY_BUNDLE_DIR", "./local_artifacts/replay_bundle")
+    db_sqlite_raw = os.getenv("DB_FALLBACK_SQLITE_PATH", "./local_artifacts/infera_state.db")
 
     def _resolve(p_str: str) -> Path:
         p = Path(p_str)
         return p if p.is_absolute() else (root / p).resolve()
+
+    fallback_sqlite = _resolve(db_sqlite_raw)
+    default_db_url = f"sqlite:///{fallback_sqlite.as_posix()}"
+    raw_db_url = os.getenv("DATABASE_URL")
+    db_url = normalize_database_url(raw_db_url) if (raw_db_url and raw_db_url.strip()) else default_db_url
+
+    db_cfg = DatabaseSettings(
+        url=db_url,
+        fallback_to_sqlite=_parse_bool(os.getenv("DB_FALLBACK_TO_SQLITE"), True),
+        fallback_sqlite_path=fallback_sqlite,
+    )
 
     wandb_cfg = WandbSettings(
         enabled=_parse_bool(os.getenv("WANDB_ENABLED"), False),
@@ -162,6 +282,6 @@ def load_settings(backend_root: Path | None = None, load_env_file: bool = True) 
         ),
     )
 
-    settings = AppSettings(wandb=wandb_cfg, auth=auth_cfg, replay=replay_cfg)
+    settings = AppSettings(wandb=wandb_cfg, auth=auth_cfg, replay=replay_cfg, database=db_cfg, budget=budget)
     settings.validate()
     return settings

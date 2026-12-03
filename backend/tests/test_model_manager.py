@@ -10,7 +10,9 @@ from pathlib import Path
 
 import pytest
 
-from app.config import AppSettings, AuthSettings, ReplaySettings, WandbSettings
+from app.config import AppSettings, AuthSettings, DatabaseSettings, ProfileBudget, ReplaySettings, WandbSettings
+from app.db.engine import DatabaseEngineManager
+from app.db.repository import RunStore
 from app.providers.base import ArtifactRefRejectedError, ArtifactResolutionError
 from app.providers.local_provider import LocalArtifactProvider
 from app.providers.wandb_provider import WandbArtifactProvider
@@ -18,6 +20,7 @@ from app.services.artifact_verifier import ArtifactVerificationError
 from app.services.contract_validator import ContractValidationError
 from app.services.model_manager import ModelManager, RollbackUnavailableError
 from app.services.warmup_service import WarmupError
+from infera_core.enums import DeployProfile
 from scripts.make_dev_bundle import build_dev_bundle
 
 
@@ -30,6 +33,7 @@ def _make_settings(
     fallback_enabled: bool = True,
     model_ref: str = "candidate",
     api_key: str | None = None,
+    deploy_profile: DeployProfile = DeployProfile.STANDARD,
 ) -> AppSettings:
     w_cfg = WandbSettings(
         enabled=wandb_enabled,
@@ -47,7 +51,13 @@ def _make_settings(
     )
     a_cfg = AuthSettings(mode="token", admin_token="super-secret-admin-token-1234", rate_limit_per_min=30)
     r_cfg = ReplaySettings(replay_bundle_dir=tmp_path / "replay_bundle", cors_allowed_origins=("http://localhost:5173",))
-    s = AppSettings(wandb=w_cfg, auth=a_cfg, replay=r_cfg)
+    d_cfg = DatabaseSettings(
+        url=f"sqlite:///{(tmp_path / 'infera_state.db').as_posix()}",
+        fallback_to_sqlite=True,
+        fallback_sqlite_path=tmp_path / "fallback_state.db",
+    )
+    budget = ProfileBudget.for_profile(deploy_profile)
+    s = AppSettings(wandb=w_cfg, auth=a_cfg, replay=r_cfg, database=d_cfg, budget=budget)
     s.validate()
     return s
 
@@ -256,3 +266,43 @@ def test_11_and_12_no_secret_exposure_and_audit_trail(tmp_path: Path, versioned_
     assert "dummy_test_api_credential_must_never_leak" not in catalog_dump
     assert "super-secret-admin-token-1234" not in catalog_dump
     assert any(a["status"] == "rejected" for a in mgr.get_audit_log())
+
+
+def test_13_render_free_rollback_and_run_store_audit(tmp_path: Path, versioned_catalog: Path):
+    import torch
+    from app.providers.base import ResolvedArtifact
+
+    settings = _make_settings(
+        tmp_path,
+        versioned_catalog,
+        model_ref="candidate",
+        deploy_profile=DeployProfile.RENDER_FREE,
+    )
+    db_mgr = DatabaseEngineManager(settings.database, settings.budget)
+    db_mgr.initialize()
+    store = RunStore(db_mgr, retention_limit=settings.budget.run_retention_limit)
+
+    provider = LocalArtifactProvider(versioned_catalog)
+    mgr = ModelManager(settings=settings, primary_provider=provider, run_store=store)
+    b1 = mgr.initialize()
+    assert b1 is not None and b1.resolved.version == "v1"
+    assert torch.get_num_threads() == 1
+
+    b2 = mgr.activate("infera-model", "production", actor="render_ops")
+    assert b2.resolved.version == "v2"
+    assert len(mgr._history) == 1
+    assert isinstance(mgr._history[0], ResolvedArtifact)
+
+    listing = mgr.list_models()
+    assert listing["deploy_profile"] == "render_free"
+    assert listing["rollback_mode"] == "lazy_reload"
+    assert listing["active_model"]["runtime_note"] is not None
+
+    b_back = mgr.rollback(actor="render_ops")
+    assert b_back.resolved.version == "v1"
+    assert b_back is not b1  # Reloaded cleanly instead of pin-retaining heavyweight weights
+
+    persisted_audit = store.list_model_audit(limit=10)
+    actions = {ev["action"] for ev in persisted_audit}
+    assert {"activate", "rollback"}.issubset(actions)
+    assert all(ev["source_kind"] for ev in persisted_audit)
