@@ -28,6 +28,23 @@ def _is_frozen_tensor(cur_arr: np.ndarray, prev_arr: Optional[np.ndarray], tol: 
     return float(np.max(np.abs(cur_arr[fin] - prev_arr[fin]))) < tol
 
 
+def _assess_ego_motion(sample_tensors: Dict[str, Any]) -> str:
+    """Infer coarse ego vehicle motion from raw GPS speed / IMU spread cleanly before normalization."""
+    try:
+        gps = sample_tensors.get("gps_vec")
+        if gps is not None and len(gps) >= 3 and np.isfinite(gps[2]):
+            if abs(float(gps[2])) > 0.3:
+                return "ego_moving"
+        imu = sample_tensors.get("imu_seq")
+        if imu is not None and np.isfinite(imu).all() and len(imu) >= 2:
+            if float(imu.std(axis=0).max()) > 0.08:
+                return "ego_moving"
+            return "ego_stationary"
+    except Exception:
+        return "unknown"
+    return "unknown"
+
+
 def compute_sensor_health_and_quality(
     sample_tensors: Dict[str, Any],
     elig_row: Dict[str, Any],
@@ -46,6 +63,7 @@ def compute_sensor_health_and_quality(
     min_lap_var = float(health_cfg.get("min_laplacian_var", 8.0))
     min_pt_ratio = float(health_cfg.get("min_point_count_ratio", 0.15))
     deg_enter_q = float(health_cfg.get("degraded_enter_quality", 0.45))
+    motion_context = _assess_ego_motion(sample_tensors)
 
     for s in SENSOR_ORDER:
         sync_grade = str(elig_row.get(f"{s}_sync_grade", "MISSING")).upper()
@@ -183,6 +201,8 @@ def compute_sensor_health_and_quality(
             avail = True
             fault_reason = "ok"
 
+        is_freeze = bool(malformed_reason in ("frozen_frame", "frozen_scan", "frozen_imu"))
+        cross_modal_contradiction = bool(is_freeze and motion_context == "ego_moving")
         hfeats = np.array([quality, min(delta_ms / 100.0, 5.0), finite_frac, extra_stat], dtype=np.float32)
         out[s] = {
             "state": state,
@@ -191,6 +211,8 @@ def compute_sensor_health_and_quality(
             "delta_ms": delta_ms,
             "quality": round(quality, 4),
             "reason": fault_reason,
+            "motion_context": motion_context,
+            "cross_modal_contradiction": cross_modal_contradiction,
             "health_feats": hfeats,
         }
     return out

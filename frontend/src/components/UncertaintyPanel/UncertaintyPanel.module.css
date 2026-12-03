@@ -114,6 +114,16 @@
   background: var(--sf-coral);
 }
 
+.decompStrip {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+  padding: 0.58rem 0.72rem;
+  border: 1px solid var(--sf-line);
+  border-radius: 0.42rem;
+  background: color-mix(in oklab, var(--sf-surface) 75%, transparent);
+}
+
 .metaGrid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -130,7 +140,8 @@
 }
 
 @media (max-width: 640px) {
-  .metaGrid {
+  .metaGrid,
+  .decompStrip {
     grid-template-columns: 1fr;
   }
 }

@@ -138,6 +138,7 @@ class RunStore:
         self,
         drive_id: Optional[str] = None,
         sample_id: Optional[str] = None,
+        decision: Optional[str] = None,
         limit: int = 50,
         offset: int = 0,
     ) -> List[Dict[str, Any]]:
@@ -147,6 +148,12 @@ class RunStore:
             stmt = stmt.where(InferenceRunRecord.drive_id == drive_id)
         if sample_id:
             stmt = stmt.where(InferenceRunRecord.sample_id == sample_id)
+        if decision:
+            try:
+                dec_enum = DecisionType(str(decision).strip().upper())
+                stmt = stmt.where(InferenceRunRecord.decision == dec_enum)
+            except ValueError:
+                return []
         stmt = stmt.order_by(desc(InferenceRunRecord.created_at)).limit(min(limit, 200)).offset(max(offset, 0))
         with self.db.session() as sess:
             rows = sess.scalars(stmt).all()

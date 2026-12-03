@@ -58,6 +58,7 @@ def build_inference_provenance(
     alphas: np.ndarray,
     sensor_health: Dict[str, Dict[str, Any]],
     abstain_threshold: float,
+    branch_disagreements: Optional[Dict[str, Optional[float]]] = None,
 ) -> Tuple[str, Optional[str], str, Dict[str, Dict[str, Any]], Dict[str, Dict[str, Any]]]:
     """
     Construct strict OBSERVED vs. INFERRED vs. ABSTAINED output structures.
@@ -98,7 +99,9 @@ def build_inference_provenance(
             "delta_ms": h.get("delta_ms"),
             "quality": round(float(h.get("quality", 0.0)), 4),
             "reason": str(h.get("reason", "unknown")),
+            "cross_modal_contradiction": bool(h.get("cross_modal_contradiction", False)),
             "gate_weight": gate_w if has_evidence and avail else 0.0,
+            "branch_disagreement": branch_disagreements.get(s) if branch_disagreements else None,
             "telemetry_status": t_status,
         }
         if avail and gate_w > 0.0:

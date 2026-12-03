@@ -1191,4 +1191,107 @@ describe("INFERA frontend observatory, Sensor Monitor, Profiles & API integratio
     expect(screen.getByText(/API Key Configured: true/i)).toBeInTheDocument();
     expect(screen.getByText("Fallback active")).toBeInTheDocument();
   });
+
+  it("supports Champion vs Challenger comparison, Policy Tuner, Subset BOM Frontier, and Export Audit Packet", async () => {
+    const createObjectUrlSpy = vi.fn(() => "blob:infera-audit");
+    const revokeObjectUrlSpy = vi.fn();
+    vi.stubGlobal("URL", { ...URL, createObjectURL: createObjectUrlSpy, revokeObjectURL: revokeObjectUrlSpy });
+
+    const mockFetch = vi.fn(async (url, init) => {
+      const target = String(url);
+      const method = init?.method || "GET";
+      const jsonOk = (data) =>
+        new Response(JSON.stringify(data), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+
+      if (target.endsWith("/api/v1/health")) {
+        return jsonOk({
+          status: "ok",
+          api_ready: true,
+          model_ready: true,
+          wandb: { allowed_refs: ["production", "candidate"] },
+          auth: { mode: "local_dev" },
+          active_model: { artifact_name: "infera-model", model_ref: "infera-model:production" },
+        });
+      }
+      if (target.endsWith("/api/v1/datasets")) return jsonOk({ dataset_profiles: [] });
+      if (target.endsWith("/api/v1/presets")) return jsonOk({ corruption_presets: {} });
+      if (target.endsWith("/api/v1/drives")) return jsonOk({ drives: [{ drive_id: "d1", sample_count: 2 }] });
+      if (target.startsWith("/api/v1/samples?")) return jsonOk({ samples: [{ sample_id: "s1" }] });
+      if (target.endsWith("/api/v1/samples/s1/sensor-status")) return jsonOk({ sensor_status: {} });
+      if (target.endsWith("/api/v1/models")) return jsonOk({ models: [], can_rollback: false });
+      if (target.endsWith("/api/v1/models/active")) {
+        return jsonOk({ ready: true, model_source: "local", active_model: { artifact_name: "infera-model", model_ref: "infera-model:production" } });
+      }
+      if (target.startsWith("/api/v1/models/audit")) return jsonOk({ events: [] });
+      if (target.endsWith("/api/v1/models/compare") && method === "POST") {
+        return jsonOk({
+          sample_id: "s1",
+          active: { model_ref: "infera-model:production", decision: "ESTIMATE", uncertainty_score: 0.31, latency_ms: 14.2 },
+          challenger: { model_ref: "infera-model:candidate", decision: "ESTIMATE", uncertainty_score: 0.25, latency_ms: 12.8 },
+          deltas: {
+            uncertainty_delta: -0.06,
+            latency_delta_ms: -1.4,
+            decision_changed: false,
+            gate_deltas: { rgb: 0.05, thermal: -0.02, lidar: -0.03, radar_cmht: 0, imu: 0, gps: 0 },
+          },
+        });
+      }
+      if (target.endsWith("/api/v1/evaluation")) {
+        return jsonOk({
+          metrics: { macro_f1_supported_classes: 0.74, coverage: 0.92, abstain_rate: 0.08 },
+          calibration: {
+            risk_coverage_curve: [
+              { uncertainty_threshold: 0.65, coverage: 0.78, selective_bucket_acc: 0.91 },
+              { uncertainty_threshold: 0.92, coverage: 0.95, selective_bucket_acc: 0.81 },
+            ],
+          },
+          subset_frontier: {
+            subsets: [
+              { mask_name: "exact_six", mask_bits: "111111", candidate_masks: ["111111"], bom_mode: "exact", macro_f1: 0.81, abstain_rate: 0.02 },
+              { mask_name: "core3_only", mask_bits: "111000", candidate_masks: ["111000"], bom_mode: "exact", macro_f1: 0.71, abstain_rate: 0.06 },
+              { mask_name: "one_core_missing", mask_bits: "", candidate_masks: ["011000", "101000", "110000"], bom_mode: "range", macro_f1: 0.69, abstain_rate: 0.12 },
+            ],
+          },
+          default_policy_preview: { threshold: 0.92, coverage: 0.95, abstain_rate: 0.05, selective_bucket_acc: 0.81, risk_profile_label: "Permissive", note: "Held-out slice" },
+        });
+      }
+      if (target.endsWith("/api/v1/evaluation/policy-preview") && method === "POST") {
+        return jsonOk({ threshold: 0.65, coverage: 0.78, abstain_rate: 0.22, selective_bucket_acc: 0.91, risk_profile_label: "Conservative", note: "Held-out slice" });
+      }
+      return jsonOk({});
+    });
+
+    vi.stubGlobal("fetch", mockFetch);
+
+    const modelsRouter = createMemoryRouter(routesConfig, { initialEntries: ["/models"] });
+    const { unmount } = render(<App router={modelsRouter} />);
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /Compare vs Active/i })).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Compare vs Active/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/MATCHED/i)).toBeInTheDocument();
+    });
+    unmount();
+
+    const evalRouter = createMemoryRouter(routesConfig, { initialEntries: ["/evaluation"] });
+    render(<App router={evalRouter} />);
+    await waitFor(() => {
+      expect(screen.getByText(/Modality Subset Frontier & Scenario BOM/i)).toBeInTheDocument();
+    });
+    expect(screen.getByText("core3_only")).toBeInTheDocument();
+    expect(screen.getByText("$3,685")).toBeInTheDocument();
+    expect(screen.getByText("$770–$3,050")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/LiDAR scenario cost/i), { target: { value: "3000" } });
+    await waitFor(() => {
+      expect(screen.getByText("$4,285")).toBeInTheDocument();
+    });
+    fireEvent.change(screen.getByLabelText(/Threshold/i), { target: { value: "0.65" } });
+    await waitFor(() => {
+      expect(screen.getByText("78%")).toBeInTheDocument();
+    });
+  });
 });

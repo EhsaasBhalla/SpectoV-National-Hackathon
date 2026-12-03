@@ -59,12 +59,12 @@ export function InferaProvider({ children }) {
     setError(null);
     try {
       const [hResp, dsResp, prResp, drResp, mdlResp, runsResp] = await Promise.all([
-        fetchHealth(signal),
-        fetchDatasets(signal),
-        fetchPresets(signal),
-        fetchDrives(signal),
-        fetchModels(signal),
-        fetchRuns({ limit: 15 }, signal),
+        fetchHealth(signal?.addEventListener ? signal : undefined),
+        fetchDatasets(signal?.addEventListener ? signal : undefined),
+        fetchPresets(signal?.addEventListener ? signal : undefined),
+        fetchDrives(signal?.addEventListener ? signal : undefined),
+        fetchModels(signal?.addEventListener ? signal : undefined),
+        fetchRuns({ limit: 15 }, signal?.addEventListener ? signal : undefined),
       ]);
       if (signal?.aborted) return;
       setHealth(hResp);
@@ -81,7 +81,7 @@ export function InferaProvider({ children }) {
 
       if (getSessionToken()) {
         try {
-          const meRes = await fetchCurrentUser(signal);
+          const meRes = await fetchCurrentUser(signal?.addEventListener ? signal : undefined);
           if (!signal?.aborted) setCurrentUser(meRes?.user || null);
         } catch {
           persistSessionToken("");
@@ -107,16 +107,19 @@ export function InferaProvider({ children }) {
   }, []);
 
   useEffect(() => {
-    const controller = new AbortController();
-    void refreshConnection(controller.signal);
-    return () => controller.abort();
+    const guard = { aborted: false };
+    void refreshConnection(guard);
+    return () => {
+      guard.aborted = true;
+    };
   }, [refreshConnection]);
 
   useEffect(() => {
     if (!selectedDriveId) return undefined;
-    const controller = new AbortController();
-    fetchSamples({ driveId: selectedDriveId, limit: 100 }, controller.signal)
+    let active = true;
+    fetchSamples({ driveId: selectedDriveId, limit: 100 })
       .then((res) => {
+        if (!active) return;
         const list = res?.samples || [];
         setSamples(list);
         if (list.length > 0) {
@@ -128,24 +131,30 @@ export function InferaProvider({ children }) {
         }
       })
       .catch((err) => {
-        if (!controller.signal.aborted) {
+        if (active) {
           setActionError(err?.message || "Unable to load samples for selected drive.");
         }
       });
-    return () => controller.abort();
+    return () => {
+      active = false;
+    };
   }, [selectedDriveId]);
 
   useEffect(() => {
     if (!selectedSampleId) return undefined;
-    const controller = new AbortController();
-    fetchSampleSensorStatus(selectedSampleId, controller.signal)
-      .then((res) => setSensorStatusData(res))
+    let active = true;
+    fetchSampleSensorStatus(selectedSampleId)
+      .then((res) => {
+        if (active) setSensorStatusData(res);
+      })
       .catch((err) => {
-        if (!controller.signal.aborted) {
+        if (active) {
           setActionError(err?.message || "Unable to inspect sample sensor status.");
         }
       });
-    return () => controller.abort();
+    return () => {
+      active = false;
+    };
   }, [selectedSampleId]);
 
   const executeInference = useCallback(

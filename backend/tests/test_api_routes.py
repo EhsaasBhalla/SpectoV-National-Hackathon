@@ -357,3 +357,73 @@ def test_http_auth_register_login_validation_sessions_and_logout(tmp_path: Path,
         assert client.get("/api/v1/auth/me", headers={"X-Session-Token": tok}).status_code == 401
     finally:
         app.extensions["infera"].db_manager.dispose()
+
+
+def test_http_uncertainty_decomposition_model_compare_and_policy_preview(
+    tmp_path: Path, dev_bundle_dirs, ensemble_bundle_dirs
+):
+    from infera_core.health import compute_sensor_health_and_quality
+    from infera_core.preprocessing import load_shard_tensors
+
+    # 1) Ensemble BALD + cross-modal motion contradiction checks
+    ens_cfg = _make_app_settings(
+        tmp_path / "ens", ensemble_bundle_dirs["export_dir"], ensemble_bundle_dirs["replay_dir"]
+    )
+    ens_app = create_app(settings=ens_cfg)
+    ens_client = ens_app.test_client()
+    try:
+        sid = "drive_dusk_clear_0_test_0000"
+        inf_res = ens_client.post(f"/api/v1/inference/{sid}", json={"mode": "accuracy_first"})
+        assert inf_res.status_code == 200
+        inf_data = inf_res.get_json()
+        decomp = inf_data["uncertainty_decomposition"]
+        assert decomp["mode"] == "ensemble_bald"
+        assert decomp["ensemble_members"] == 2
+        assert decomp["epistemic_uncertainty"] is not None
+        assert decomp["aleatoric_uncertainty"] is not None
+        assert inf_data["sensor_status"]["rgb"]["branch_disagreement"] is not None
+
+        # Compare champion vs candidate + reject disallowed 'latest'
+        cmp_ok = ens_client.post(
+            "/api/v1/models/compare",
+            json={"sample_id": sid, "challenger_ref": "candidate", "failure_mask": {"rgb": True}},
+        )
+        assert cmp_ok.status_code == 200
+        cmp_json = cmp_ok.get_json()
+        assert "active" in cmp_json and "challenger" in cmp_json
+        assert "gate_deltas" in cmp_json["deltas"]
+
+        cmp_bad = ens_client.post("/api/v1/models/compare", json={"sample_id": sid, "challenger_ref": "latest"})
+        assert cmp_bad.status_code == 400
+
+        # Policy preview + subset frontier + ABSTAIN run filtering
+        eval_resp = ens_client.get("/api/v1/evaluation")
+        assert eval_resp.status_code == 200
+        frontier = eval_resp.get_json()["subset_frontier"]["subsets"]
+        by_name = {s["mask_name"]: s for s in frontier}
+        assert by_name["exact_six"]["mask_bits"] == "111111"
+        assert by_name["all_core"]["mask_bits"] == "111000"
+        assert by_name["one_core_missing"]["bom_mode"] == "range"
+
+        pol_resp = ens_client.post("/api/v1/evaluation/policy-preview", json={"threshold": 0.65})
+        assert pol_resp.status_code == 200
+        assert pol_resp.get_json()["threshold"] == 0.65
+
+        ens_client.post(f"/api/v1/inference/{sid}", json={"failure_mask": {s: True for s in SENSOR_ORDER}})
+        abstain_runs = ens_client.get("/api/v1/runs?decision=ABSTAIN&limit=10")
+        assert abstain_runs.status_code == 200
+        assert all(r["decision"] == "ABSTAIN" for r in abstain_runs.get_json()["runs"])
+
+        # Direct physics check: moving GPS/IMU + frozen RGB sets cross_modal_contradiction=True
+        raw_t = load_shard_tensors(ensemble_bundle_dirs["replay_dir"] / "samples/drive_dusk_clear_0_test_0000.npz")
+        moving_t = {k: v.copy() for k, v in raw_t.items()}
+        moving_t["gps_vec"][2] = 12.0
+        elig = {f"{s}_sync_grade": "EXACT" for s in SENSOR_ORDER}
+        elig.update({f"{s}_delta_ms": 5.0 for s in SENSOR_ORDER})
+        elig.update({f"{s}_eligible": True for s in SENSOR_ORDER})
+        h_cfg = json.loads((ensemble_bundle_dirs["export_dir"] / "health_thresholds.json").read_text(encoding="utf-8"))
+        h_frozen = compute_sensor_health_and_quality(moving_t, elig, h_cfg, prev_tensors=moving_t)
+        assert h_frozen["rgb"]["reason"] == "frozen_frame"
+        assert h_frozen["rgb"]["cross_modal_contradiction"] is True
+    finally:
+        ens_app.extensions["infera"].db_manager.dispose()

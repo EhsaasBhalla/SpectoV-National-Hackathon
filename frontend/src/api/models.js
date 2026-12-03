@@ -38,3 +38,11 @@ export function rollbackModel(signal) {
     signal,
   });
 }
+
+export function compareModels(payload, signal) {
+  return requestApiJson("/api/v1/models/compare", {
+    method: "POST",
+    body: payload,
+    signal,
+  });
+}

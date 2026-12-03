@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, RefreshCw, Search, ShieldCheck, TrendingUp } from "lucide-react";
 
-import { fetchEvaluation } from "../../api/evaluation.js";
+import { fetchEvaluation, previewRiskPolicy } from "../../api/evaluation.js";
 import { SENSOR_SHORT_LABELS, sensorCssVar } from "../../utils/sensorState.js";
 import styles from "./EvaluationPage.module.css";
 
@@ -65,6 +65,16 @@ export function EvaluationPage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
   const [sliceFilter, setSliceFilter] = useState("");
+  const [policyTau, setPolicyTau] = useState(0.92);
+  const [policyPreview, setPolicyPreview] = useState(null);
+  const [unitCosts, setUnitCosts] = useState({
+    rgb: 120,
+    thermal: 650,
+    lidar: 2400,
+    radar_cmht: 380,
+    imu: 45,
+    gps: 90,
+  });
 
   const loadEval = useCallback(async () => {
     setLoading(true);
@@ -72,6 +82,19 @@ export function EvaluationPage() {
     try {
       const res = await fetchEvaluation();
       setData(res);
+      if (res?.default_policy_preview) {
+        setPolicyPreview(res.default_policy_preview);
+        if (res.default_policy_preview.threshold != null) {
+          setPolicyTau(Number(res.default_policy_preview.threshold));
+        }
+      }
+      if (res?.subset_frontier?.default_sensor_unit_assumption) {
+        const nextCosts = {};
+        for (const [k, v] of Object.entries(res.subset_frontier.default_sensor_unit_assumption)) {
+          nextCosts[k] = Number(v?.cost_usd ?? 0);
+        }
+        setUnitCosts((prev) => ({ ...prev, ...nextCosts }));
+      }
     } catch (err) {
       if (err?.name !== "AbortError") {
         setLoadError(err?.message || "Failed loading held-out evaluation bundle.");
@@ -87,7 +110,14 @@ export function EvaluationPage() {
     setLoadError(null);
     fetchEvaluation()
       .then((res) => {
-        if (active) setData(res);
+        if (!active) return;
+        setData(res);
+        if (res?.default_policy_preview) {
+          setPolicyPreview(res.default_policy_preview);
+          if (res.default_policy_preview.threshold != null) {
+            setPolicyTau(Number(res.default_policy_preview.threshold));
+          }
+        }
       })
       .catch((err) => {
         if (active && err?.name !== "AbortError") {
@@ -101,6 +131,17 @@ export function EvaluationPage() {
       active = false;
     };
   }, []);
+
+  const handlePolicyChange = async (nextTau) => {
+    const num = Number(nextTau);
+    setPolicyTau(num);
+    try {
+      const preview = await previewRiskPolicy(num);
+      setPolicyPreview(preview);
+    } catch {
+      // Retain last valid policy preview cleanly if request drops
+    }
+  };
 
   const metrics = data?.metrics || {};
   const exact6 = data?.exact6_metrics || {};
@@ -445,6 +486,148 @@ export function EvaluationPage() {
             <article className="sf-card">
               <h2 className={styles.cardTitle}>Validation Stress Checks</h2>
               <pre className={styles.stressPre}>{JSON.stringify(stressTests, null, 2)}</pre>
+            </article>
+          </section>
+
+          {/* Operational Abstention Policy Tuner & Subset Cost-Safety Frontier */}
+          <section className={styles.twoColGrid} aria-label="Operational abstention policy and modality frontier">
+            <article className="sf-card">
+              <div className={styles.cardHead}>
+                <div>
+                  <h2 className={styles.cardTitle}>Abstention Policy Operating Point (τ)</h2>
+                  <p className={styles.cardNote}>
+                    Explore held-out safety vs. automation coverage trade-off without retraining
+                  </p>
+                </div>
+              </div>
+
+              <div className={styles.policyBox}>
+                <div className={styles.policySliderRow}>
+                  <label className="sf-data-label" htmlFor="eval-policy-tau">
+                    Threshold τ_abstain = {policyTau.toFixed(2)}
+                  </label>
+                  <input
+                    id="eval-policy-tau"
+                    type="range"
+                    min="0.50"
+                    max="0.95"
+                    step="0.01"
+                    value={policyTau}
+                    onChange={(e) => void handlePolicyChange(e.target.value)}
+                  />
+                </div>
+
+                {policyPreview ? (
+                  <>
+                    <div className={styles.scalarUtility}>
+                      <div>
+                        <span className="sf-data-label">Est. Coverage</span>
+                        <div className={styles.kpiBig}>{_fmtPct(policyPreview.coverage)}</div>
+                      </div>
+                      <div>
+                        <span className="sf-data-label">Est. Abstain</span>
+                        <div className={styles.kpiBig}>{_fmtPct(policyPreview.abstain_rate)}</div>
+                      </div>
+                      <div>
+                        <span className="sf-data-label">Selective Acc</span>
+                        <div className={styles.kpiBig}>{_fmtPct(policyPreview.selective_bucket_acc)}</div>
+                      </div>
+                    </div>
+                    <p className={styles.cardNote}>
+                      Profile: <strong>{policyPreview.risk_profile_label || "Balanced"}</strong> ·{" "}
+                      {policyPreview.note}
+                    </p>
+                  </>
+                ) : null}
+              </div>
+            </article>
+
+            <article className="sf-card">
+              <div className={styles.cardHead}>
+                <div>
+                  <h2 className={styles.cardTitle}>Modality Subset Frontier &amp; Scenario BOM</h2>
+                  <p className={styles.cardNote}>
+                    Editable hardware unit cost assumption ($) paired strictly with measured per-mask F1
+                  </p>
+                </div>
+              </div>
+
+              <div className={styles.bomInputs}>
+                {["rgb", "thermal", "lidar", "radar_cmht"].map((sid) => (
+                  <label key={`bom-${sid}`} className={styles.bomField}>
+                    <span className="sf-mono">{SENSOR_SHORT_LABELS[sid] || sid} ($)</span>
+                    <input
+                      type="number"
+                      min="0"
+                      max="50000"
+                      step="10"
+                      className="sf-input"
+                      aria-label={`${SENSOR_SHORT_LABELS[sid] || sid} scenario cost`}
+                      value={unitCosts[sid] ?? 0}
+                      onChange={(e) =>
+                        setUnitCosts((prev) => ({
+                          ...prev,
+                          [sid]: Math.max(0, Number(e.target.value || 0)),
+                        }))
+                      }
+                    />
+                  </label>
+                ))}
+              </div>
+
+              {(() => {
+                const subRows = data?.subset_frontier?.subsets || [];
+                const orderSensors = ["rgb", "thermal", "lidar", "radar_cmht", "imu", "gps"];
+                const bitCost = (bits) => {
+                  const clean = String(bits || "");
+                  if (!clean) return null;
+                  let total = 0;
+                  for (let i = 0; i < Math.min(clean.length, orderSensors.length); i += 1) {
+                    if (clean[i] === "1") total += Number(unitCosts[orderSensors[i]] ?? 0);
+                  }
+                  return total;
+                };
+                const formatBomCell = (sr) => {
+                  const masks =
+                    Array.isArray(sr.candidate_masks) && sr.candidate_masks.length > 0
+                      ? sr.candidate_masks
+                      : sr.mask_bits
+                        ? [sr.mask_bits]
+                        : [];
+                  const totals = masks.map(bitCost).filter((v) => v != null);
+                  if (totals.length === 0) return "—";
+                  const lo = Math.min(...totals);
+                  const hi = Math.max(...totals);
+                  if (lo === hi) return `$${lo.toLocaleString()}`;
+                  return `$${lo.toLocaleString()}–$${hi.toLocaleString()}`;
+                };
+                return subRows.length === 0 ? (
+                  <div className={styles.emptyBox}>No held-out subset mask slices reported.</div>
+                ) : (
+                  <div className="sf-table-wrap">
+                    <table className="sf-table">
+                      <thead>
+                        <tr>
+                          <th>Subset Mask</th>
+                          <th>Est. BOM ($)</th>
+                          <th>Macro-F1</th>
+                          <th>Abstain</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {subRows.slice(0, 6).map((sr) => (
+                          <tr key={`fr-${sr.mask_name}`}>
+                            <td className="sf-mono">{sr.mask_name}</td>
+                            <td className="sf-mono">{formatBomCell(sr)}</td>
+                            <td className="sf-mono">{_fmtNum(sr.macro_f1, 3)}</td>
+                            <td className="sf-mono">{_fmtPct(sr.abstain_rate)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                );
+              })()}
             </article>
           </section>
 

@@ -13,7 +13,12 @@ import torch
 
 from app.config import AppSettings
 from app.db.repository import RunStore
-from app.providers.base import ArtifactResolutionError, ModelArtifactProvider, ResolvedArtifact
+from app.providers.base import (
+    ArtifactRefRejectedError,
+    ArtifactResolutionError,
+    ModelArtifactProvider,
+    ResolvedArtifact,
+)
 from app.services.artifact_verifier import ArtifactVerifier
 from app.services.contract_validator import ModelContractValidator
 from app.services.model_loader import LoadedModelBundle, ModelLoader
@@ -330,6 +335,44 @@ class ModelManager:
             "evaluation_summary": bundle.metrics_summary,
         }
 
+    def load_challenger_bundle(self, artifact_name: str, reference: str) -> LoadedModelBundle:
+        """
+        Resolve, checksum-verify, schema-validate, and warm up a challenger artifact
+        strictly in isolation without mutating the active model or rollback history.
+        """
+        try:
+            resolved = self.primary_provider.resolve(artifact_name, reference)
+            if not self.primary_provider.verify(resolved.path, resolved):
+                raise ArtifactResolutionError(f"Provider verification failed for {resolved.path}")
+            return self._load_verified_bundle(resolved)
+        except ArtifactRefRejectedError:
+            raise
+        except Exception as exc:
+            if self.settings.wandb.fallback_enabled and self.fallback_provider is not None:
+                try:
+                    fb_resolved = self.fallback_provider.resolve(artifact_name, reference)
+                    if not self.fallback_provider.verify(fb_resolved.path, fb_resolved):
+                        raise ArtifactResolutionError(f"Fallback verification failed for {fb_resolved.path}")
+                    return self._load_verified_bundle(fb_resolved, source_override="local_fallback")
+                except ArtifactRefRejectedError:
+                    raise
+                except Exception:
+                    pass
+            raise exc
+
+    def _load_verified_bundle(
+        self,
+        resolved: ResolvedArtifact,
+        source_override: Optional[str] = None,
+    ) -> LoadedModelBundle:
+        if source_override:
+            resolved = replace(resolved, source_kind=source_override)
+        self.verifier.verify(resolved.path)
+        self.validator.validate(resolved.path)
+        candidate = self.loader.load(resolved)
+        self.warmup.warmup_and_verify(candidate)
+        return candidate
+
     def _activate_from_provider(
         self,
         provider: ModelArtifactProvider,
@@ -357,12 +400,8 @@ class ModelManager:
         source_override: Optional[str] = None,
         actor: str = "system",
     ) -> LoadedModelBundle:
-        if source_override:
-            resolved = replace(resolved, source_kind=source_override)
-        self.verifier.verify(resolved.path)
-        self.validator.validate(resolved.path)
-        candidate = self.loader.load(resolved)
-        self.warmup.warmup_and_verify(candidate)
+        candidate = self._load_verified_bundle(resolved, source_override=source_override)
+        resolved = candidate.resolved
 
         is_ensemble = isinstance(candidate.model, InferaEnsembleWrapper) or (
             candidate.model_config.get("architecture") == "InferaEnsembleWrapper"

@@ -43,9 +43,12 @@ def list_runs():
     c = get_container()
     drive_id = request.args.get("drive_id") or None
     sample_id = request.args.get("sample_id") or None
+    decision = request.args.get("decision") or None
     limit = request.args.get("limit", default=50, type=int)
     offset = request.args.get("offset", default=0, type=int)
-    runs = c.inference_service.list_runs(drive_id=drive_id, sample_id=sample_id, limit=limit, offset=offset)
+    runs = c.inference_service.list_runs(
+        drive_id=drive_id, sample_id=sample_id, decision=decision, limit=limit, offset=offset
+    )
     return jsonify({"runs": runs, "count": len(runs)})
 
 

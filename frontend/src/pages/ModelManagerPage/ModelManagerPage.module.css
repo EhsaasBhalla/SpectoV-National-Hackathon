@@ -150,8 +150,47 @@
   font-size: 0.78rem;
 }
 
+.compareBox {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.compareMetrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.compareSide {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.75rem;
+  border: 1px solid var(--sf-line);
+  border-radius: 0.45rem;
+  background: var(--sf-surface-muted);
+  font-size: 0.72rem;
+  color: var(--sf-ink-soft);
+}
+
+.gateChipRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.gateChip {
+  padding: 0.24rem 0.55rem;
+  border: 1px solid var(--sf-line);
+  border-radius: 999px;
+  background: var(--sf-surface-muted);
+  color: var(--sf-ink-soft);
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+}
+
 @media (max-width: 1024px) {
-  .twoColGrid {
+  .twoColGrid,
+  .compareMetrics {
     grid-template-columns: 1fr;
   }
 }

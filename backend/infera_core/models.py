@@ -367,11 +367,14 @@ class InferaEnsembleWrapper(nn.Module):
         gates_mix = None
         has_ev = None
         branch_pmix: Dict[str, Optional[torch.Tensor]] = {s: None for s in SENSOR_ORDER}
+        member_probs_list: List[torch.Tensor] = []
 
         for k, mod in enumerate(self.members):
             wk = self.weights[k]
             out = mod(batch)
-            pk = F.softmax(out["logits"], dim=-1) * wk
+            pk_raw = F.softmax(out["logits"], dim=-1)
+            member_probs_list.append(pk_raw)
+            pk = pk_raw * wk
             p_mix = pk if p_mix is None else (p_mix + pk)
             ak = out["alphas"] * wk
             alphas_mix = ak if alphas_mix is None else (alphas_mix + ak)
@@ -391,6 +394,7 @@ class InferaEnsembleWrapper(nn.Module):
                 s: torch.log(branch_pmix[s].clamp_min(1e-7))  # type: ignore[union-attr]
                 for s in SENSOR_ORDER
             },
+            "member_probs": torch.stack(member_probs_list, dim=0),
             "alphas": alphas_mix,
             "gates": gates_mix,
             "has_evidence": has_ev,
@@ -411,6 +415,83 @@ def compute_scene_uncertainty(probs_np: np.ndarray) -> np.ndarray:
     p = np.clip(probs_np, eps, 1.0)
     ent = -(p * np.log(p)).sum(axis=-1) / math.log(p.shape[-1])
     return ent.mean(axis=-1)
+
+
+def _js_divergence_normalized(p_a: np.ndarray, p_b: np.ndarray) -> float:
+    """Mean normalized Jensen-Shannon divergence in [0, 1] across classes."""
+    eps = 1e-8
+    pa = np.clip(p_a, eps, 1.0)
+    pb = np.clip(p_b, eps, 1.0)
+    pa = pa / pa.sum(axis=-1, keepdims=True)
+    pb = pb / pb.sum(axis=-1, keepdims=True)
+    m = 0.5 * (pa + pb)
+    kl_a = (pa * (np.log2(pa) - np.log2(m))).sum(axis=-1)
+    kl_b = (pb * (np.log2(pb) - np.log2(m))).sum(axis=-1)
+    return float(np.clip(0.5 * (kl_a + kl_b).mean(), 0.0, 1.0))
+
+
+def compute_uncertainty_decomposition(
+    cal_probs: np.ndarray,
+    branch_cal_probs: Dict[str, np.ndarray],
+    alphas: np.ndarray,
+    sensor_health: Dict[str, Dict[str, Any]],
+    has_evidence: bool,
+    member_probs: Optional[np.ndarray] = None,
+) -> tuple[Dict[str, Optional[float]], Dict[str, Any]]:
+    """
+    Compute per-sensor branch disagreement against the fused posterior plus honest
+    ensemble epistemic/aleatoric decomposition (returning null when single-model).
+    """
+    total_h = float(compute_scene_uncertainty(cal_probs[None])[0])
+    active_sensors = [s for s in SENSOR_ORDER if bool(sensor_health.get(s, {}).get("available", False))]
+
+    branch_disagreements: Dict[str, Optional[float]] = {}
+    weighted_conflict = 0.0
+    max_conflict = -1.0
+    conflict_sensor: Optional[str] = None
+
+    for idx, s in enumerate(SENSOR_ORDER):
+        avail = bool(sensor_health.get(s, {}).get("available", False))
+        if not has_evidence or not avail or s not in branch_cal_probs:
+            branch_disagreements[s] = None
+            continue
+        if len(active_sensors) < 2:
+            branch_disagreements[s] = 0.0
+            continue
+        jsd = round(_js_divergence_normalized(branch_cal_probs[s], cal_probs), 4)
+        branch_disagreements[s] = jsd
+        weighted_conflict += float(alphas[idx]) * jsd
+        if jsd > max_conflict:
+            max_conflict = jsd
+            conflict_sensor = s
+
+    aleatoric: Optional[float] = None
+    epistemic: Optional[float] = None
+    mode = "single_model"
+    n_members = 1
+    if member_probs is not None and member_probs.ndim == 3 and member_probs.shape[0] > 1:
+        n_members = int(member_probs.shape[0])
+        mode = "ensemble_bald"
+        if not has_evidence:
+            aleatoric = round(total_h, 4)
+            epistemic = 0.0
+        else:
+            member_entropies = compute_scene_uncertainty(member_probs)
+            aleatoric_raw = float(member_entropies.mean())
+            epistemic_raw = max(0.0, total_h - aleatoric_raw)
+            aleatoric = round(aleatoric_raw, 4)
+            epistemic = round(epistemic_raw, 4)
+
+    decomposition: Dict[str, Any] = {
+        "mode": mode,
+        "ensemble_members": n_members,
+        "total_uncertainty": round(total_h, 4),
+        "aleatoric_uncertainty": aleatoric,
+        "epistemic_uncertainty": epistemic,
+        "cross_modal_conflict": round(float(weighted_conflict), 4) if (has_evidence and len(active_sensors) >= 2) else 0.0,
+        "highest_conflict_sensor": conflict_sensor if (has_evidence and len(active_sensors) >= 2) else None,
+    }
+    return branch_disagreements, decomposition
 
 
 def load_infera_model_from_dir(export_dir: Path, device: torch.device) -> nn.Module:

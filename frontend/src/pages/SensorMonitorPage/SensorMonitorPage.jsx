@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AlertTriangle, ChevronLeft, ChevronRight, Eye, Play } from "lucide-react";
+import { AlertTriangle, ChevronLeft, ChevronRight, Eye, Pause, Play } from "lucide-react";
 
 import {
   fetchSampleDetail,
@@ -46,6 +46,24 @@ export function SensorMonitorPage() {
   const [faultSeverity, setFaultSeverity] = useState(2);
   const [rgbFailed, setRgbFailed] = useState(false);
   const [thermalFailed, setThermalFailed] = useState(false);
+  const [playingDrive, setPlayingDrive] = useState(false);
+
+  useEffect(() => {
+    setPlayingDrive(false);
+  }, [selectedDriveId]);
+
+  useEffect(() => {
+    if (!playingDrive || samples.length <= 1) return undefined;
+    const timer = window.setInterval(() => {
+      const idx = samples.findIndex((s) => s.sample_id === selectedSampleId);
+      if (idx < 0 || idx + 1 >= samples.length) {
+        setPlayingDrive(false);
+        return;
+      }
+      setSelectedSampleId(samples[idx + 1].sample_id);
+    }, 950);
+    return () => window.clearInterval(timer);
+  }, [playingDrive, samples, selectedSampleId, setSelectedSampleId]);
 
   useEffect(() => {
     if (!selectedSampleId) {
@@ -53,35 +71,37 @@ export function SensorMonitorPage() {
       setLidarPreview(null);
       setRadarPreview(null);
       setAuxPreview(null);
-      return;
+      return undefined;
     }
 
-    const controller = new AbortController();
+    let active = true;
     setLoadingStreams(true);
     setStreamError(null);
 
     Promise.all([
-      fetchSampleDetail(selectedSampleId, controller.signal),
-      fetchSamplePreviewJson(selectedSampleId, "lidar", { maxPoints: 1024 }, controller.signal),
-      fetchSamplePreviewJson(selectedSampleId, "radar_cmht", { maxPoints: 512 }, controller.signal),
-      fetchSamplePreviewJson(selectedSampleId, "imu", {}, controller.signal),
+      fetchSampleDetail(selectedSampleId),
+      fetchSamplePreviewJson(selectedSampleId, "lidar", { maxPoints: 1024 }),
+      fetchSamplePreviewJson(selectedSampleId, "radar_cmht", { maxPoints: 512 }),
+      fetchSamplePreviewJson(selectedSampleId, "imu", {}),
     ])
       .then(([detail, lidar, radar, aux]) => {
-        if (controller.signal.aborted) return;
+        if (!active) return;
         setSampleDetail(detail);
         setLidarPreview(lidar);
         setRadarPreview(radar);
         setAuxPreview(aux);
       })
       .catch((err) => {
-        if (err?.name === "AbortError") return;
+        if (!active || err?.name === "AbortError") return;
         setStreamError(err?.message || "Failed to load multimodal preview streams");
       })
       .finally(() => {
-        if (!controller.signal.aborted) setLoadingStreams(false);
+        if (active) setLoadingStreams(false);
       });
 
-    return () => controller.abort();
+    return () => {
+      active = false;
+    };
   }, [selectedSampleId]);
 
   const rgbFaultPresets = presets?.corruption_presets?.rgb || [
@@ -131,7 +151,10 @@ export function SensorMonitorPage() {
           <button
             type="button"
             className="sf-btn-ghost"
-            onClick={() => prevId && setSelectedSampleId(prevId)}
+            onClick={() => {
+              setPlayingDrive(false);
+              if (prevId) setSelectedSampleId(prevId);
+            }}
             disabled={!prevId || loadingStreams}
           >
             <ChevronLeft size={15} aria-hidden="true" />
@@ -140,7 +163,27 @@ export function SensorMonitorPage() {
           <button
             type="button"
             className="sf-btn-ghost"
-            onClick={() => nextId && setSelectedSampleId(nextId)}
+            onClick={() => {
+              if (!playingDrive) {
+                const idx = samples.findIndex((s) => s.sample_id === selectedSampleId);
+                if (idx >= samples.length - 1 && samples.length > 0) {
+                  setSelectedSampleId(samples[0].sample_id);
+                }
+              }
+              setPlayingDrive((p) => !p);
+            }}
+            disabled={samples.length <= 1}
+          >
+            {playingDrive ? <Pause size={15} aria-hidden="true" /> : <Play size={15} aria-hidden="true" />}
+            <span>{playingDrive ? "Pause Drive" : "Play Drive"}</span>
+          </button>
+          <button
+            type="button"
+            className="sf-btn-ghost"
+            onClick={() => {
+              setPlayingDrive(false);
+              if (nextId) setSelectedSampleId(nextId);
+            }}
             disabled={!nextId || loadingStreams}
           >
             <span>Next Frame</span>

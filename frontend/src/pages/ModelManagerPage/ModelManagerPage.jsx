@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   Cpu,
+  GitCompare,
   KeyRound,
   RefreshCw,
   RotateCcw,
@@ -11,6 +12,7 @@ import {
 
 import {
   activateModel,
+  compareModels,
   fetchActiveModel,
   fetchModelAudit,
   fetchModels,
@@ -18,10 +20,11 @@ import {
   rollbackModel,
 } from "../../api/models.js";
 import { useInfera } from "../../state/InferaContext.jsx";
+import { SENSOR_IDS, SENSOR_SHORT_LABELS } from "../../utils/sensorState.js";
 import styles from "./ModelManagerPage.module.css";
 
 export function ModelManagerPage() {
-  const { health, adminToken, setAdminToken, refreshConnection, error } = useInfera();
+  const { health, adminToken, setAdminToken, selectedSampleId, samples, refreshConnection, error } = useInfera();
 
   const [catalog, setCatalog] = useState(null);
   const [activeInfo, setActiveInfo] = useState(null);
@@ -31,33 +34,67 @@ export function ModelManagerPage() {
   const [feedback, setFeedback] = useState(null);
   const [tokenDraft, setTokenDraft] = useState("");
   const [customRef, setCustomRef] = useState("production");
+  const [challengerRef, setChallengerRef] = useState("candidate");
+  const [compareScenario, setCompareScenario] = useState("clean");
+  const [comparing, setComparing] = useState(false);
+  const [compareResult, setCompareResult] = useState(null);
 
-  const loadRegistry = useCallback(async (signal) => {
+  const loadRegistry = useCallback(async (guard) => {
     setLoading(true);
     try {
       const [mRes, aRes, auditRes] = await Promise.all([
-        fetchModels(signal),
-        fetchActiveModel(signal),
-        fetchModelAudit(25, signal),
+        fetchModels(),
+        fetchActiveModel(),
+        fetchModelAudit(25),
       ]);
-      if (signal?.aborted) return;
+      if (guard?.aborted) return;
       setCatalog(mRes);
       setActiveInfo(aRes);
       setAuditEvents(auditRes?.events || []);
     } catch (err) {
-      if (err?.name !== "AbortError") {
+      if (!guard?.aborted && err?.name !== "AbortError") {
         setFeedback({ kind: "error", text: err?.message || "Failed loading model registry catalog." });
       }
     } finally {
-      if (!signal?.aborted) setLoading(false);
+      if (!guard?.aborted) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    const controller = new AbortController();
-    void loadRegistry(controller.signal);
-    return () => controller.abort();
+    const guard = { aborted: false };
+    void loadRegistry(guard);
+    return () => {
+      guard.aborted = true;
+    };
   }, [loadRegistry]);
+
+  const handleRunComparison = async () => {
+    const targetSample = selectedSampleId || samples?.[0]?.sample_id;
+    setComparing(true);
+    setFeedback(null);
+    const failureMask =
+      compareScenario === "drop_rgb"
+        ? { rgb: true }
+        : compareScenario === "drop_lidar"
+          ? { lidar: true }
+          : undefined;
+    try {
+      const res = await compareModels({
+        sample_id: targetSample || undefined,
+        artifact_name: activeModel?.artifact_name || health?.wandb?.artifact_name || "infera-model",
+        challenger_ref: challengerRef,
+        failure_mask: failureMask,
+      });
+      setCompareResult(res);
+    } catch (err) {
+      setFeedback({
+        kind: "error",
+        text: `${err?.status ? `[HTTP ${err.status}] ` : ""}${err?.message || "Model comparison failed."}`,
+      });
+    } finally {
+      setComparing(false);
+    }
+  };
 
   const handleAdminAction = async (label, fn) => {
     setBusyAction(label);
@@ -342,6 +379,106 @@ export function ModelManagerPage() {
                 })}
               </tbody>
             </table>
+          </div>
+        )}
+      </article>
+
+      {/* Champion vs Challenger Side-by-Side Comparison */}
+      <article className="sf-card">
+        <div className={styles.cardHead}>
+          <div>
+            <h2 className={styles.cardTitle}>Champion vs. Challenger Shadow Comparison</h2>
+            <p className={styles.cardNote}>
+              Verify candidate decision parity, latency, entropy H, and gate deltas against active runtime weights
+              before promoting
+            </p>
+          </div>
+
+          <div className={styles.customForm}>
+            <select
+              className="sf-select"
+              aria-label="Challenger reference"
+              value={challengerRef}
+              onChange={(e) => setChallengerRef(e.target.value)}
+            >
+              {allowedRefs.map((ref) => (
+                <option key={`ch-${ref}`} value={ref}>
+                  {ref}
+                </option>
+              ))}
+            </select>
+            <select
+              className="sf-select"
+              aria-label="Comparison fault slice"
+              value={compareScenario}
+              onChange={(e) => setCompareScenario(e.target.value)}
+            >
+              <option value="clean">Baseline Frame</option>
+              <option value="drop_rgb">Drop RGB Mask</option>
+              <option value="drop_lidar">Drop LiDAR Mask</option>
+            </select>
+            <button
+              type="button"
+              className="sf-btn-ghost"
+              disabled={comparing || !health?.model_ready}
+              onClick={() => void handleRunComparison()}
+            >
+              <GitCompare size={14} aria-hidden="true" />
+              <span>{comparing ? "Comparing..." : "Compare vs Active"}</span>
+            </button>
+          </div>
+        </div>
+
+        {!compareResult ? (
+          <div className={styles.emptyBox}>
+            Select a challenger alias and fault slice, then click <strong>Compare vs Active</strong> to inspect
+            side-by-side calibration and gate behavior without mutating the live active bundle.
+          </div>
+        ) : (
+          <div className={styles.compareBox}>
+            <div className={styles.compareMetrics}>
+              <div className={styles.compareSide}>
+                <span className="sf-data-label">Active Champion</span>
+                <div className={styles.metaVal}>{compareResult.active?.model_ref}</div>
+                <div className="sf-mono">
+                  {compareResult.active?.decision} · H={Number(compareResult.active?.uncertainty_score ?? 0).toFixed(4)}{" "}
+                  · {compareResult.active?.latency_ms} ms
+                </div>
+              </div>
+              <div className={styles.compareSide}>
+                <span className="sf-data-label">Challenger Candidate</span>
+                <div className={styles.metaVal}>{compareResult.challenger?.model_ref}</div>
+                <div className="sf-mono">
+                  {compareResult.challenger?.decision} · H=
+                  {Number(compareResult.challenger?.uncertainty_score ?? 0).toFixed(4)} ·{" "}
+                  {compareResult.challenger?.latency_ms} ms
+                </div>
+              </div>
+              <div className={styles.compareSide}>
+                <span className="sf-data-label">Observed Deltas (Sample {compareResult.sample_id})</span>
+                <div className={styles.metaVal}>
+                  ΔH = {Number(compareResult.deltas?.uncertainty_delta ?? 0) >= 0 ? "+" : ""}
+                  {Number(compareResult.deltas?.uncertainty_delta ?? 0).toFixed(4)} · ΔLatency ={" "}
+                  {Number(compareResult.deltas?.latency_delta_ms ?? 0) >= 0 ? "+" : ""}
+                  {Number(compareResult.deltas?.latency_delta_ms ?? 0).toFixed(2)} ms
+                </div>
+                <div className="sf-mono">
+                  Decision parity: {compareResult.deltas?.decision_changed ? "SHIFTED" : "MATCHED"}
+                </div>
+              </div>
+            </div>
+
+            <div className={styles.gateChipRow}>
+              {SENSOR_IDS.map((sid) => {
+                const dg = Number(compareResult.deltas?.gate_deltas?.[sid] ?? 0);
+                return (
+                  <span key={sid} className={styles.gateChip}>
+                    {SENSOR_SHORT_LABELS[sid] || sid}: {dg >= 0 ? "+" : ""}
+                    {dg.toFixed(3)}
+                  </span>
+                );
+              })}
+            </div>
           </div>
         )}
       </article>

@@ -242,7 +242,10 @@
 }
 
 .pageContainer {
+  box-sizing: border-box;
   width: min(100%, 1520px);
+  min-width: 0;
+  max-width: 100%;
   margin: 0 auto;
   padding: 1.5rem 1.85rem 2.75rem;
 }

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { AlertTriangle, ArrowUpRight, FileSearch, RefreshCw, X } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, Download, FileSearch, RefreshCw, X } from "lucide-react";
 
 import { fetchRunProvenance } from "../../api/inference.js";
 import { EvidenceBadge, evidenceKind } from "../../components/EvidenceBadge/EvidenceBadge.jsx";
@@ -106,6 +106,32 @@ export function ProvenancePage() {
     }
   };
 
+  const handleExportAuditPacket = () => {
+    if (!provenanceData) return;
+    const packet = {
+      schema: "infera-audit-packet-v1",
+      exported_at_utc: new Date().toISOString(),
+      run_id: provenanceData.run_id,
+      sample_id: provenanceData.sample_id,
+      drive_id: provenanceData.drive_id,
+      model_ref: provenanceData.model_ref,
+      calibration_ref: provenanceData.calibration_ref,
+      decision: provenanceData.decision,
+      abstain_reason: provenanceData.abstain_reason,
+      support_tier: provenanceData.support_tier,
+      uncertainty_score: provenanceData.uncertainty_score,
+      sensor_status: provenanceData.sensor_status,
+      fields: provenanceData.fields,
+    };
+    const blob = new Blob([JSON.stringify(packet, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `infera_audit_${provenanceData.run_id || "run"}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className={`${styles.root} sf-animate-enter`}>
       <div className={styles.header}>
@@ -123,6 +149,15 @@ export function ProvenancePage() {
             <span>Open Failure Lab</span>
             <ArrowUpRight size={14} aria-hidden="true" />
           </Link>
+          <button
+            type="button"
+            className="sf-btn-ghost"
+            onClick={handleExportAuditPacket}
+            disabled={!provenanceData}
+          >
+            <Download size={14} aria-hidden="true" />
+            <span>Export Audit Packet</span>
+          </button>
           <button
             type="button"
             className="sf-btn-ghost"
@@ -318,6 +353,7 @@ export function ProvenancePage() {
                         <EvidenceBadge value={tStatus} />
                         <span className="sf-mono">
                           {st.delta_ms != null ? `${Number(st.delta_ms).toFixed(1)} ms` : "no ts"}
+                          {st.branch_disagreement != null ? ` · JSD ${Number(st.branch_disagreement).toFixed(2)}` : ""}
                         </span>
                       </div>
                     </div>

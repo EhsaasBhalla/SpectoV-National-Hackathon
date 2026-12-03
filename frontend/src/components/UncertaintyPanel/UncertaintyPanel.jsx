@@ -16,6 +16,8 @@ export function UncertaintyPanel({ inference }) {
   const score = Number(inference.uncertainty_score ?? 1);
   const pct = Math.round(Math.max(0, Math.min(1, score)) * 100);
   const tone = score < 0.35 ? "low" : score < 0.7 ? "medium" : "high";
+  const decomp = inference.uncertainty_decomposition || null;
+  const conflict = decomp?.cross_modal_conflict != null ? Number(decomp.cross_modal_conflict) : null;
 
   return (
     <div className={styles.panel} data-decision={decision.toLowerCase()}>
@@ -53,6 +55,26 @@ export function UncertaintyPanel({ inference }) {
           <div className={styles.fill} data-band={tone} style={{ width: `${pct}%` }} />
         </div>
       </div>
+
+      {decomp ? (
+        <div className={styles.decompStrip}>
+          <div>
+            <span className={styles.label}>Cross-Sensor JSD Conflict</span>
+            <span className={styles.metaText}>
+              {conflict != null ? conflict.toFixed(4) : "—"}
+              {decomp.highest_conflict_sensor ? ` (${decomp.highest_conflict_sensor})` : ""}
+            </span>
+          </div>
+          <div>
+            <span className={styles.label}>Decomposition Scope</span>
+            <span className={styles.metaText}>
+              {decomp.mode === "ensemble_bald"
+                ? `Epistemic ${Number(decomp.epistemic_uncertainty ?? 0).toFixed(3)} · Aleatoric ${Number(decomp.aleatoric_uncertainty ?? 0).toFixed(3)}`
+                : "Single Model (Total H only)"}
+            </span>
+          </div>
+        </div>
+      ) : null}
 
       <div className={styles.metaGrid}>
         <div>

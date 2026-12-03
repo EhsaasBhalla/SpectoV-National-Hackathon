@@ -40,6 +40,38 @@ def list_model_audit():
     return jsonify({"events": events, "count": len(events)})
 
 
+@model_bp.post("/models/compare")
+def compare_models():
+    """Compare active champion vs. validated challenger side-by-side without mutating active state."""
+    from app.routes._request import optional_dict_field
+
+    c = get_container()
+    body = parse_json_object(allow_empty=False)
+    challenger_ref = str(body.get("challenger_ref") or body.get("reference") or "").strip()
+    if not challenger_ref:
+        return jsonify({"error": "invalid_request", "detail": "Field 'challenger_ref' is required."}), 400
+
+    artifact_name = str(body.get("artifact_name") or "").strip() or None
+    sample_id = str(body.get("sample_id") or "").strip() or None
+    availability_mask = optional_dict_field(body, "requested_availability_mask", "availability_mask")
+    failure_mask = optional_dict_field(body, "failure_mask")
+    corruption_preset = optional_dict_field(body, "corruption_preset")
+    seed = int(body.get("seed", 42))
+    session_key = request.headers.get("X-Session-Key", "compare")
+
+    comparison = c.inference_service.compare_models(
+        challenger_ref=challenger_ref,
+        artifact_name=artifact_name,
+        sample_id=sample_id,
+        availability_mask=availability_mask,
+        failure_mask=failure_mask,
+        corruption_preset=corruption_preset,
+        session_key=session_key,
+        seed=seed,
+    )
+    return jsonify(comparison)
+
+
 @model_bp.post("/admin/models/activate")
 @require_admin_auth
 def activate_model():

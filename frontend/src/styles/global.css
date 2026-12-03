@@ -69,6 +69,9 @@ textarea:focus-visible {
 }
 
 .sf-card {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
   padding: 1.15rem;
   border: 1px solid var(--sf-line);
   border-radius: var(--radius);
@@ -185,6 +188,9 @@ textarea:focus-visible {
 }
 
 .sf-table-wrap {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
   max-width: 100%;
   overflow-x: auto;
   border: 1px solid var(--sf-line);
