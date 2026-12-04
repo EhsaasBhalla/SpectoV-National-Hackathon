@@ -155,45 +155,35 @@ export function InferaProvider({ children }) {
         }
       }
 
-      const xPct = Number(((x / vw) * 100).toFixed(3));
-      const yPct = Number(((y / vh) * 100).toFixed(3));
+      const xPct = `${Number(((x / vw) * 100).toFixed(3))}%`;
+      const yPct = `${Number(((y / vh) * 100).toFixed(3))}%`;
       const maxCornerDist = Math.hypot(Math.max(x, vw - x), Math.max(y, vh - y)) + 16;
       const cssRefLength = Math.hypot(vw, vh) / Math.SQRT2 || 1;
-      const endRadiusPct = Math.ceil((maxCornerDist / cssRefLength) * 100);
+      const endRadiusPct = `${Math.ceil((maxCornerDist / cssRefLength) * 100)}%`;
 
+      const rootEl = document.documentElement;
+      rootEl.style.setProperty("--sf-vt-x", xPct);
+      rootEl.style.setProperty("--sf-vt-y", yPct);
+      rootEl.style.setProperty("--sf-vt-r", endRadiusPct);
+
+      let transition = null;
       try {
-        const transition = document.startViewTransition(() => {
-          document.documentElement.classList.add("sf-theme-transitioning");
+        transition = document.startViewTransition(() => {
+          rootEl.classList.add("sf-theme-transitioning");
           commitSync();
           // Force style recalculation while transitions are suppressed so ::view-transition-new(root) captures final theme colors
-          void document.documentElement.offsetHeight;
+          void rootEl.offsetHeight;
         });
         activeThemeTransitionRef.current = transition;
         await transition.ready;
-
-        if (typeof document.documentElement.animate === "function") {
-          const anim = document.documentElement.animate(
-            {
-              clipPath: [
-                `circle(0% at ${xPct}% ${yPct}%)`,
-                `circle(${endRadiusPct}% at ${xPct}% ${yPct}%)`,
-              ],
-            },
-            {
-              duration: 650,
-              easing: "cubic-bezier(0.65, 0, 0.35, 1)",
-              fill: "both",
-              pseudoElement: "::view-transition-new(root)",
-            },
-          );
-          await anim?.finished?.catch(() => {});
-        }
         await transition.finished?.catch?.(() => {});
       } catch {
         commitSync();
       } finally {
-        document.documentElement.classList.remove("sf-theme-transitioning");
-        activeThemeTransitionRef.current = null;
+        if (!transition || activeThemeTransitionRef.current === transition) {
+          rootEl.classList.remove("sf-theme-transitioning");
+          activeThemeTransitionRef.current = null;
+        }
       }
     },
     [theme],

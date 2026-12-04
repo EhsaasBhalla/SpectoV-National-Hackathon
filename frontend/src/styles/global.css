@@ -23,23 +23,38 @@ html.sf-theme-transitioning *::after {
 }
 
 /* Radial Circular Reveal View Transitions (centered on ThemeToggle button) */
+@keyframes sf-vt-hold {
+  from,
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes sf-vt-circle-reveal {
+  from {
+    clip-path: circle(0% at var(--sf-vt-x, 95%) var(--sf-vt-y, 5%));
+  }
+  to {
+    clip-path: circle(var(--sf-vt-r, 150%) at var(--sf-vt-x, 95%) var(--sf-vt-y, 5%));
+  }
+}
+
 ::view-transition-group(root) {
   animation-duration: 0s;
 }
 
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation: none;
+::view-transition-old(root) {
+  animation: sf-vt-hold 650ms linear both;
   mix-blend-mode: normal;
+  z-index: 1;
   pointer-events: none;
 }
 
-::view-transition-old(root) {
-  z-index: 1;
-}
-
 ::view-transition-new(root) {
+  animation: sf-vt-circle-reveal 650ms cubic-bezier(0.65, 0, 0.35, 1) both;
+  mix-blend-mode: normal;
   z-index: 9999;
+  pointer-events: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

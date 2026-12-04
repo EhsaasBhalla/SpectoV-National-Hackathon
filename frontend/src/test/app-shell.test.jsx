@@ -249,11 +249,6 @@ describe("INFERA frontend observatory, Sensor Monitor, Profiles & API integratio
       }),
     );
 
-    const animateCalls = [];
-    document.documentElement.animate = vi.fn((keyframes, options) => {
-      animateCalls.push({ keyframes, options });
-      return { finished: Promise.resolve() };
-    });
     document.startViewTransition = vi.fn((cb) => {
       cb();
       return { ready: Promise.resolve(), finished: Promise.resolve() };
@@ -284,14 +279,13 @@ describe("INFERA frontend observatory, Sensor Monitor, Profiles & API integratio
       expect(document.documentElement.dataset.theme).toBe("light");
       expect(window.localStorage.getItem("infera_theme")).toBe("light");
       expect(document.startViewTransition).toHaveBeenCalledTimes(1);
-      expect(animateCalls).toHaveLength(1);
-      expect(animateCalls[0].options.pseudoElement).toBe("::view-transition-new(root)");
-      expect(animateCalls[0].options.fill).toBe("both");
-      expect(animateCalls[0].keyframes.clipPath[0]).toBe("circle(0% at 90% 5%)");
+      expect(document.documentElement.style.getPropertyValue("--sf-vt-x")).toBe("90%");
+      expect(document.documentElement.style.getPropertyValue("--sf-vt-y")).toBe("5%");
+      expect(Number.parseFloat(document.documentElement.style.getPropertyValue("--sf-vt-r"))).toBeGreaterThan(100);
       expect(document.documentElement.classList.contains("sf-theme-transitioning")).toBe(false);
     });
 
-    // Moving the button dynamically shifts the percentage reveal origin to the new button center
+    // Moving the button dynamically shifts the percentage reveal origin on every subsequent toggle
     rectSpy.mockReturnValue({
       left: 930,
       top: 20,
@@ -304,8 +298,9 @@ describe("INFERA frontend observatory, Sensor Monitor, Profiles & API integratio
 
     await waitFor(() => {
       expect(document.documentElement.dataset.theme).toBe("dark");
-      expect(animateCalls).toHaveLength(2);
-      expect(animateCalls[1].keyframes.clipPath[0]).toBe("circle(0% at 95% 5%)");
+      expect(document.startViewTransition).toHaveBeenCalledTimes(2);
+      expect(document.documentElement.style.getPropertyValue("--sf-vt-x")).toBe("95%");
+      expect(document.documentElement.style.getPropertyValue("--sf-vt-y")).toBe("5%");
       expect(document.documentElement.classList.contains("sf-theme-transitioning")).toBe(false);
     });
 
