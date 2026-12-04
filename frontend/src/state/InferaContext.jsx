@@ -1,4 +1,5 @@
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
 import {
   getAdminToken,
@@ -15,6 +16,51 @@ import { simulateRecovery } from "../api/recovery.js";
 import { fetchDrives, fetchSamples, fetchSampleSensorStatus } from "../api/samples.js";
 
 const InferaContext = createContext(null);
+const THEME_STORAGE_KEY = "infera_theme";
+const AUTH_HINT_STORAGE_KEY = "infera_auth_hint";
+
+function readInitialTheme() {
+  try {
+    const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
+    if (saved === "light" || saved === "dark") return saved;
+    if (document?.documentElement?.dataset?.theme === "light") return "light";
+  } catch {
+    // Ignore storage unavailability cleanly
+  }
+  return "dark";
+}
+
+function applyThemeToDom(nextTheme) {
+  if (typeof document === "undefined") return;
+  const docEl = document.documentElement;
+  docEl.dataset.theme = nextTheme;
+  docEl.style.colorScheme = nextTheme;
+  try {
+    window.localStorage.setItem(THEME_STORAGE_KEY, nextTheme);
+  } catch {
+    // Ignore storage restriction cleanly
+  }
+}
+
+function setAuthHint(active) {
+  try {
+    if (active) {
+      window.localStorage.setItem(AUTH_HINT_STORAGE_KEY, "1");
+    } else {
+      window.localStorage.removeItem(AUTH_HINT_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage restriction cleanly
+  }
+}
+
+function hasAuthHint() {
+  try {
+    return window.localStorage.getItem(AUTH_HINT_STORAGE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
 
 export function InferaProvider({ children }) {
   const [health, setHealth] = useState(null);
@@ -41,8 +87,87 @@ export function InferaProvider({ children }) {
   const [adminToken, setAdminTokenState] = useState(() => getAdminToken());
   const [currentUser, setCurrentUser] = useState(null);
   const [authChecked, setAuthChecked] = useState(false);
+  const [sessionNotice, setSessionNotice] = useState("");
+  const [theme, setTheme] = useState(readInitialTheme);
   const [exploredAbstain, setExploredAbstain] = useState(false);
   const [switchedDrive, setSwitchedDrive] = useState(false);
+  const hadActiveUserRef = useRef(false);
+
+  useEffect(() => {
+    applyThemeToDom(theme);
+  }, [theme]);
+
+  useEffect(() => {
+    hadActiveUserRef.current = Boolean(currentUser);
+  }, [currentUser]);
+
+  const toggleTheme = useCallback(
+    async (anchorEl) => {
+      const nextTheme = theme === "light" ? "dark" : "light";
+      const reducedMotion =
+        typeof window !== "undefined" &&
+        typeof window.matchMedia === "function" &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      const commitSync = () => {
+        applyThemeToDom(nextTheme);
+        try {
+          flushSync(() => setTheme(nextTheme));
+        } catch {
+          setTheme(nextTheme);
+        }
+      };
+
+      if (
+        typeof document === "undefined" ||
+        typeof document.startViewTransition !== "function" ||
+        reducedMotion
+      ) {
+        commitSync();
+        return;
+      }
+
+      let x = window.innerWidth / 2;
+      let y = window.innerHeight / 2;
+      if (anchorEl && typeof anchorEl.getBoundingClientRect === "function") {
+        const rect = anchorEl.getBoundingClientRect();
+        if (rect.width > 0 || rect.height > 0) {
+          x = rect.left + rect.width / 2;
+          y = rect.top + rect.height / 2;
+        }
+      }
+
+      const endRadius = Math.hypot(
+        Math.max(x, window.innerWidth - x),
+        Math.max(y, window.innerHeight - y),
+      );
+
+      try {
+        const transition = document.startViewTransition(() => {
+          commitSync();
+        });
+        await transition.ready;
+        if (typeof document.documentElement.animate === "function") {
+          document.documentElement.animate(
+            {
+              clipPath: [
+                `circle(0px at ${x}px ${y}px)`,
+                `circle(${endRadius}px at ${x}px ${y}px)`,
+              ],
+            },
+            {
+              duration: 540,
+              easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+              pseudoElement: "::view-transition-new(root)",
+            },
+          );
+        }
+      } catch {
+        commitSync();
+      }
+    },
+    [theme],
+  );
 
   const selectDrive = useCallback((driveId) => {
     setSelectedDriveId(driveId);
@@ -79,13 +204,31 @@ export function InferaProvider({ children }) {
         setSelectedRunId((prev) => (prev && runList.some((r) => r.run_id === prev) ? prev : runList[0].run_id));
       }
 
-      if (getSessionToken()) {
+      if (getSessionToken() || hasAuthHint() || hadActiveUserRef.current) {
+        const hadPrior = Boolean(getSessionToken() || hadActiveUserRef.current);
         try {
           const meRes = await fetchCurrentUser(signal?.addEventListener ? signal : undefined);
-          if (!signal?.aborted) setCurrentUser(meRes?.user || null);
-        } catch {
+          if (!signal?.aborted) {
+            if (meRes?.user) {
+              setCurrentUser(meRes.user);
+              setAuthHint(true);
+            } else {
+              persistSessionToken("");
+              setAuthHint(false);
+              setCurrentUser(null);
+            }
+          }
+        } catch (authErr) {
           persistSessionToken("");
-          if (!signal?.aborted) setCurrentUser(null);
+          setAuthHint(false);
+          if (!signal?.aborted) {
+            setCurrentUser(null);
+            if (hadPrior) {
+              setSessionNotice(
+                authErr?.message || "Session expired or signed out because another login occurred.",
+              );
+            }
+          }
         }
       }
       if (!signal?.aborted) setAuthChecked(true);
@@ -211,10 +354,59 @@ export function InferaProvider({ children }) {
 
   const runQuickRecoveryProbe = useCallback(() => runRecoverySimulation(), [runRecoverySimulation]);
 
+  useEffect(() => {
+    if (!currentUser) return undefined;
+    let active = true;
+    const validateActiveSession = async () => {
+      if (!active) return;
+      try {
+        const meRes = await fetchCurrentUser();
+        if (!active) return;
+        if (!meRes?.user) {
+          persistSessionToken("");
+          setAuthHint(false);
+          setCurrentUser(null);
+        }
+      } catch (err) {
+        if (!active) return;
+        if (err?.status === 401) {
+          persistSessionToken("");
+          setAuthHint(false);
+          setCurrentUser(null);
+          setSessionNotice(
+            err?.message || "Session expired or signed out because this account logged in elsewhere.",
+          );
+        }
+      }
+    };
+
+    const onFocus = () => void validateActiveSession();
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") {
+        void validateActiveSession();
+      }
+    };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVisibility);
+    const intervalId = window.setInterval(() => void validateActiveSession(), 25000);
+    return () => {
+      active = false;
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.clearInterval(intervalId);
+    };
+  }, [currentUser]);
+
   const loginAccount = useCallback(async ({ email, password }) => {
     const res = await loginUser({ email, password });
     if (res?.token) persistSessionToken(res.token);
+    setAuthHint(Boolean(res?.user));
     setCurrentUser(res?.user || null);
+    setSessionNotice(
+      res?.previous_session_logged_out
+        ? "Previous active session was expired and logged out for your new JWT session."
+        : "",
+    );
     setAuthChecked(true);
     return res;
   }, []);
@@ -222,21 +414,27 @@ export function InferaProvider({ children }) {
   const registerAccount = useCallback(async (payload) => {
     const res = await registerUser(payload);
     if (res?.token) persistSessionToken(res.token);
+    setAuthHint(Boolean(res?.user));
     setCurrentUser(res?.user || null);
+    setSessionNotice(
+      res?.previous_session_logged_out
+        ? "Previous active session was expired and logged out for your new JWT session."
+        : "",
+    );
     setAuthChecked(true);
     return res;
   }, []);
 
   const logoutAccount = useCallback(async () => {
     try {
-      if (getSessionToken()) {
-        await logoutUser();
-      }
+      await logoutUser();
     } catch {
       // Clear local session cleanly even if backend session already expired
     } finally {
       persistSessionToken("");
+      setAuthHint(false);
       setCurrentUser(null);
+      setSessionNotice("");
     }
   }, []);
 
@@ -282,6 +480,10 @@ export function InferaProvider({ children }) {
     setAdminToken: updateAdminToken,
     currentUser,
     authChecked,
+    sessionNotice,
+    clearSessionNotice: () => setSessionNotice(""),
+    theme,
+    toggleTheme,
     loginAccount,
     registerAccount,
     logoutAccount,

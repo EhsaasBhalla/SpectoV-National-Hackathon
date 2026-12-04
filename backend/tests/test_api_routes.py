@@ -333,30 +333,135 @@ def test_http_auth_register_login_validation_sessions_and_logout(tmp_path: Path,
         )
         assert dup_reg.status_code == 409
 
-        # 4) Active DB session verified via /auth/me
+        # 4) Active DB session verified via /auth/me (both explicit header and HttpOnly JWT cookie)
+        assert reg_data["token_type"] == "jwt"
+        assert len(tok.split(".")) == 3
         me_ok = client.get("/api/v1/auth/me", headers={"X-Session-Token": tok})
         assert me_ok.status_code == 200
         assert me_ok.get_json()["user"]["full_name"] == "Ada Lovelace"
+        assert me_ok.get_json()["token_type"] == "jwt"
 
-        # 5) Login validation, bad password (401), valid login, and seeded demo operator login
-        bad_login = client.post("/api/v1/auth/login", json={"email": "bad-email", "password": ""})
+        # Cookie-only verification works without X-Session-Token header
+        me_cookie_ok = client.get("/api/v1/auth/me")
+        assert me_cookie_ok.status_code == 200
+        assert me_cookie_ok.get_json()["user"]["email"] == "ada@infera.ai"
+
+        # Tampered JWT signature is rejected cleanly
+        hdr_seg, pay_seg, sig_seg = tok.split(".")
+        tampered_tok = f"{hdr_seg}.{pay_seg}.{'A' if sig_seg[0] != 'A' else 'B'}{sig_seg[1:]}"
+        assert client.get("/api/v1/auth/me", headers={"X-Session-Token": tampered_tok}).status_code == 401
+
+        # 5) Login validation, bad password (401), valid login, and seeded demo operator login (separate client)
+        client_two = app.test_client()
+        bad_login = client_two.post("/api/v1/auth/login", json={"email": "bad-email", "password": ""})
         assert bad_login.status_code == 400
         assert "email" in bad_login.get_json()["fields"]
         assert "password" in bad_login.get_json()["fields"]
 
-        wrong_pw = client.post("/api/v1/auth/login", json={"email": "ada@infera.ai", "password": "WrongPass1"})
+        wrong_pw = client_two.post("/api/v1/auth/login", json={"email": "ada@infera.ai", "password": "WrongPass1"})
         assert wrong_pw.status_code == 401
 
-        demo_login = client.post("/api/v1/auth/login", json={"email": "demo@infera.ai", "password": "InferaDemo1"})
+        demo_login = client_two.post("/api/v1/auth/login", json={"email": "demo@infera.ai", "password": "InferaDemo1"})
         assert demo_login.status_code == 200
         assert demo_login.get_json()["user"]["is_demo"] is True
 
-        # 6) Logout revokes token cleanly
+        # 6) Logout revokes token cleanly and clears cookie
         out_resp = client.post("/api/v1/auth/logout", headers={"X-Session-Token": tok})
         assert out_resp.status_code == 200 and out_resp.get_json()["revoked"] is True
         assert client.get("/api/v1/auth/me", headers={"X-Session-Token": tok}).status_code == 401
+        assert client.get("/api/v1/auth/me").status_code == 401
     finally:
         app.extensions["infera"].db_manager.dispose()
+
+
+def test_http_jwt_expiry_single_location_and_active_cookie_logout(tmp_path: Path, dev_bundle_dirs):
+    import base64
+    from datetime import datetime, timedelta, timezone
+    from sqlalchemy import select
+    from app.db.models import UserSessionRecord
+    from app.services.auth_service import AuthService
+
+    cfg = _make_app_settings(tmp_path, dev_bundle_dirs["export_dir"], dev_bundle_dirs["replay_dir"])
+    app = create_app(settings=cfg)
+    container = app.extensions["infera"]
+
+    try:
+        # Use separate test clients simulating two different browser locations
+        loc_a = app.test_client()
+        loc_b = app.test_client()
+
+        # 1) Register Alice from Location A -> inspect HS256 JWT payload claims (exp/iat/sub/jti)
+        reg_resp = loc_a.post(
+            "/api/v1/auth/register",
+            json={
+                "full_name": "Alice Session",
+                "email": "alice@infera.ai",
+                "password": "StrongPass9",
+                "confirm_password": "StrongPass9",
+                "role": "operator",
+            },
+        )
+        assert reg_resp.status_code == 201
+        alice_jwt_a = reg_resp.get_json()["token"]
+        payload_b64 = alice_jwt_a.split(".")[1]
+        payload = json.loads(base64.urlsafe_b64decode(payload_b64 + "=" * ((-len(payload_b64)) % 4)).decode("utf-8"))
+        assert payload["email"] == "alice@infera.ai"
+        assert payload["exp"] > payload["iat"]
+        assert any("infera_auth_jwt=" in c and "HttpOnly" in c for c in reg_resp.headers.getlist("Set-Cookie"))
+
+        # 2) Single-location enforcement: Location B logs into the same account
+        login_b = loc_b.post("/api/v1/auth/login", json={"email": "alice@infera.ai", "password": "StrongPass9"})
+        assert login_b.status_code == 200
+        login_b_json = login_b.get_json()
+        assert login_b_json["revoked_previous_sessions"] >= 1
+        assert login_b_json["previous_session_logged_out"] is True
+        alice_jwt_b = login_b_json["token"]
+        assert alice_jwt_b != alice_jwt_a
+
+        # Location B is valid; Location A's earlier JWT/cookie is now immediately rejected (401)
+        assert loc_b.get("/api/v1/auth/me").status_code == 200
+        me_a = loc_a.get("/api/v1/auth/me", headers={"X-Session-Token": alice_jwt_a})
+        assert me_a.status_code == 401
+
+        # 3) Active cookie rule: Location B STILL has active infera_auth_jwt cookie for Alice;
+        #    signing into demo@infera.ai while that cookie is active MUST expire & log out Alice's JWT!
+        switch_login = loc_b.post("/api/v1/auth/login", json={"email": "demo@infera.ai", "password": "InferaDemo1"})
+        assert switch_login.status_code == 200
+        switch_json = switch_login.get_json()
+        assert switch_json["previous_session_logged_out"] is True
+        demo_jwt = switch_json["token"]
+
+        # Alice's previously active cookie JWT is now expired/revoked even with explicit header
+        assert loc_b.get("/api/v1/auth/me", headers={"X-Session-Token": alice_jwt_b}).status_code == 401
+        # Meanwhile the newly issued cookie/JWT on loc_b belongs to Demo Operator
+        me_demo = loc_b.get("/api/v1/auth/me")
+        assert me_demo.status_code == 200
+        assert me_demo.get_json()["user"]["email"] == "demo@infera.ai"
+
+        # 4) Session expiry check: backdate DB expires_at -> /auth/me rejects as 401; expired JWT exp rejected
+        with container.db_manager.session() as sess:
+            rows = sess.scalars(select(UserSessionRecord).where(UserSessionRecord.revoked_at.is_(None))).all()
+            assert len(rows) >= 1
+            for r in rows:
+                r.expires_at = datetime.now(timezone.utc) - timedelta(seconds=5)
+        assert loc_b.get("/api/v1/auth/me", headers={"X-Session-Token": demo_jwt}).status_code == 401
+
+        # Also verify cryptographic exp enforcement in AuthService directly
+        short_auth = AuthService(
+            db_manager=container.db_manager,
+            session_ttl_hours=1 / 3600,
+            jwt_secret=container.auth_service.jwt_secret,
+        )
+        expired_res = short_auth.login(email="alice@infera.ai", password="StrongPass9")
+        # Force exp in past via decode/verify check with explicit clock or wait 1.1s
+        import time
+
+        time.sleep(1.1)
+        expired_client = app.test_client()
+        exp_resp = expired_client.get("/api/v1/auth/me", headers={"X-Session-Token": expired_res["token"]})
+        assert exp_resp.status_code == 401
+    finally:
+        container.db_manager.dispose()
 
 
 def test_http_uncertainty_decomposition_model_compare_and_policy_preview(

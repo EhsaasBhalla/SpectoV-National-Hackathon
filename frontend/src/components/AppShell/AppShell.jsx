@@ -22,6 +22,7 @@ import { downloadProjectReportPdf } from "../../api/evaluation.js";
 import { useInfera } from "../../state/InferaContext.jsx";
 import { ModelHealthBadge } from "../ModelHealthBadge/ModelHealthBadge.jsx";
 import { ProductBrand } from "../ProductBrand/ProductBrand.jsx";
+import { ThemeToggle } from "../ThemeToggle/ThemeToggle.jsx";
 import styles from "./AppShell.module.css";
 
 const NAV_GROUPS = [
@@ -66,6 +67,8 @@ export function AppShell() {
     connected,
     loading,
     currentUser,
+    sessionNotice,
+    clearSessionNotice,
     logoutAccount,
     refreshConnection,
   } = useInfera();
@@ -219,6 +222,7 @@ export function AppShell() {
           </div>
 
           <div className={styles.topbarRight}>
+            <ThemeToggle />
             <button
               type="button"
               className={`sf-btn-ghost ${styles.topbarBtn}`}
@@ -242,6 +246,20 @@ export function AppShell() {
             <ModelHealthBadge health={health} connected={connected} loading={loading} />
           </div>
         </header>
+
+        {sessionNotice ? (
+          <div className={styles.sessionBanner} role="status">
+            <span>{sessionNotice}</span>
+            <button
+              type="button"
+              className={styles.sessionDismiss}
+              onClick={clearSessionNotice}
+              aria-label="Dismiss session notification"
+            >
+              Dismiss
+            </button>
+          </div>
+        ) : null}
 
         <main className={styles.pageContainer}>
           <Outlet />

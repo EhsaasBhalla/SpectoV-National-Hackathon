@@ -17,6 +17,7 @@ import {
 import { EvidenceBadge } from "../../components/EvidenceBadge/EvidenceBadge.jsx";
 import { ProductBrand } from "../../components/ProductBrand/ProductBrand.jsx";
 import { SensorConstellation } from "../../components/SensorConstellation/SensorConstellation.jsx";
+import { ThemeToggle } from "../../components/ThemeToggle/ThemeToggle.jsx";
 import {
   CHALLENGE_LABEL,
   PRODUCT_TAGLINE,
@@ -205,6 +206,7 @@ export function LandingPage() {
           <Link to="/overview" className="sf-btn-ghost">
             Live Console
           </Link>
+          <ThemeToggle />
           <Link to="/login" className="sf-btn-primary">
             Sign in
           </Link>

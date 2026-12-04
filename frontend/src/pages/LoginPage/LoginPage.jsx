@@ -16,6 +16,7 @@ import { Link, useNavigate } from "react-router-dom";
 
 import { ProductBrand } from "../../components/ProductBrand/ProductBrand.jsx";
 import { SensorConstellation } from "../../components/SensorConstellation/SensorConstellation.jsx";
+import { ThemeToggle } from "../../components/ThemeToggle/ThemeToggle.jsx";
 import { useInfera } from "../../state/InferaContext.jsx";
 import { CHALLENGE_LABEL, PRODUCT_TAGLINE, SENSOR_IDS, SENSOR_SHORT_LABELS } from "../../utils/sensorState.js";
 import styles from "./LoginPage.module.css";
@@ -72,7 +73,8 @@ export function validateAuthFields(mode, form) {
 
 export function LoginPage() {
   const navigate = useNavigate();
-  const { loginAccount, registerAccount, currentUser, logoutAccount } = useInfera();
+  const { loginAccount, registerAccount, currentUser, sessionNotice, clearSessionNotice, logoutAccount } =
+    useInfera();
 
   const [mode, setMode] = useState("signin");
   const [form, setForm] = useState({
@@ -192,9 +194,12 @@ export function LoginPage() {
       </div>
 
       <div className={`${styles.panelColumn} sf-animate-enter`}>
-        <Link to="/" className={styles.brandLink} aria-label="Back to INFERA platform overview">
-          <ProductBrand />
-        </Link>
+        <div className={styles.panelTopBar}>
+          <Link to="/" className={styles.brandLink} aria-label="Back to INFERA platform overview">
+            <ProductBrand />
+          </Link>
+          <ThemeToggle />
+        </div>
 
         <div className={styles.headingBlock}>
           <span className="sf-eyebrow">Operator &amp; Safety Audit Access</span>
@@ -204,6 +209,15 @@ export function LoginPage() {
             signed audit trails—or enter the live console directly as a guest.
           </p>
         </div>
+
+        {sessionNotice && !currentUser ? (
+          <div className={styles.signedBanner} role="status">
+            <div>{sessionNotice}</div>
+            <button type="button" className="sf-btn-ghost" onClick={clearSessionNotice}>
+              Dismiss
+            </button>
+          </div>
+        ) : null}
 
         {currentUser ? (
           <div className={styles.signedBanner} role="status">

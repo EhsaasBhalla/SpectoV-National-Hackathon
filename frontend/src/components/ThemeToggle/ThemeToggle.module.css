@@ -1,0 +1,43 @@
+.toggleBtn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 2.35rem;
+  height: 2.35rem;
+  padding: 0;
+  border: 1px solid var(--sf-line-strong);
+  border-radius: 999px;
+  background: var(--sf-surface-muted);
+  color: var(--sf-ink);
+  cursor: pointer;
+  transition:
+    border-color 180ms ease,
+    background-color 180ms ease,
+    color 180ms ease,
+    transform 180ms var(--ease-out-expo),
+    box-shadow 180ms ease;
+}
+
+.toggleBtn:hover {
+  border-color: var(--sf-teal);
+  color: var(--sf-teal);
+  transform: scale(1.05);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--sf-teal) 14%, transparent);
+}
+
+.toggleBtn:active {
+  transform: scale(0.95);
+}
+
+.iconWrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 280ms var(--ease-out-expo);
+}
+
+.toggleBtn:hover .iconWrap {
+  transform: rotate(18deg);
+}

@@ -120,7 +120,7 @@ export async function requestApiJson(path, options = {}) {
     }
   }
 
-  const init = { method, headers, signal: controller.signal };
+  const init = { method, headers, credentials: "include", signal: controller.signal };
   if (body !== undefined) {
     headers.set("Content-Type", "application/json");
     init.body = JSON.stringify(body);

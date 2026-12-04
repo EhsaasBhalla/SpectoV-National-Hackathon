@@ -34,6 +34,10 @@ describe("INFERA frontend observatory, Sensor Monitor, Profiles & API integratio
     setAdminToken("");
     setSessionToken("");
     window.sessionStorage.clear();
+    window.localStorage.clear();
+    document.documentElement.dataset.theme = "dark";
+    delete document.startViewTransition;
+    delete document.documentElement.animate;
   });
 
   it("enforces pure JavaScript + Vanilla CSS Modules (no TypeScript or Tailwind)", () => {
@@ -227,6 +231,96 @@ describe("INFERA frontend observatory, Sensor Monitor, Profiles & API integratio
     await waitFor(() => {
       expect(loggedOut).toBe(true);
       expect(getSessionToken()).toBe("");
+    });
+  });
+
+  it("toggles circular theme reveal centered on the toggle button and persists preference", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url) => {
+        const target = String(url);
+        if (target.endsWith("/api/v1/health")) {
+          return new Response(
+            JSON.stringify({ status: "ok", api_ready: true, model_ready: true, database: { mode: "postgres", connected: true } }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
+        }
+        return new Response(JSON.stringify({}), { status: 200, headers: { "Content-Type": "application/json" } });
+      }),
+    );
+
+    const animateCalls = [];
+    document.documentElement.animate = vi.fn((keyframes, options) => {
+      animateCalls.push({ keyframes, options });
+      return {};
+    });
+    document.startViewTransition = vi.fn((cb) => {
+      cb();
+      return { ready: Promise.resolve() };
+    });
+
+    const router = createMemoryRouter(routesConfig, { initialEntries: ["/"] });
+    render(<App router={router} />);
+
+    const toggleBtn = screen.getByTestId("theme-toggle-btn");
+    vi.spyOn(toggleBtn, "getBoundingClientRect").mockReturnValue({
+      left: 900,
+      top: 20,
+      width: 40,
+      height: 40,
+      right: 940,
+      bottom: 60,
+    });
+
+    expect(document.documentElement.dataset.theme).toBe("dark");
+    fireEvent.click(toggleBtn);
+
+    await waitFor(() => {
+      expect(document.documentElement.dataset.theme).toBe("light");
+      expect(window.localStorage.getItem("infera_theme")).toBe("light");
+      expect(document.startViewTransition).toHaveBeenCalledTimes(1);
+      expect(animateCalls).toHaveLength(1);
+      expect(animateCalls[0].options.pseudoElement).toBe("::view-transition-new(root)");
+      expect(animateCalls[0].keyframes.clipPath[0]).toBe("circle(0px at 920px 40px)");
+    });
+  });
+
+  it("auto-logs out stale single-location session when /api/v1/auth/me returns 401 on focus/load", async () => {
+    setSessionToken("tok_superseded_1");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url) => {
+        const target = String(url);
+        if (target.endsWith("/api/v1/auth/me")) {
+          return new Response(
+            JSON.stringify({
+              error: "invalid_credentials",
+              detail: "Session logged out because this account signed in from another location or renewed its token.",
+            }),
+            { status: 401, headers: { "Content-Type": "application/json" } },
+          );
+        }
+        if (target.endsWith("/api/v1/health")) {
+          return new Response(
+            JSON.stringify({ status: "ok", api_ready: true, model_ready: true, database: { mode: "postgres", connected: true } }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
+        }
+        if (target.endsWith("/api/v1/datasets")) return new Response(JSON.stringify({ dataset_profiles: [] }), { status: 200, headers: { "Content-Type": "application/json" } });
+        if (target.endsWith("/api/v1/presets")) return new Response(JSON.stringify({ corruption_presets: {} }), { status: 200, headers: { "Content-Type": "application/json" } });
+        if (target.endsWith("/api/v1/drives")) return new Response(JSON.stringify({ drives: [] }), { status: 200, headers: { "Content-Type": "application/json" } });
+        if (target.endsWith("/api/v1/models")) return new Response(JSON.stringify({ models: [] }), { status: 200, headers: { "Content-Type": "application/json" } });
+        if (target.startsWith("/api/v1/runs")) return new Response(JSON.stringify({ runs: [] }), { status: 200, headers: { "Content-Type": "application/json" } });
+        return new Response(JSON.stringify({}), { status: 200, headers: { "Content-Type": "application/json" } });
+      }),
+    );
+
+    const router = createMemoryRouter(routesConfig, { initialEntries: ["/overview"] });
+    render(<App router={router} />);
+
+    await waitFor(() => {
+      expect(getSessionToken()).toBe("");
+      expect(screen.getByText(/signed in from another location/i)).toBeInTheDocument();
     });
   });
 

@@ -45,7 +45,7 @@ def create_app(
     CORS(
         app,
         resources={r"/api/*": {"origins": list(cfg.replay.cors_allowed_origins)}},
-        supports_credentials=False,
+        supports_credentials=True,
         allow_headers=["Content-Type", "Authorization", "X-Admin-Token", "X-Actor", "X-Session-Key", "X-Session-Token"],
         methods=["GET", "POST", "OPTIONS"],
     )
@@ -130,7 +130,10 @@ def create_app(
         db_mode=db_mode,
     )
     rate_limiter = AdminRateLimiter(max_per_minute=cfg.auth.rate_limit_per_min)
-    auth_service = AuthService(db_manager=db_manager)
+    auth_service = AuthService(
+        db_manager=db_manager,
+        secret_file_path=cfg.database.fallback_sqlite_path.parent / ".jwt_secret",
+    )
     auth_service.ensure_demo_user()
 
     app.extensions["infera"] = ServiceContainer(
