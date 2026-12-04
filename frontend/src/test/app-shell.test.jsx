@@ -429,8 +429,8 @@ describe("INFERA frontend observatory, Sensor Monitor, Profiles & API integratio
     render(<App router={router} />);
 
     await waitFor(() => {
-      expect(screen.getByText("API + DB READY")).toBeInTheDocument();
       expect(screen.getByText("ALL REQUESTED")).toBeInTheDocument();
+      expect(screen.queryByText("API + DB READY")).toBeNull();
     });
     expect(screen.getByText("PostgreSQL")).toBeInTheDocument();
     expect(screen.getByText("run_persisted_1")).toBeInTheDocument();
@@ -934,7 +934,7 @@ describe("INFERA frontend observatory, Sensor Monitor, Profiles & API integratio
     await waitFor(() => {
       expect(screen.getByRole("alert")).toHaveTextContent(/could not be reached/i);
     });
-    expect(screen.getAllByText(/^offline$/i).length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText(/^offline$/i).length).toBeGreaterThanOrEqual(1);
   });
 
   it("renders RecoveryPage with simulation playback, SVG curve, and step stepping", async () => {

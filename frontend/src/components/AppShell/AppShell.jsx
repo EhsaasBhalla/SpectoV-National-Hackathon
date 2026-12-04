@@ -20,7 +20,6 @@ import {
 
 import { downloadProjectReportPdf } from "../../api/evaluation.js";
 import { useInfera } from "../../state/InferaContext.jsx";
-import { ModelHealthBadge } from "../ModelHealthBadge/ModelHealthBadge.jsx";
 import { ProductBrand } from "../ProductBrand/ProductBrand.jsx";
 import { ThemeToggle } from "../ThemeToggle/ThemeToggle.jsx";
 import styles from "./AppShell.module.css";
@@ -243,7 +242,6 @@ export function AppShell() {
               <RefreshCw size={14} className={loading ? styles.spinning : ""} aria-hidden="true" />
               <span>Sync</span>
             </button>
-            <ModelHealthBadge health={health} connected={connected} loading={loading} />
           </div>
         </header>
 
