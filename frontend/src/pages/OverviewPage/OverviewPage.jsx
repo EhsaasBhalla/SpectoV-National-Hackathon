@@ -10,7 +10,6 @@ import {
   ChevronRight,
   Cpu,
   Database,
-  Download,
   Eye,
   Play,
   RotateCcw,
@@ -19,7 +18,6 @@ import {
   Waves,
 } from "lucide-react";
 
-import { downloadProjectReportPdf } from "../../api/evaluation.js";
 import { getSamplePreviewUrl } from "../../api/samples.js";
 import { GateAllocationPanel } from "../../components/GateAllocationPanel/GateAllocationPanel.jsx";
 import { IntegrityMeter } from "../../components/IntegrityMeter/IntegrityMeter.jsx";
@@ -69,8 +67,6 @@ export function OverviewPage() {
   const [runsPage, setRunsPage] = useState(1);
   const [rgbFailed, setRgbFailed] = useState(false);
   const [thermalFailed, setThermalFailed] = useState(false);
-  const [downloadingPdf, setDownloadingPdf] = useState(false);
-  const [pdfError, setPdfError] = useState(null);
 
   const frameInference = latestInference?.sample_id === selectedSampleId ? latestInference : null;
   const activeSensorMap = frameInference?.sensor_status || sensorStatusData?.sensor_status || {};
@@ -131,22 +127,6 @@ export function OverviewPage() {
     await executeInference({ mode: "accuracy_first", ...payload });
   };
 
-  const handleDownloadPdf = async () => {
-    setDownloadingPdf(true);
-    setPdfError(null);
-    try {
-      await downloadProjectReportPdf({
-        sampleId: selectedSampleId,
-        runId: latestInference?.run_id,
-        simId: latestRecovery?.sim_id,
-      });
-    } catch (err) {
-      setPdfError(err?.message || "Failed generating operational PDF audit report.");
-    } finally {
-      setDownloadingPdf(false);
-    }
-  };
-
   return (
     <div className={`${styles.root} sf-animate-enter`}>
       <div className={styles.header}>
@@ -192,15 +172,6 @@ export function OverviewPage() {
           >
             <Activity size={15} aria-hidden="true" />
             <span>{simulatingRecovery ? "Simulating..." : "Probe Recovery Clip"}</span>
-          </button>
-          <button
-            type="button"
-            className="sf-btn-ghost"
-            onClick={() => void handleDownloadPdf()}
-            disabled={!health?.api_ready || downloadingPdf}
-          >
-            <Download size={15} aria-hidden="true" />
-            <span>{downloadingPdf ? "Building PDF..." : "Export Audit PDF"}</span>
           </button>
           <Link to="/sensor-monitor" className="sf-btn-ghost">
             <span>Open 6-Stream Monitor</span>
@@ -282,10 +253,10 @@ export function OverviewPage() {
         </div>
       </section>
 
-      {(error || actionError || pdfError) && (
+      {(error || actionError) && (
         <div className={styles.errorBanner} role="alert">
           <AlertTriangle size={16} aria-hidden="true" />
-          <span>{error || actionError || pdfError}</span>
+          <span>{error || actionError}</span>
         </div>
       )}
 

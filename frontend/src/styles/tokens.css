@@ -1,57 +1,59 @@
-/* INFERA Design Tokens — Obsidian Dark & Daylight Telemetry Palettes */
+/* INFERA Design Tokens — Chrome GM3 Neutral Graphite Dark & Daylight Tonal Palettes */
 
 :root,
 :root[data-theme="dark"] {
-  --radius: 0.65rem;
-  --radius-sm: 0.35rem;
-  --radius-lg: 0.9rem;
+  --radius: 0.95rem;
+  --radius-sm: 0.55rem;
+  --radius-lg: 1.15rem;
 
-  /* Core surfaces */
-  --sf-canvas: oklch(0.1738 0.0244 265.2);
-  --sf-surface: oklch(0.2379 0.0365 258.87);
-  --sf-raised: oklch(0.2631 0.0396 259.34);
-  --sf-surface-muted: oklch(0.2093 0.0323 262.41);
+  /* Core Chrome-style neutral tonal surfaces (low eye fatigue) */
+  --sf-canvas: oklch(0.198 0.008 270);
+  --sf-surface: oklch(0.252 0.01 270);
+  --sf-raised: oklch(0.296 0.012 270);
+  --sf-surface-muted: oklch(0.224 0.009 270);
 
-  /* Ink & borders */
-  --sf-ink: oklch(0.9597 0.012 259.82);
-  --sf-ink-soft: oklch(0.7683 0.0314 256.03);
-  --sf-muted: oklch(0.6087 0.0398 257.41);
-  --sf-line: oklch(0.3295 0.0425 256.87);
-  --sf-line-strong: oklch(0.41 0.048 256.87);
+  /* Ink & soft tonal dividers */
+  --sf-ink: oklch(0.925 0.005 265);
+  --sf-ink-soft: oklch(0.775 0.012 265);
+  --sf-muted: oklch(0.64 0.015 265);
+  --sf-line: oklch(0.332 0.012 270);
+  --sf-line-strong: oklch(0.415 0.015 270);
   --sf-white: oklch(1 0 0);
 
-  /* Sidebar tones */
-  --sf-forest: oklch(0.2093 0.0323 262.41);
-  --sf-forest-raised: oklch(0.2379 0.0365 258.87);
+  /* Sidebar tones (Discord / Chrome neutral charcoal rail) */
+  --sf-forest: oklch(0.214 0.008 270);
+  --sf-forest-raised: oklch(0.286 0.012 270);
 
-  /* Primary accents */
-  --sf-teal: oklch(0.7925 0.1335 191.15);
-  --sf-teal-wash: oklch(0.29 0.055 220);
-  --sf-blue: oklch(0.7206 0.131 251.57);
-  --sf-brass: oklch(0.7441 0.1204 74.23);
-  --sf-brass-wash: oklch(0.3 0.055 74);
-  --sf-coral: oklch(0.6563 0.1346 13.9);
-  --sf-coral-dark: oklch(0.5507 0.1397 26.92);
-  --sf-coral-wash: oklch(0.27 0.055 20);
+  /* Calm primary accents & Chrome pill tones */
+  --sf-teal: oklch(0.755 0.112 192);
+  --sf-teal-wash: oklch(0.285 0.038 205);
+  --sf-blue: oklch(0.735 0.115 258);
+  --sf-brass: oklch(0.75 0.105 74);
+  --sf-brass-wash: oklch(0.295 0.04 74);
+  --sf-coral: oklch(0.67 0.125 18);
+  --sf-coral-dark: oklch(0.56 0.13 24);
+  --sf-coral-wash: oklch(0.275 0.042 20);
+  --sf-pill-accent: oklch(0.365 0.095 278);
+  --sf-pill-ink: oklch(0.89 0.045 278);
 
   /* Modality identity tokens (supports both radar & radar_cmht aliases) */
-  --sf-sensor-rgb: oklch(0.5246 0.0669 180.51);
-  --sf-sensor-thermal: oklch(0.6801 0.1155 66.45);
-  --sf-sensor-lidar: oklch(0.5698 0.079 252.84);
-  --sf-sensor-radar: oklch(0.6266 0.1205 38.2);
-  --sf-sensor-radar_cmht: oklch(0.6266 0.1205 38.2);
-  --sf-sensor-imu: oklch(0.5887 0.0721 296.82);
-  --sf-sensor-gps: oklch(0.6464 0.0847 120.27);
+  --sf-sensor-rgb: oklch(0.64 0.085 182);
+  --sf-sensor-thermal: oklch(0.71 0.105 66);
+  --sf-sensor-lidar: oklch(0.66 0.09 254);
+  --sf-sensor-radar: oklch(0.67 0.11 38);
+  --sf-sensor-radar_cmht: oklch(0.67 0.11 38);
+  --sf-sensor-imu: oklch(0.66 0.085 296);
+  --sf-sensor-gps: oklch(0.68 0.09 124);
 
   /* 8 Runtime Sensor Health States */
-  --sf-healthy: oklch(0.5278 0.0758 163.64);
-  --sf-degraded: oklch(0.628 0.1128 69.5);
-  --sf-missing: oklch(0.6203 0.0139 164.54);
-  --sf-stale: oklch(0.5836 0.0559 251.44);
-  --sf-malformed: oklch(0.5507 0.1397 26.92);
-  --sf-unsynced: oklch(0.5745 0.0806 310.95);
-  --sf-recovering: oklch(0.5695 0.0787 302.32);
-  --sf-unknown: oklch(0.6087 0.0398 257.41);
+  --sf-healthy: oklch(0.64 0.09 164);
+  --sf-degraded: oklch(0.71 0.105 70);
+  --sf-missing: oklch(0.62 0.012 265);
+  --sf-stale: oklch(0.64 0.065 252);
+  --sf-malformed: oklch(0.65 0.13 24);
+  --sf-unsynced: oklch(0.66 0.085 310);
+  --sf-recovering: oklch(0.66 0.085 300);
+  --sf-unknown: oklch(0.64 0.015 265);
 
   /* Typography */
   --font-sans: "Space Grotesk", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -62,44 +64,46 @@
 }
 
 :root[data-theme="light"] {
-  --sf-canvas: oklch(0.968 0.006 248);
-  --sf-surface: oklch(0.996 0.002 250);
-  --sf-raised: oklch(0.942 0.011 250);
-  --sf-surface-muted: oklch(0.954 0.008 248);
+  --sf-canvas: oklch(0.958 0.004 260);
+  --sf-surface: oklch(0.996 0.002 260);
+  --sf-raised: oklch(0.925 0.006 260);
+  --sf-surface-muted: oklch(0.942 0.005 260);
 
-  --sf-ink: oklch(0.21 0.03 258);
-  --sf-ink-soft: oklch(0.35 0.03 258);
-  --sf-muted: oklch(0.49 0.032 257);
-  --sf-line: oklch(0.865 0.016 252);
-  --sf-line-strong: oklch(0.76 0.024 252);
+  --sf-ink: oklch(0.215 0.016 265);
+  --sf-ink-soft: oklch(0.38 0.018 265);
+  --sf-muted: oklch(0.51 0.018 265);
+  --sf-line: oklch(0.875 0.008 260);
+  --sf-line-strong: oklch(0.78 0.012 260);
   --sf-white: oklch(1 0 0);
 
-  --sf-forest: oklch(0.944 0.01 248);
-  --sf-forest-raised: oklch(0.985 0.004 250);
+  --sf-forest: oklch(0.942 0.005 260);
+  --sf-forest-raised: oklch(0.905 0.008 260);
 
-  --sf-teal: oklch(0.47 0.125 192);
-  --sf-teal-wash: oklch(0.92 0.04 192);
-  --sf-blue: oklch(0.48 0.145 252);
-  --sf-brass: oklch(0.54 0.135 68);
-  --sf-brass-wash: oklch(0.93 0.04 72);
-  --sf-coral: oklch(0.52 0.16 20);
-  --sf-coral-dark: oklch(0.44 0.16 24);
-  --sf-coral-wash: oklch(0.94 0.035 20);
+  --sf-teal: oklch(0.47 0.115 192);
+  --sf-teal-wash: oklch(0.92 0.032 192);
+  --sf-blue: oklch(0.48 0.135 258);
+  --sf-brass: oklch(0.54 0.125 68);
+  --sf-brass-wash: oklch(0.93 0.035 72);
+  --sf-coral: oklch(0.52 0.15 20);
+  --sf-coral-dark: oklch(0.44 0.15 24);
+  --sf-coral-wash: oklch(0.94 0.03 20);
+  --sf-pill-accent: oklch(0.91 0.042 275);
+  --sf-pill-ink: oklch(0.36 0.095 275);
 
-  --sf-sensor-rgb: oklch(0.44 0.1 182);
-  --sf-sensor-thermal: oklch(0.53 0.14 64);
-  --sf-sensor-lidar: oklch(0.46 0.12 252);
-  --sf-sensor-radar: oklch(0.5 0.14 38);
-  --sf-sensor-radar_cmht: oklch(0.5 0.14 38);
-  --sf-sensor-imu: oklch(0.46 0.12 296);
-  --sf-sensor-gps: oklch(0.48 0.11 124);
+  --sf-sensor-rgb: oklch(0.45 0.095 182);
+  --sf-sensor-thermal: oklch(0.53 0.13 64);
+  --sf-sensor-lidar: oklch(0.47 0.115 252);
+  --sf-sensor-radar: oklch(0.51 0.13 38);
+  --sf-sensor-radar_cmht: oklch(0.51 0.13 38);
+  --sf-sensor-imu: oklch(0.47 0.11 296);
+  --sf-sensor-gps: oklch(0.49 0.1 124);
 
-  --sf-healthy: oklch(0.44 0.105 163);
-  --sf-degraded: oklch(0.53 0.135 68);
-  --sf-missing: oklch(0.5 0.02 250);
-  --sf-stale: oklch(0.47 0.09 252);
-  --sf-malformed: oklch(0.49 0.165 24);
-  --sf-unsynced: oklch(0.48 0.125 310);
-  --sf-recovering: oklch(0.47 0.125 300);
-  --sf-unknown: oklch(0.49 0.035 257);
+  --sf-healthy: oklch(0.45 0.1 163);
+  --sf-degraded: oklch(0.54 0.125 68);
+  --sf-missing: oklch(0.51 0.015 260);
+  --sf-stale: oklch(0.47 0.085 252);
+  --sf-malformed: oklch(0.49 0.155 24);
+  --sf-unsynced: oklch(0.48 0.115 310);
+  --sf-recovering: oklch(0.47 0.115 300);
+  --sf-unknown: oklch(0.51 0.018 265);
 }

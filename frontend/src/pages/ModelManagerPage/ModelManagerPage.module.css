@@ -100,11 +100,20 @@
 .tokenRow {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 0.5rem;
 }
 
 .tokenRow :global(.sf-input) {
-  flex: 1 1 13rem;
+  flex: 1 1 11rem;
+  min-width: 0;
+}
+
+.tokenActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex: 0 0 auto;
 }
 
 .metaGrid {

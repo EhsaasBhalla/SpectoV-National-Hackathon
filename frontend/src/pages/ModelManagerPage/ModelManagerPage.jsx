@@ -240,25 +240,27 @@ export function ModelManagerPage() {
               <input
                 type="password"
                 className="sf-input"
-                placeholder="Enter operator authorization token..."
+                placeholder="Enter operator token..."
                 aria-label="Runtime Admin Token"
                 value={tokenDraft}
                 onChange={(e) => setTokenDraft(e.target.value)}
               />
-              <button type="submit" className="sf-btn-primary" disabled={!tokenDraft.trim()}>
-                Save Token
-              </button>
-              <button
-                type="button"
-                className="sf-btn-ghost"
-                disabled={!adminToken}
-                onClick={() => {
-                  setAdminToken("");
-                  setFeedback({ kind: "success", text: "Session admin token cleared." });
-                }}
-              >
-                Clear
-              </button>
+              <div className={styles.tokenActions}>
+                <button type="submit" className="sf-btn-primary" disabled={!tokenDraft.trim()}>
+                  Save Token
+                </button>
+                <button
+                  type="button"
+                  className="sf-btn-ghost"
+                  disabled={!adminToken}
+                  onClick={() => {
+                    setAdminToken("");
+                    setFeedback({ kind: "success", text: "Session admin token cleared." });
+                  }}
+                >
+                  Clear
+                </button>
+              </div>
             </div>
           </form>
         </article>

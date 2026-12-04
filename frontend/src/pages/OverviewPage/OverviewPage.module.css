@@ -49,29 +49,27 @@
 
 .demoBar {
   display: grid;
-  gap: 0.58rem;
-  padding: 0.72rem 0.92rem;
-  border: 1px solid color-mix(in oklab, var(--sf-teal) 26%, var(--sf-line));
+  gap: 0.6rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid color-mix(in oklab, var(--sf-line) 65%, transparent);
   border-radius: var(--radius);
-  background: color-mix(in oklab, var(--sf-teal) 5%, var(--sf-surface-muted));
+  background: var(--sf-surface);
 }
 
 .demoLabel {
   display: inline-flex;
   align-items: center;
   gap: 0.42rem;
-  color: var(--sf-ink);
-  font-family: var(--font-mono);
-  font-size: 0.66rem;
+  color: var(--sf-muted);
+  font-size: 0.72rem;
   font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  letter-spacing: 0.01em;
 }
 
 .demoBtns {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.48rem;
+  gap: 0.45rem;
 }
 
 .demoChip,
@@ -79,10 +77,10 @@
   display: inline-flex;
   align-items: center;
   gap: 0.36rem;
-  padding: 0.36rem 0.68rem;
-  border: 1px solid var(--sf-line-strong);
-  border-radius: 0.42rem;
-  background: var(--sf-surface);
+  padding: 0.4rem 0.82rem;
+  border: 1px solid color-mix(in oklab, var(--sf-line) 70%, transparent);
+  border-radius: 999px;
+  background: var(--sf-surface-muted);
   color: var(--sf-ink-soft);
   font-family: var(--font-sans);
   font-size: 0.74rem;
@@ -92,14 +90,16 @@
 }
 
 .demoChip:hover:not(:disabled) {
-  border-color: var(--sf-teal);
+  background: var(--sf-raised);
+  border-color: color-mix(in oklab, var(--sf-teal) 50%, var(--sf-line));
   color: var(--sf-ink);
 }
 
 .demoChipActive {
-  border-color: var(--sf-teal);
-  background: color-mix(in oklab, var(--sf-teal) 15%, var(--sf-surface));
+  border-color: color-mix(in oklab, var(--sf-teal) 55%, transparent);
+  background: color-mix(in oklab, var(--sf-teal) 14%, var(--sf-surface-muted));
   color: var(--sf-teal);
+  font-weight: 600;
 }
 
 .demoChip:disabled,

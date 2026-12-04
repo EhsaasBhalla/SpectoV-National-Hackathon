@@ -19,8 +19,8 @@ import { ProductBrand } from "../../components/ProductBrand/ProductBrand.jsx";
 import { SensorConstellation } from "../../components/SensorConstellation/SensorConstellation.jsx";
 import { ThemeToggle } from "../../components/ThemeToggle/ThemeToggle.jsx";
 import {
-  CHALLENGE_LABEL,
   PRODUCT_TAGLINE,
+  PROJECT_NAME,
   SENSOR_IDS,
   SENSOR_LABELS,
   SENSOR_STATE_LABELS,
@@ -216,7 +216,6 @@ export function LandingPage() {
       <main>
         <section className={styles.hero} aria-labelledby="landing-hero-title">
           <div className={`${styles.heroCopyBlock} sf-animate-enter`}>
-            <div className={styles.challengeTag}>{CHALLENGE_LABEL}</div>
             <h1 className={styles.heroTitle} id="landing-hero-title">
               <span>What happens when a sensor goes silent?</span>
               <span className={styles.heroTitleAccent}>Intelligence beyond missing signals.</span>
@@ -361,7 +360,7 @@ export function LandingPage() {
       <footer className={styles.foot}>
         <ProductBrand subtitle="Adaptive multimodal intelligence" />
         <span>
-          {CHALLENGE_LABEL} · {PRODUCT_TAGLINE}
+          {PROJECT_NAME} · {PRODUCT_TAGLINE}
         </span>
       </footer>
     </div>

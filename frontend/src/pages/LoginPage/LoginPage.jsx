@@ -18,7 +18,7 @@ import { ProductBrand } from "../../components/ProductBrand/ProductBrand.jsx";
 import { SensorConstellation } from "../../components/SensorConstellation/SensorConstellation.jsx";
 import { ThemeToggle } from "../../components/ThemeToggle/ThemeToggle.jsx";
 import { useInfera } from "../../state/InferaContext.jsx";
-import { CHALLENGE_LABEL, PRODUCT_TAGLINE, SENSOR_IDS, SENSOR_SHORT_LABELS } from "../../utils/sensorState.js";
+import { PRODUCT_TAGLINE, SENSOR_IDS, SENSOR_SHORT_LABELS } from "../../utils/sensorState.js";
 import styles from "./LoginPage.module.css";
 
 const DEMO_SENSORS = SENSOR_IDS.map((id) => ({
@@ -183,7 +183,6 @@ export function LoginPage() {
     <div className={styles.layout}>
       <div className={styles.artColumn}>
         <div className={styles.artHead}>
-          <span className={styles.challengeTag}>{CHALLENGE_LABEL}</span>
           <h2>One core. Changing evidence.</h2>
           <p>Inspect how multimodal intelligence responds when signals degrade, disappear, and return.</p>
         </div>
@@ -305,7 +304,7 @@ export function LoginPage() {
                       type="text"
                       name="organization"
                       autoComplete="organization"
-                      placeholder="SenseFusion Lab"
+                      placeholder="INFERA Observatory"
                       value={form.organization}
                       onChange={(e) => updateField("organization", e.target.value, "organization")}
                     />

@@ -3,7 +3,6 @@
  */
 
 export const PROJECT_NAME = "INFERA";
-export const CHALLENGE_LABEL = "SenseFusion — SNH-AI-04";
 export const PRODUCT_TAGLINE = "Perception Beyond Sensor Failure.";
 
 export const SENSOR_IDS = ["rgb", "thermal", "lidar", "radar_cmht", "imu", "gps"];

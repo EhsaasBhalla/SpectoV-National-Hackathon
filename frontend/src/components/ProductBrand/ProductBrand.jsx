@@ -1,7 +1,7 @@
 import { PROJECT_NAME } from "../../utils/sensorState.js";
 import styles from "./ProductBrand.module.css";
 
-export function ProductBrand({ subtitle = "SenseFusion · SNH-AI-04", compact = false }) {
+export function ProductBrand({ subtitle = "Adaptive Intelligence", compact = false, iconOnly = false }) {
   return (
     <div className={styles.brand}>
       <div className={compact ? `${styles.mark} ${styles.markCompact}` : styles.mark} aria-hidden="true">
@@ -11,10 +11,12 @@ export function ProductBrand({ subtitle = "SenseFusion · SNH-AI-04", compact = 
           <circle cx="12" cy="12" r="2.8" fill="currentColor" />
         </svg>
       </div>
-      <div className={styles.copy}>
-        <span className={styles.name}>{PROJECT_NAME}</span>
-        {subtitle ? <span className={styles.subtitle}>{subtitle}</span> : null}
-      </div>
+      {!iconOnly ? (
+        <div className={styles.copy}>
+          <span className={styles.name}>{PROJECT_NAME}</span>
+          {subtitle ? <span className={styles.subtitle}>{subtitle}</span> : null}
+        </div>
+      ) : null}
     </div>
   );
 }

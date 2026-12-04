@@ -276,7 +276,7 @@ class AuthService:
                     UserAccountRecord(
                         email=DEMO_USER_EMAIL,
                         full_name=DEMO_USER_NAME,
-                        organization="INFERA SenseFusion Observatory",
+                        organization="INFERA Observatory",
                         role=UserRole.OPERATOR,
                         password_hash=generate_password_hash(DEMO_USER_SECRET),
                         is_demo=True,

@@ -2,11 +2,8 @@
   min-height: 100vh;
   color: var(--sf-ink);
   background:
-    radial-gradient(900px 520px at 82% 16%, color-mix(in oklab, var(--sf-teal) 6%, transparent), transparent 68%),
-    linear-gradient(color-mix(in oklab, var(--sf-line) 7%, transparent) 1px, transparent 1px),
-    linear-gradient(90deg, color-mix(in oklab, var(--sf-line) 7%, transparent) 1px, transparent 1px),
+    radial-gradient(880px 500px at 82% 14%, color-mix(in oklab, var(--sf-teal) 5%, transparent), transparent 68%),
     var(--sf-canvas);
-  background-size: auto, 48px 48px, 48px 48px, auto;
 }
 
 .page > * {

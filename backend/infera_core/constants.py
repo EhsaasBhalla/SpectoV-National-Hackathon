@@ -3,7 +3,7 @@
 from typing import Dict, List, Tuple
 
 PROJECT_NAME = "infera"
-CHALLENGE_LABEL = "SenseFusion — SNH-AI-04"
+CHALLENGE_LABEL = "INFERA Adaptive Multimodal Platform"
 TAGLINE = "Perception Beyond Sensor Failure."
 
 SENSOR_ORDER: List[str] = ["rgb", "thermal", "lidar", "radar_cmht", "imu", "gps"]

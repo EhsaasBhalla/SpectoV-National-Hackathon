@@ -457,11 +457,28 @@ describe("INFERA frontend observatory, Sensor Monitor, Profiles & API integratio
     });
     const toggleEl = screen.getByTestId("theme-toggle-btn");
     expect(toggleEl.parentElement?.lastElementChild).toBe(toggleEl);
-    expect(screen.getByText("PostgreSQL")).toBeInTheDocument();
+    // Sidebar footer no longer renders redundant DB status banner
+    expect(screen.queryByText(/^PostgreSQL$/i)).toBeNull();
+    expect(screen.queryByText(/SNH-AI-04|SenseFusion/i)).toBeNull();
     expect(screen.getByText("run_persisted_1")).toBeInTheDocument();
     expect(screen.getByText("Scene Verdict")).toBeInTheDocument();
     expect(screen.getByText("AWAITING RUN")).toBeInTheDocument();
     expect(screen.queryByText(/LVL /i)).toBeNull();
+
+    // Contract sidebar into Discord-style icon rail and confirm floating hover tooltip
+    const collapseBtn = screen.getByTestId("sidebar-collapse-btn");
+    fireEvent.click(collapseBtn);
+    await waitFor(() => {
+      expect(window.localStorage.getItem("infera_sidebar_collapsed")).toBe("true");
+      expect(screen.getByRole("complementary", { name: /INFERA navigation/i })).toHaveAttribute(
+        "data-collapsed",
+        "true",
+      );
+    });
+    fireEvent.mouseEnter(screen.getByRole("link", { name: /Fault Stress Lab/i }));
+    expect(screen.getByTestId("discord-rail-tooltip")).toHaveTextContent(/Fault Stress Lab/i);
+    fireEvent.click(collapseBtn);
+    expect(window.localStorage.getItem("infera_sidebar_collapsed")).toBe("false");
 
     const runBtn = screen.getByRole("button", { name: /Run Calibrated Inference/i });
     await waitFor(() => expect(runBtn).toBeEnabled());
@@ -959,7 +976,7 @@ describe("INFERA frontend observatory, Sensor Monitor, Profiles & API integratio
     await waitFor(() => {
       expect(screen.getByRole("alert")).toHaveTextContent(/could not be reached/i);
     });
-    expect(screen.getAllByText(/^offline$/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByText(/^offline$/i)).toBeNull();
   });
 
   it("renders RecoveryPage with simulation playback, SVG curve, and step stepping", async () => {

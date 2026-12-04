@@ -1,20 +1,22 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import {
   Activity,
   Cpu,
-  Database,
   Download,
   Eye,
   FlaskConical,
   GitBranch,
   Home,
   Layers,
+  LogIn,
   LogOut,
   Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
   RefreshCw,
   TrendingUp,
-  UserCheck,
+  User,
   X,
 } from "lucide-react";
 
@@ -23,6 +25,16 @@ import { useInfera } from "../../state/InferaContext.jsx";
 import { ProductBrand } from "../ProductBrand/ProductBrand.jsx";
 import { ThemeToggle } from "../ThemeToggle/ThemeToggle.jsx";
 import styles from "./AppShell.module.css";
+
+const SIDEBAR_STORAGE_KEY = "infera_sidebar_collapsed";
+
+function readInitialSidebarCollapsed() {
+  try {
+    return window.localStorage.getItem(SIDEBAR_STORAGE_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
 
 const NAV_GROUPS = [
   {
@@ -51,6 +63,8 @@ const NAV_GROUPS = [
 
 export function AppShell() {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(readInitialSidebarCollapsed);
+  const [discordTooltip, setDiscordTooltip] = useState(null);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   const location = useLocation();
   const {
@@ -72,6 +86,31 @@ export function AppShell() {
     refreshConnection,
   } = useInfera();
 
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(SIDEBAR_STORAGE_KEY, sidebarCollapsed ? "true" : "false");
+    } catch {
+      // Ignore storage unavailability cleanly
+    }
+    if (!sidebarCollapsed) {
+      setDiscordTooltip(null);
+    }
+  }, [sidebarCollapsed]);
+
+  const showRailTip = (el, label, groupLabel = "") => {
+    if (!sidebarCollapsed || !el || typeof el.getBoundingClientRect !== "function") return;
+    if (typeof window !== "undefined" && window.innerWidth <= 960) return;
+    const rect = el.getBoundingClientRect();
+    setDiscordTooltip({
+      label,
+      groupLabel,
+      top: rect.top + rect.height / 2,
+      left: rect.right + 14,
+    });
+  };
+
+  const hideRailTip = () => setDiscordTooltip(null);
+
   const handleDownloadReport = async () => {
     setDownloadingPdf(true);
     try {
@@ -88,17 +127,49 @@ export function AppShell() {
   };
 
   const activeModel = health?.active_model;
-  const dbMode = health?.database?.mode || "connecting";
-  const dbConnected = Boolean(health?.database?.connected);
-  const profile = health?.deploy_profile || "standard";
+  const userInitial = currentUser?.full_name ? currentUser.full_name.trim().charAt(0).toUpperCase() : "O";
 
   return (
-    <div className={styles.shell}>
-      <aside className={styles.sidebar} data-open={mobileOpen ? "true" : "false"} aria-label="INFERA navigation">
+    <div className={styles.shell} data-collapsed={sidebarCollapsed ? "true" : "false"}>
+      <aside
+        className={styles.sidebar}
+        data-open={mobileOpen ? "true" : "false"}
+        data-collapsed={sidebarCollapsed ? "true" : "false"}
+        aria-label="INFERA navigation"
+      >
         <div className={styles.sidebarTop}>
-          <NavLink to="/" className={styles.brandLink} onClick={() => setMobileOpen(false)} title="Return to Platform Overview">
-            <ProductBrand compact subtitle="Adaptive Perception" />
+          <NavLink
+            to="/"
+            className={styles.brandLink}
+            onClick={() => {
+              setMobileOpen(false);
+              hideRailTip();
+            }}
+            onMouseEnter={(e) => showRailTip(e.currentTarget, "INFERA Home", "Platform")}
+            onMouseLeave={hideRailTip}
+            onFocus={(e) => showRailTip(e.currentTarget, "INFERA Home", "Platform")}
+            onBlur={hideRailTip}
+            title="Return to Platform Overview"
+          >
+            <ProductBrand compact subtitle="Adaptive Perception" iconOnly={sidebarCollapsed} />
           </NavLink>
+
+          <button
+            type="button"
+            className={styles.collapseBtn}
+            onClick={() => {
+              hideRailTip();
+              setSidebarCollapsed((prev) => !prev);
+            }}
+            onMouseEnter={(e) => showRailTip(e.currentTarget, sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar")}
+            onMouseLeave={hideRailTip}
+            aria-expanded={!sidebarCollapsed}
+            aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+            title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+            data-testid="sidebar-collapse-btn"
+          >
+            {sidebarCollapsed ? <PanelLeftOpen size={15} /> : <PanelLeftClose size={15} />}
+          </button>
 
           <button
             type="button"
@@ -112,9 +183,13 @@ export function AppShell() {
         </div>
 
         <nav className={styles.navStack} aria-label="Primary console workflow">
-          {NAV_GROUPS.map((grp) => (
+          {NAV_GROUPS.map((grp, grpIdx) => (
             <div key={grp.section} className={styles.navBlock}>
-              <div className={styles.navLabel}>{grp.section}</div>
+              {sidebarCollapsed ? (
+                grpIdx > 0 ? <div className={styles.railDivider} aria-hidden="true" /> : null
+              ) : (
+                <div className={styles.navLabel}>{grp.section}</div>
+              )}
               <div className={styles.sideNav}>
                 {grp.items.map((item) => {
                   const Icon = item.icon;
@@ -124,10 +199,15 @@ export function AppShell() {
                       key={item.to}
                       to={item.to}
                       onClick={() => setMobileOpen(false)}
+                      onMouseEnter={(e) => showRailTip(e.currentTarget, item.label, grp.section)}
+                      onMouseLeave={hideRailTip}
+                      onFocus={(e) => showRailTip(e.currentTarget, item.label, grp.section)}
+                      onBlur={hideRailTip}
+                      aria-label={item.label}
                       className={active ? `${styles.navLink} ${styles.navLinkActive}` : styles.navLink}
                     >
-                      <Icon size={16} aria-hidden="true" />
-                      <span>{item.label}</span>
+                      <Icon size={sidebarCollapsed ? 18 : 16} aria-hidden="true" />
+                      <span className={sidebarCollapsed ? styles.srOnly : styles.navText}>{item.label}</span>
                     </NavLink>
                   );
                 })}
@@ -137,48 +217,126 @@ export function AppShell() {
         </nav>
 
         <div className={styles.sideFoot}>
-          <div className={styles.footRow}>
-            <Database size={13} aria-hidden="true" />
-            <span>
-              <strong>{dbConnected ? (dbMode === "postgres" ? "PostgreSQL" : dbMode.toUpperCase()) : "Offline"}</strong> ·{" "}
-              {profile}
-            </span>
-          </div>
-          {currentUser ? (
-            <div className={styles.userRow}>
-              <span className={styles.userIdentity} title={`${currentUser.full_name} (${currentUser.role})`}>
-                <UserCheck size={12} aria-hidden="true" />
-                <span>{currentUser.full_name}</span>
-              </span>
-              <button
-                type="button"
-                className={styles.logoutBtn}
-                onClick={() => void logoutAccount()}
-                title="Revoke active session"
+          {sidebarCollapsed ? (
+            <div className={styles.railFoot}>
+              {currentUser ? (
+                <>
+                  <NavLink
+                    to="/login"
+                    className={styles.railAvatarBtn}
+                    onMouseEnter={(e) => showRailTip(e.currentTarget, `${currentUser.full_name} · Signed in`, currentUser.role)}
+                    onMouseLeave={hideRailTip}
+                    onFocus={(e) => showRailTip(e.currentTarget, `${currentUser.full_name} · Signed in`, currentUser.role)}
+                    onBlur={hideRailTip}
+                    aria-label={`${currentUser.full_name} account`}
+                  >
+                    <span>{userInitial}</span>
+                  </NavLink>
+                  <button
+                    type="button"
+                    className={styles.railFootBtnDanger}
+                    onClick={() => void logoutAccount()}
+                    onMouseEnter={(e) => showRailTip(e.currentTarget, "Sign out", "Session")}
+                    onMouseLeave={hideRailTip}
+                    onFocus={(e) => showRailTip(e.currentTarget, "Sign out", "Session")}
+                    onBlur={hideRailTip}
+                    aria-label="Sign out"
+                  >
+                    <LogOut size={16} aria-hidden="true" />
+                  </button>
+                </>
+              ) : (
+                <NavLink
+                  to="/login"
+                  className={styles.railFootBtn}
+                  onMouseEnter={(e) => showRailTip(e.currentTarget, "Sign in", "Operator Account")}
+                  onMouseLeave={hideRailTip}
+                  onFocus={(e) => showRailTip(e.currentTarget, "Sign in", "Operator Account")}
+                  onBlur={hideRailTip}
+                  aria-label="Sign in"
+                >
+                  <LogIn size={16} aria-hidden="true" />
+                </NavLink>
+              )}
+              <NavLink
+                to="/"
+                className={styles.railFootBtn}
+                onMouseEnter={(e) => showRailTip(e.currentTarget, "Platform Home", "Navigation")}
+                onMouseLeave={hideRailTip}
+                onFocus={(e) => showRailTip(e.currentTarget, "Platform Home", "Navigation")}
+                onBlur={hideRailTip}
+                aria-label="Platform Home"
               >
-                <LogOut size={11} aria-hidden="true" />
-                <span>Sign out</span>
-              </button>
+                <Home size={16} aria-hidden="true" />
+              </NavLink>
             </div>
-          ) : null}
-          <div className={styles.footLinks}>
-            <NavLink to="/" onClick={() => setMobileOpen(false)} className={styles.footLink}>
-              <Home size={11} aria-hidden="true" />
-              <span>Platform Home</span>
-            </NavLink>
-            <NavLink to="/login" onClick={() => setMobileOpen(false)} className={styles.footLink}>
-              <span>{currentUser ? "Account" : "Sign in"}</span>
-            </NavLink>
-          </div>
+          ) : (
+            <div className={styles.accountSheet}>
+              {currentUser ? (
+                <div className={styles.chromeAccountRow}>
+                  <div className={styles.avatarCircle} aria-hidden="true">
+                    {userInitial}
+                  </div>
+                  <div className={styles.accountMeta}>
+                    <span className={styles.accountName} title={`${currentUser.full_name} (${currentUser.role})`}>
+                      {currentUser.full_name}
+                    </span>
+                    <span className={styles.signedPill}>Signed in</span>
+                  </div>
+                  <button
+                    type="button"
+                    className={styles.iconSignOutBtn}
+                    onClick={() => void logoutAccount()}
+                    aria-label="Sign out"
+                    title="Sign out"
+                  >
+                    <LogOut size={14} aria-hidden="true" />
+                  </button>
+                </div>
+              ) : (
+                <NavLink to="/login" onClick={() => setMobileOpen(false)} className={styles.chromeGuestRow}>
+                  <div className={styles.avatarCircleMuted} aria-hidden="true">
+                    <User size={13} />
+                  </div>
+                  <span>Operator Sign in</span>
+                  <span className={styles.guestPill}>Guest</span>
+                </NavLink>
+              )}
+
+              <div className={styles.footDivider} aria-hidden="true" />
+
+              <div className={styles.footLinks}>
+                <NavLink to="/" onClick={() => setMobileOpen(false)} className={styles.footLink}>
+                  <Home size={12} aria-hidden="true" />
+                  <span>Platform Home</span>
+                </NavLink>
+                <NavLink to="/login" onClick={() => setMobileOpen(false)} className={styles.footLink}>
+                  <span>{currentUser ? "Account" : "Create account"}</span>
+                </NavLink>
+              </div>
+            </div>
+          )}
         </div>
       </aside>
+
+      {sidebarCollapsed && discordTooltip ? (
+        <div
+          className={styles.discordTooltip}
+          style={{ top: `${discordTooltip.top}px`, left: `${discordTooltip.left}px` }}
+          role="tooltip"
+          data-testid="discord-rail-tooltip"
+        >
+          {discordTooltip.groupLabel ? <span className={styles.tooltipGroup}>{discordTooltip.groupLabel}</span> : null}
+          <span className={styles.tooltipLabel}>{discordTooltip.label}</span>
+        </div>
+      ) : null}
 
       <div className={styles.main}>
         <header className={styles.topbar}>
           <div className={styles.topbarGroup}>
             <div className={styles.contextPickers}>
               <label className={styles.pickerItem}>
-                <span className="sf-data-label">Active Drive</span>
+                <span className={styles.pickerLabel}>Drive</span>
                 <select
                   className={styles.headerSelect}
                   aria-label="Active drive context"
@@ -195,7 +353,7 @@ export function AppShell() {
               </label>
 
               <label className={styles.pickerItem}>
-                <span className="sf-data-label">Frame</span>
+                <span className={styles.pickerLabel}>Frame</span>
                 <select
                   className={styles.headerSelect}
                   aria-label="Active frame context"
@@ -212,11 +370,9 @@ export function AppShell() {
               </label>
             </div>
 
-            <div className={`${styles.contextItem} ${styles.modelContext}`}>
-              <span className="sf-data-label">Active Model</span>
-              <div className={styles.contextValue}>
-                {activeModel ? `${activeModel.model_ref} (${health?.model_source || "local"})` : "Standby"}
-              </div>
+            <div className={`${styles.modelChip} ${styles.modelContext}`}>
+              <Cpu size={13} aria-hidden="true" />
+              <span>{activeModel ? `${activeModel.model_ref} (${health?.model_source || "local"})` : "Standby"}</span>
             </div>
           </div>
 

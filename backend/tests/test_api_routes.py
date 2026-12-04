@@ -310,7 +310,7 @@ def test_http_auth_register_login_validation_sessions_and_logout(tmp_path: Path,
                 "email": "Ada@Infera.AI",
                 "password": "StrongPass9",
                 "confirm_password": "StrongPass9",
-                "organization": "SenseFusion QA",
+                "organization": "INFERA QA",
                 "role": "operator",
             },
         )

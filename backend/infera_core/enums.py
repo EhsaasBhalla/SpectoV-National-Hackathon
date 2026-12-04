@@ -51,7 +51,7 @@ class ProvenanceStatus(StrEnumMixin):
 
 
 class InformationState(StrEnumMixin):
-    """Mandatory 4-state epistemic taxonomy for SNH-AI-04."""
+    """Mandatory 4-state epistemic taxonomy for INFERA."""
 
     OBSERVED = "OBSERVED"
     INFERRED = "INFERRED"
