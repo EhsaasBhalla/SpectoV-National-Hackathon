@@ -15,11 +15,23 @@ html[data-theme="light"] {
   color-scheme: light;
 }
 
+/* Disable child CSS transitions during View Transition snapshot capture so no card/button blinks at end */
+html.sf-theme-transitioning *,
+html.sf-theme-transitioning *::before,
+html.sf-theme-transitioning *::after {
+  transition: none !important;
+}
+
 /* Radial Circular Reveal View Transitions (centered on ThemeToggle button) */
+::view-transition-group(root) {
+  animation-duration: 0s;
+}
+
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation: none;
   mix-blend-mode: normal;
+  pointer-events: none;
 }
 
 ::view-transition-old(root) {

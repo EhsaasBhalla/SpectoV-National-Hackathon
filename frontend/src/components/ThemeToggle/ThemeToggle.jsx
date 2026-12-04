@@ -14,7 +14,7 @@ export function ThemeToggle({ className = "" }) {
       ref={btnRef}
       type="button"
       className={`${styles.toggleBtn} ${className}`.trim()}
-      onClick={() => toggleTheme(btnRef.current)}
+      onClick={(e) => toggleTheme(e.currentTarget || btnRef.current)}
       aria-label={isLight ? "Switch to dark theme" : "Switch to light theme"}
       aria-pressed={isLight}
       title={isLight ? "Switch to dark mode" : "Switch to light mode"}

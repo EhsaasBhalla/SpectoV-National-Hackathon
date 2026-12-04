@@ -252,23 +252,28 @@ describe("INFERA frontend observatory, Sensor Monitor, Profiles & API integratio
     const animateCalls = [];
     document.documentElement.animate = vi.fn((keyframes, options) => {
       animateCalls.push({ keyframes, options });
-      return {};
+      return { finished: Promise.resolve() };
     });
     document.startViewTransition = vi.fn((cb) => {
       cb();
-      return { ready: Promise.resolve() };
+      return { ready: Promise.resolve(), finished: Promise.resolve() };
     });
 
     const router = createMemoryRouter(routesConfig, { initialEntries: ["/"] });
     render(<App router={router} />);
 
     const toggleBtn = screen.getByTestId("theme-toggle-btn");
-    vi.spyOn(toggleBtn, "getBoundingClientRect").mockReturnValue({
-      left: 900,
+    const origInnerW = window.innerWidth;
+    const origInnerH = window.innerHeight;
+    Object.defineProperty(window, "innerWidth", { value: 1000, configurable: true });
+    Object.defineProperty(window, "innerHeight", { value: 800, configurable: true });
+
+    const rectSpy = vi.spyOn(toggleBtn, "getBoundingClientRect").mockReturnValue({
+      left: 880,
       top: 20,
       width: 40,
       height: 40,
-      right: 940,
+      right: 920,
       bottom: 60,
     });
 
@@ -281,8 +286,31 @@ describe("INFERA frontend observatory, Sensor Monitor, Profiles & API integratio
       expect(document.startViewTransition).toHaveBeenCalledTimes(1);
       expect(animateCalls).toHaveLength(1);
       expect(animateCalls[0].options.pseudoElement).toBe("::view-transition-new(root)");
-      expect(animateCalls[0].keyframes.clipPath[0]).toBe("circle(0px at 920px 40px)");
+      expect(animateCalls[0].options.fill).toBe("both");
+      expect(animateCalls[0].keyframes.clipPath[0]).toBe("circle(0% at 90% 5%)");
+      expect(document.documentElement.classList.contains("sf-theme-transitioning")).toBe(false);
     });
+
+    // Moving the button dynamically shifts the percentage reveal origin to the new button center
+    rectSpy.mockReturnValue({
+      left: 930,
+      top: 20,
+      width: 40,
+      height: 40,
+      right: 970,
+      bottom: 60,
+    });
+    fireEvent.click(toggleBtn);
+
+    await waitFor(() => {
+      expect(document.documentElement.dataset.theme).toBe("dark");
+      expect(animateCalls).toHaveLength(2);
+      expect(animateCalls[1].keyframes.clipPath[0]).toBe("circle(0% at 95% 5%)");
+      expect(document.documentElement.classList.contains("sf-theme-transitioning")).toBe(false);
+    });
+
+    Object.defineProperty(window, "innerWidth", { value: origInnerW, configurable: true });
+    Object.defineProperty(window, "innerHeight", { value: origInnerH, configurable: true });
   });
 
   it("auto-logs out stale single-location session when /api/v1/auth/me returns 401 on focus/load", async () => {
@@ -432,6 +460,8 @@ describe("INFERA frontend observatory, Sensor Monitor, Profiles & API integratio
       expect(screen.getByText("ALL REQUESTED")).toBeInTheDocument();
       expect(screen.queryByText("API + DB READY")).toBeNull();
     });
+    const toggleEl = screen.getByTestId("theme-toggle-btn");
+    expect(toggleEl.parentElement?.lastElementChild).toBe(toggleEl);
     expect(screen.getByText("PostgreSQL")).toBeInTheDocument();
     expect(screen.getByText("run_persisted_1")).toBeInTheDocument();
     expect(screen.getByText("Scene Verdict")).toBeInTheDocument();

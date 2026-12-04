@@ -92,6 +92,7 @@ export function InferaProvider({ children }) {
   const [exploredAbstain, setExploredAbstain] = useState(false);
   const [switchedDrive, setSwitchedDrive] = useState(false);
   const hadActiveUserRef = useRef(false);
+  const activeThemeTransitionRef = useRef(null);
 
   useEffect(() => {
     applyThemeToDom(theme);
@@ -127,43 +128,72 @@ export function InferaProvider({ children }) {
         return;
       }
 
-      let x = window.innerWidth / 2;
-      let y = window.innerHeight / 2;
-      if (anchorEl && typeof anchorEl.getBoundingClientRect === "function") {
-        const rect = anchorEl.getBoundingClientRect();
+      if (activeThemeTransitionRef.current) {
+        try {
+          activeThemeTransitionRef.current.skipTransition?.();
+        } catch {
+          // ignore if already finished
+        }
+        activeThemeTransitionRef.current = null;
+      }
+
+      const vw = window.innerWidth || document.documentElement?.clientWidth || 1;
+      const vh = window.innerHeight || document.documentElement?.clientHeight || 1;
+      let x = vw / 2;
+      let y = vh / 2;
+
+      const targetEl =
+        anchorEl && typeof anchorEl.getBoundingClientRect === "function"
+          ? anchorEl
+          : document.querySelector('[data-testid="theme-toggle-btn"]');
+
+      if (targetEl && typeof targetEl.getBoundingClientRect === "function") {
+        const rect = targetEl.getBoundingClientRect();
         if (rect.width > 0 || rect.height > 0) {
           x = rect.left + rect.width / 2;
           y = rect.top + rect.height / 2;
         }
       }
 
-      const endRadius = Math.hypot(
-        Math.max(x, window.innerWidth - x),
-        Math.max(y, window.innerHeight - y),
-      );
+      const xPct = Number(((x / vw) * 100).toFixed(3));
+      const yPct = Number(((y / vh) * 100).toFixed(3));
+      const maxCornerDist = Math.hypot(Math.max(x, vw - x), Math.max(y, vh - y)) + 16;
+      const cssRefLength = Math.hypot(vw, vh) / Math.SQRT2 || 1;
+      const endRadiusPct = Math.ceil((maxCornerDist / cssRefLength) * 100);
 
       try {
         const transition = document.startViewTransition(() => {
+          document.documentElement.classList.add("sf-theme-transitioning");
           commitSync();
+          // Force style recalculation while transitions are suppressed so ::view-transition-new(root) captures final theme colors
+          void document.documentElement.offsetHeight;
         });
+        activeThemeTransitionRef.current = transition;
         await transition.ready;
+
         if (typeof document.documentElement.animate === "function") {
-          document.documentElement.animate(
+          const anim = document.documentElement.animate(
             {
               clipPath: [
-                `circle(0px at ${x}px ${y}px)`,
-                `circle(${endRadius}px at ${x}px ${y}px)`,
+                `circle(0% at ${xPct}% ${yPct}%)`,
+                `circle(${endRadiusPct}% at ${xPct}% ${yPct}%)`,
               ],
             },
             {
-              duration: 540,
-              easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+              duration: 650,
+              easing: "cubic-bezier(0.65, 0, 0.35, 1)",
+              fill: "both",
               pseudoElement: "::view-transition-new(root)",
             },
           );
+          await anim?.finished?.catch(() => {});
         }
+        await transition.finished?.catch?.(() => {});
       } catch {
         commitSync();
+      } finally {
+        document.documentElement.classList.remove("sf-theme-transitioning");
+        activeThemeTransitionRef.current = null;
       }
     },
     [theme],

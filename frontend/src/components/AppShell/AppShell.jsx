@@ -221,7 +221,6 @@ export function AppShell() {
           </div>
 
           <div className={styles.topbarRight}>
-            <ThemeToggle />
             <button
               type="button"
               className={`sf-btn-ghost ${styles.topbarBtn}`}
@@ -242,6 +241,7 @@ export function AppShell() {
               <RefreshCw size={14} className={loading ? styles.spinning : ""} aria-hidden="true" />
               <span>Sync</span>
             </button>
+            <ThemeToggle />
           </div>
         </header>
 

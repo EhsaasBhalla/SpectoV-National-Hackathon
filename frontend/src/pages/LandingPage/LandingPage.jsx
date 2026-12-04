@@ -206,10 +206,10 @@ export function LandingPage() {
           <Link to="/overview" className="sf-btn-ghost">
             Live Console
           </Link>
-          <ThemeToggle />
           <Link to="/login" className="sf-btn-primary">
             Sign in
           </Link>
+          <ThemeToggle />
         </nav>
       </header>
 
