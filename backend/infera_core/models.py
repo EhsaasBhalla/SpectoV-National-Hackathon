@@ -508,14 +508,32 @@ def compute_uncertainty_decomposition(
     return branch_disagreements, decomposition
 
 
+def _unwrap_state_dict(raw_obj: Any, expected_prefixes: Optional[Sequence[str]] = None) -> Dict[str, Any]:
+    """Extract tensor state dict cleanly from DDP ('module.') or checkpoint wrappers."""
+    sd = raw_obj
+    if isinstance(sd, dict) and not expected_prefixes:
+        for wrapper_key in ("state_dict", "model_state_dict", "model"):
+            if wrapper_key in sd and isinstance(sd[wrapper_key], dict):
+                sd = sd[wrapper_key]
+                break
+    if not isinstance(sd, dict):
+        return sd
+    cleaned: Dict[str, Any] = {}
+    for k, v in sd.items():
+        nk = k[7:] if isinstance(k, str) and k.startswith("module.") else k
+        cleaned[nk] = v
+    return cleaned
+
+
 def load_infera_model_from_dir(export_dir: Path, device: torch.device) -> nn.Module:
-    """Load exported InferaMultiModalNet or InferaEnsembleWrapper from an artifact directory."""
+    """Load exported InferaMultiModalNet or InferaEnsembleWrapper from an artifact directory cleanly."""
     model_cfg = json.loads((export_dir / "model_config.json").read_text(encoding="utf-8"))
-    state_dict = torch.load(export_dir / "model_state.pt", map_location=device, weights_only=True)
+    raw_loaded = torch.load(export_dir / "model_state.pt", map_location=device, weights_only=True)
     num_classes = int(model_cfg.get("num_classes", len(CLASS_NAMES)))
     num_buckets = int(model_cfg.get("num_buckets", len(COUNT_BUCKETS)))
 
     if model_cfg.get("architecture") == "InferaEnsembleWrapper":
+        state_dict = raw_loaded.get("members", raw_loaded) if isinstance(raw_loaded, dict) else raw_loaded
         members: List[nn.Module] = []
         weights: List[float] = []
         names: List[str] = []
@@ -529,7 +547,12 @@ def load_infera_model_from_dir(export_dir: Path, device: torch.device) -> nn.Mod
                 rgb_backbone=str(m["rgb_backbone"]),
                 thermal_backbone=str(m["thermal_backbone"]),
             ).to(device)
-            net.load_state_dict(state_dict[m["name"]])
+            try:
+                net.load_state_dict(_unwrap_state_dict(state_dict[m["name"]]))
+            except Exception as exc:
+                if not HAS_TORCHVISION and str(m.get("rgb_backbone", "")).lower() in ("mobilenet_v3_small", "resnet18", "densenet121", "efficientnet_b0"):
+                    raise RuntimeError(f"Checkpoint backbone '{m.get('rgb_backbone')}' requires 'torchvision' installed: {exc}") from exc
+                raise
             net.eval()
             members.append(net)
             weights.append(float(m["weight"]))
@@ -547,6 +570,11 @@ def load_infera_model_from_dir(export_dir: Path, device: torch.device) -> nn.Mod
         rgb_backbone=str(model_cfg.get("rgb_backbone", "compact_cnn")),
         thermal_backbone=str(model_cfg.get("thermal_backbone", "compact_cnn")),
     ).to(device)
-    net.load_state_dict(state_dict)
+    try:
+        net.load_state_dict(_unwrap_state_dict(raw_loaded))
+    except Exception as exc:
+        if not HAS_TORCHVISION and str(model_cfg.get("rgb_backbone", "")).lower() in ("mobilenet_v3_small", "resnet18", "densenet121", "efficientnet_b0"):
+            raise RuntimeError(f"Checkpoint backbone '{model_cfg.get('rgb_backbone')}' requires 'torchvision' installed: {exc}") from exc
+        raise
     net.eval()
     return net

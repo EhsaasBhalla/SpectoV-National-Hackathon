@@ -6,6 +6,8 @@ import {
   ArrowUpRight,
   CameraOff,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Cpu,
   Database,
   Download,
@@ -24,16 +26,20 @@ import { IntegrityMeter } from "../../components/IntegrityMeter/IntegrityMeter.j
 import { ReconstructionEvidencePanel } from "../../components/ReconstructionEvidencePanel/ReconstructionEvidencePanel.jsx";
 import { SceneStateCard } from "../../components/SceneStateCard/SceneStateCard.jsx";
 import { SensorConstellation } from "../../components/SensorConstellation/SensorConstellation.jsx";
-import { SensorStatusCard } from "../../components/SensorStatusCard/SensorStatusCard.jsx";
 import { SituationSummaryCard } from "../../components/SituationSummaryCard/SituationSummaryCard.jsx";
-import { TimestampHealthRow } from "../../components/TimestampHealthRow/TimestampHealthRow.jsx";
 import { UncertaintyPanel } from "../../components/UncertaintyPanel/UncertaintyPanel.jsx";
 import { useInfera } from "../../state/InferaContext.jsx";
 import { SENSOR_IDS, SENSOR_SHORT_LABELS } from "../../utils/sensorState.js";
 import styles from "./OverviewPage.module.css";
 
-function _tone(val) {
-  return String(val || "unknown").toLowerCase();
+const RUNS_PER_PAGE = 5;
+
+function _tone(state) {
+  const s = String(state || "").toUpperCase();
+  if (s === "HEALTHY" || s === "OBSERVED" || s === "ESTIMATE" || s === "REVALIDATED") return "healthy";
+  if (s === "RECOVERING" || s === "DEGRADED" || s === "INFERRED") return "inferred";
+  if (s === "ABSTAIN" || s === "MALFORMED" || s === "UNSYNCED" || s === "STALE") return "abstained";
+  return "unknown";
 }
 
 export function OverviewPage() {
@@ -41,9 +47,7 @@ export function OverviewPage() {
     health,
     drives,
     runs,
-    selectedDriveId,
     selectedSampleId,
-    setSelectedRunId,
     sensorStatusData,
     latestInference,
     latestProvenance,
@@ -55,36 +59,35 @@ export function OverviewPage() {
     actionError,
     executeInference,
     runQuickRecoveryProbe,
+    setSelectedRunId,
   } = useInfera();
 
-  const [previewBlur, setPreviewBlur] = useState(false);
   const [focusedSensor, setFocusedSensor] = useState("rgb");
+  const [previewBlur, setPreviewBlur] = useState(false);
+  const [activeScenario, setActiveScenario] = useState(null);
+  const [activeAnalyticsTab, setActiveAnalyticsTab] = useState("predictions");
+  const [runsPage, setRunsPage] = useState(1);
   const [rgbFailed, setRgbFailed] = useState(false);
   const [thermalFailed, setThermalFailed] = useState(false);
-  const [activeScenario, setActiveScenario] = useState("idle");
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [pdfError, setPdfError] = useState(null);
 
-  const dbInfo = health?.database || {};
-  const activeModel = health?.active_model;
   const frameInference = latestInference?.sample_id === selectedSampleId ? latestInference : null;
-  const frameStatus = sensorStatusData?.sample_id === selectedSampleId ? sensorStatusData : null;
-  const activeSensorMap = frameInference?.sensor_status || frameStatus?.sensor_status || {};
-  const sceneState = frameInference?.scene_state || latestInference?.scene_state || {};
-
-  const constellationSensors = SENSOR_IDS.map((id) => {
-    const st = activeSensorMap[id];
-    return {
-      id,
-      label: SENSOR_SHORT_LABELS[id],
-      state: st?.state || "UNKNOWN",
-      statusLabel: st?.state || "UNKNOWN",
-    };
-  });
-  const availableCount = SENSOR_IDS.filter((id) => Boolean(activeSensorMap[id]?.available)).length;
-  const supportTier = frameInference?.support_tier || frameStatus?.support_tier || "pending";
-  const decomp = latestInference?.uncertainty_decomposition || null;
+  const activeSensorMap = frameInference?.sensor_status || sensorStatusData?.sensor_status || {};
+  const availableCount = Object.values(activeSensorMap).filter((v) => v?.available).length;
+  const supportTier = frameInference?.support_tier || sensorStatusData?.support_tier || "unknown";
+  const activeModel = health?.active_model;
+  const dbInfo = health?.database || {};
   const uncertaintyNum = latestInference?.uncertainty_score != null ? Number(latestInference.uncertainty_score) : null;
+  const decomp = latestInference?.uncertainty_decomposition;
+  const sceneState = latestInference?.scene_state || {};
+
+  const constellationSensors = SENSOR_IDS.map((sid) => ({
+    id: sid,
+    label: SENSOR_SHORT_LABELS[sid] || sid,
+    state: activeSensorMap[sid]?.state || "UNKNOWN",
+    available: Boolean(activeSensorMap[sid]?.available),
+  }));
 
   const isRgbOffline = Boolean(
     frameInference && (!activeSensorMap.rgb?.available || activeScenario === "rgb_off" || activeScenario === "blur_rgb"),
@@ -106,6 +109,17 @@ export function OverviewPage() {
     setThermalFailed(false);
   }, [thermalUrl]);
 
+  const totalRunPages = Math.max(1, Math.ceil(runs.length / RUNS_PER_PAGE));
+  const safeRunsPage = Math.min(runsPage, totalRunPages);
+  const pageStart = (safeRunsPage - 1) * RUNS_PER_PAGE;
+  const visibleRuns = runs.slice(pageStart, pageStart + RUNS_PER_PAGE);
+
+  useEffect(() => {
+    if (runsPage > totalRunPages) {
+      setRunsPage(totalRunPages);
+    }
+  }, [runsPage, totalRunPages]);
+
   const runDemoScenario = async (scenarioKey, payload) => {
     setActiveScenario(scenarioKey);
     if (scenarioKey === "blur_rgb") {
@@ -113,6 +127,7 @@ export function OverviewPage() {
     } else if (scenarioKey === "normal" || scenarioKey === "restore") {
       setPreviewBlur(false);
     }
+    setRunsPage(1);
     await executeInference({ mode: "accuracy_first", ...payload });
   };
 
@@ -126,7 +141,7 @@ export function OverviewPage() {
         simId: latestRecovery?.sim_id,
       });
     } catch (err) {
-      setPdfError(err?.message || "Failed generating PDF project report.");
+      setPdfError(err?.message || "Failed generating operational PDF audit report.");
     } finally {
       setDownloadingPdf(false);
     }
@@ -144,11 +159,12 @@ export function OverviewPage() {
             upon sensor recovery.
           </p>
         </div>
+
         <div className={styles.headerActions}>
           <button
             type="button"
             className="sf-btn-primary"
-            onClick={() => void runDemoScenario("normal", { mode: "accuracy_first" })}
+            onClick={() => void runDemoScenario("normal", {})}
             disabled={!selectedSampleId || inferring || !health?.model_ready}
           >
             <Play size={15} aria-hidden="true" />
@@ -186,6 +202,10 @@ export function OverviewPage() {
             <Download size={15} aria-hidden="true" />
             <span>{downloadingPdf ? "Building PDF..." : "Export Audit PDF"}</span>
           </button>
+          <Link to="/sensor-monitor" className="sf-btn-ghost">
+            <span>Open 6-Stream Monitor</span>
+            <ArrowUpRight size={14} aria-hidden="true" />
+          </Link>
         </div>
       </div>
 
@@ -269,14 +289,14 @@ export function OverviewPage() {
         </div>
       )}
 
-      {/* TIER 1 (PRIMARY): Prominent Plain-English AI Situation Summary */}
+      {/* TIER 1 (PRIMARY): Plain-English AI Situation Summary (contains all 6 modality health + epistemic badges) */}
       <SituationSummaryCard
         inference={frameInference || latestInference}
         sensorStatusMap={activeSensorMap}
         sampleId={selectedSampleId}
       />
 
-      {/* TIER 2 (SECONDARY): Perception Safety KPIs + Live Topology & Modality Health */}
+      {/* TIER 2 (SECONDARY): Perception Safety KPIs */}
       <section className={`${styles.kpiGrid} sf-animate-stagger-1`} aria-label="Perception safety status">
         <article className="sf-card">
           <div className={styles.kpiHead}>
@@ -329,128 +349,51 @@ export function OverviewPage() {
         </article>
       </section>
 
-      {/* TIER 3 (SUPPORTING): Reconstructed Missing-Sensor Evidence & Revalidation Proof */}
+      {/* TIER 3 (DYNAMIC): Reconstructed Missing-Sensor Evidence & Revalidation Proof (only shows during/after faults) */}
       <ReconstructionEvidencePanel inference={frameInference || latestInference} />
 
-      {/* Quick Navigation Links Strip (Global Drive/Frame live in sticky header) */}
-      <section className={`${styles.selectorRow} sf-animate-stagger-2`}>
-        <div className={styles.selectorField}>
-          <span className="sf-data-label">Current Replay Scope</span>
-          <div className="sf-mono" style={{ fontSize: "0.75rem", color: "var(--sf-ink-soft)" }}>
-            {selectedDriveId || "Awaiting drive"} · {selectedSampleId || "Awaiting frame"}
-          </div>
-        </div>
-
-        <div className={styles.quickLinks}>
-          <Link to="/sensor-monitor" className="sf-btn-ghost">
-            <span>Open 6-Stream Monitor</span>
-            <ArrowUpRight size={14} aria-hidden="true" />
-          </Link>
-          <Link to="/failure-lab" className="sf-btn-ghost">
-            <span>Failure Lab</span>
-            <ArrowUpRight size={14} aria-hidden="true" />
-          </Link>
-          <Link to="/recovery" className="sf-btn-ghost">
-            <span>Recovery Clip</span>
-            <ArrowUpRight size={14} aria-hidden="true" />
-          </Link>
-          <Link to="/profiles" className="sf-btn-ghost">
-            <span>Dataset Profiles</span>
-            <ArrowUpRight size={14} aria-hidden="true" />
-          </Link>
-        </div>
-      </section>
-
-      {/* TIER 4 (ANALYTICAL): Network Topology + Modality Reliability + Gate Redistribution */}
+      {/* TIER 4 (COMPACT VISUAL ROW): Network Topology + Integrity alongside Optical & Thermal Camera Shards */}
       <section className={`${styles.constellationGrid} sf-animate-stagger-2`}>
         <article className="sf-card">
           <div className={styles.cardHead}>
             <div>
               <h2 className={styles.cardTitle}>Live Multimodal Network Topology</h2>
               <p className={styles.cardNote}>
-                Support Tier:{" "}
-                <strong className={styles.accentTeal}>
-                  {supportTier}
-                </strong>
+                Support Tier: <strong className={styles.accentTeal}>{supportTier}</strong> · Focused: {focusedSensor}
               </p>
             </div>
+            <IntegrityMeter armed={availableCount} total={SENSOR_IDS.length} />
           </div>
           <SensorConstellation
             sensors={constellationSensors}
             focused={focusedSensor}
             onNodeClick={(id) => setFocusedSensor(id)}
-            legendNote="Live telemetry states + fault masks · click any sensor to inspect"
+            legendNote="Click any node to focus telemetry · Detailed 6-stream synchrony in 6-Stream Monitor"
           />
         </article>
 
         <article className="sf-card">
           <div className={styles.cardHead}>
             <div>
-              <h2 className={styles.cardTitle}>Modality Support &amp; Timestamp Alignment</h2>
-              <p className={styles.cardNote}>Focused stream: {focusedSensor}</p>
-            </div>
-          </div>
-          <div className={styles.meterWrap}>
-            <IntegrityMeter armed={availableCount} total={SENSOR_IDS.length} />
-          </div>
-          <div className={styles.railGrid}>
-            {SENSOR_IDS.map((sid) => (
-              <SensorStatusCard
-                key={sid}
-                sensorId={sid}
-                status={activeSensorMap[sid]}
-                selected={focusedSensor === sid}
-                onSelect={setFocusedSensor}
-              />
-            ))}
-          </div>
-        </article>
-      </section>
-
-      {/* Timestamp Synchrony Table + Visual Shards */}
-      <section className={`${styles.twoColGrid} sf-animate-stagger-2`}>
-        <article className="sf-card">
-          <div className={styles.cardHead}>
-            <div>
-              <h2 className={styles.cardTitle}>Timestamp Alignment &amp; Telemetry Boundaries</h2>
-              <p className={styles.cardNote}>Anchor offset relative to 150 ms max-age contract</p>
-            </div>
-          </div>
-          <div className={styles.syncTable}>
-            {SENSOR_IDS.map((sid) => (
-              <TimestampHealthRow key={sid} sensorId={sid} status={activeSensorMap[sid]} />
-            ))}
-          </div>
-        </article>
-
-        <article className="sf-card">
-          <div className={styles.cardHead}>
-            <div>
               <h2 className={styles.cardTitle}>Live Held-Out Camera &amp; Thermal Shards</h2>
-              <p className={styles.cardNote}>Synchronized camera frames decoded directly from multi-sensor telemetry</p>
+              <p className={styles.cardNote}>Co-registered optical &amp; infrared views for active frame</p>
             </div>
-            <div className={styles.mediaActions}>
-              <button
-                type="button"
-                className="sf-btn-ghost"
-                onClick={() => setPreviewBlur((prev) => !prev)}
-                disabled={!selectedSampleId}
-              >
-                <Eye size={14} aria-hidden="true" />
-                <span>{previewBlur ? "Show Clean RGB" : "Preview Blur Sev-3"}</span>
-              </button>
-              <Link to="/sensor-monitor" className="sf-btn-ghost">
-                <span>Inspect BEV / IMU</span>
-                <ArrowUpRight size={14} aria-hidden="true" />
-              </Link>
-            </div>
+            <button
+              type="button"
+              className="sf-btn-ghost"
+              onClick={() => setPreviewBlur((prev) => !prev)}
+              disabled={!selectedSampleId}
+            >
+              <Eye size={14} aria-hidden="true" />
+              <span>{previewBlur ? "Show Clean RGB" : "Preview Blur Sev-3"}</span>
+            </button>
           </div>
 
           <div className={styles.mediaGrid}>
             <figure className={styles.mediaBox}>
               <figcaption className={styles.mediaCaption}>
                 <span>
-                  RGB Stream {isRgbOffline ? "(Offline / Impaired)" : previewBlur ? "(Blurred Sev-3 Preview)" : "(Unmodified)"}
+                  RGB Stream {isRgbOffline ? "(Offline / Impaired)" : previewBlur ? "(Blurred Sev-3 Preview)" : "(Direct)"}
                 </span>
                 <span className="sf-badge" data-tone={previewBlur ? "degraded" : _tone(activeSensorMap.rgb?.state)}>
                   {previewBlur ? "PREVIEW FAULT" : activeSensorMap.rgb?.state || "LOADING"}
@@ -459,7 +402,7 @@ export function OverviewPage() {
               {activeScenario === "rgb_off" || (frameInference && !activeSensorMap.rgb?.available) ? (
                 <div className={styles.emptyMedia}>
                   <CameraOff size={20} style={{ opacity: 0.65 }} aria-hidden="true" />
-                  <span>RGB disconnected — missing scene activity reconstructed via surviving streams above.</span>
+                  <span>RGB disconnected — missing scene activity reconstructed from surviving streams.</span>
                 </div>
               ) : rgbUrl && !rgbFailed ? (
                 <img
@@ -499,50 +442,61 @@ export function OverviewPage() {
         </article>
       </section>
 
-      {/* Gate Allocation Comparison (if Baseline Diff Available) + Scene Estimates + Uncertainty */}
-      <section className={`${styles.twoColGrid} sf-animate-stagger-3`}>
-        {latestInference ? (
-          <article className={`sf-card ${styles.fullWidthCard}`}>
-            <div className={styles.cardHead}>
-              <div>
-                <h2 className={styles.cardTitle}>Surviving Modality Gate Redistribution (α_m)</h2>
-                <p className={styles.cardNote}>
-                  {latestInference.baseline
-                    ? "Baseline clean fusion weights vs. surviving fault-adapted fusion weights"
-                    : "Current normalized reliability-weighted fusion contribution per modality"}
-                </p>
-              </div>
+      {/* TIER 5 (TABBED ANALYTICS + PAGINATED RUN TRAIL): Zero infinite vertical stacking */}
+      <section className={`${styles.analyticsRow} sf-animate-stagger-3`}>
+        <article className="sf-card">
+          <div className={styles.cardHead}>
+            <div>
+              <h2 className={styles.cardTitle}>Calibrated Scene State &amp; Fusion Gates</h2>
+              <p className={styles.cardNote}>
+                {latestInference
+                  ? latestProvenance?.run_id === latestInference.run_id
+                    ? `Run ${latestInference.run_id} · Provenance fields verified: ${latestProvenance.fields?.length || 0}`
+                    : `Run ${latestInference.run_id} · Support tier: ${latestInference.support_tier}`
+                  : "Trigger Run Calibrated Inference to inspect count probabilities & gate allocations."}
+              </p>
             </div>
+            {latestInference ? (
+              <div className={styles.tabGroup} role="tablist" aria-label="Scene analytics views">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeAnalyticsTab === "predictions"}
+                  className={activeAnalyticsTab === "predictions" ? styles.tabBtnActive : styles.tabBtn}
+                  onClick={() => setActiveAnalyticsTab("predictions")}
+                >
+                  Predictions &amp; Uncertainty
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeAnalyticsTab === "gates"}
+                  className={activeAnalyticsTab === "gates" ? styles.tabBtnActive : styles.tabBtn}
+                  onClick={() => setActiveAnalyticsTab("gates")}
+                >
+                  Fusion Gates (α_m)
+                </button>
+              </div>
+            ) : null}
+          </div>
+
+          {activeAnalyticsTab === "gates" && latestInference ? (
             <GateAllocationPanel
               sensorStatus={latestInference.sensor_status}
               baselineSensorStatus={latestInference.baseline?.sensor_status || null}
             />
-          </article>
-        ) : null}
-
-        <article className={`sf-card ${styles.fullWidthCard}`}>
-          <div className={styles.cardHead}>
-            <div>
-              <h2 className={styles.cardTitle}>Calibrated Scene State &amp; Uncertainty Summary</h2>
-              <p className={styles.cardNote}>
-                {latestInference
-                  ? latestProvenance?.run_id === latestInference.run_id
-                    ? `Run ${latestInference.run_id} · Provenance fields verified in DB: ${latestProvenance.fields?.length || 0}`
-                    : `Run ${latestInference.run_id} · Support tier: ${latestInference.support_tier}`
-                  : "Execute Run Calibrated Inference to view structured count-bucket probabilities."}
-              </p>
-            </div>
-          </div>
-
-          <UncertaintyPanel inference={latestInference} />
-
-          {latestInference ? (
-            <div className={styles.classGrid}>
-              {Object.entries(sceneState).map(([cls, info]) => (
-                <SceneStateCard key={cls} classNameLabel={cls} entry={info} />
-              ))}
-            </div>
-          ) : null}
+          ) : (
+            <>
+              <UncertaintyPanel inference={latestInference} />
+              {latestInference ? (
+                <div className={styles.classGrid}>
+                  {Object.entries(sceneState).map(([cls, info]) => (
+                    <SceneStateCard key={cls} classNameLabel={cls} entry={info} />
+                  ))}
+                </div>
+              ) : null}
+            </>
+          )}
 
           {latestRecovery ? (
             <div className={styles.recoveryBox}>
@@ -557,14 +511,39 @@ export function OverviewPage() {
           ) : null}
         </article>
 
-        <article className={`sf-card ${styles.fullWidthCard}`}>
+        <article className="sf-card">
           <div className={styles.cardHead}>
             <div>
               <h2 className={styles.cardTitle}>Persisted Database Run Trail</h2>
               <p className={styles.cardNote}>
-                Recent perception predictions persisted in {dbInfo.mode === "postgres" ? "PostgreSQL" : dbInfo.mode || "database"}
+                Stored in {dbInfo.mode === "postgres" ? "PostgreSQL" : dbInfo.mode || "database"} ({runs.length} total runs)
               </p>
             </div>
+            {runs.length > RUNS_PER_PAGE ? (
+              <div className={styles.pager} aria-label="Run trail pagination">
+                <button
+                  type="button"
+                  className={styles.pagerBtn}
+                  aria-label="Previous runs page"
+                  disabled={safeRunsPage <= 1}
+                  onClick={() => setRunsPage((p) => Math.max(1, p - 1))}
+                >
+                  <ChevronLeft size={14} aria-hidden="true" />
+                </button>
+                <span className={styles.pagerInfo}>
+                  Page {safeRunsPage} / {totalRunPages}
+                </span>
+                <button
+                  type="button"
+                  className={styles.pagerBtn}
+                  aria-label="Next runs page"
+                  disabled={safeRunsPage >= totalRunPages}
+                  onClick={() => setRunsPage((p) => Math.min(totalRunPages, p + 1))}
+                >
+                  <ChevronRight size={14} aria-hidden="true" />
+                </button>
+              </div>
+            ) : null}
           </div>
 
           {runs.length === 0 ? (
@@ -575,16 +554,14 @@ export function OverviewPage() {
                 <thead>
                   <tr>
                     <th>Run ID</th>
-                    <th>Sample</th>
+                    <th>Frame</th>
                     <th>Decision</th>
-                    <th>Support Tier</th>
-                    <th>Uncertainty</th>
-                    <th>Latency</th>
+                    <th>Entropy</th>
                     <th>Audit</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {runs.map((r) => (
+                  {visibleRuns.map((r) => (
                     <tr key={r.run_id}>
                       <td className="sf-mono">{r.run_id}</td>
                       <td className="sf-mono">{r.sample_id}</td>
@@ -593,9 +570,7 @@ export function OverviewPage() {
                           {r.decision}
                         </span>
                       </td>
-                      <td className="sf-mono">{r.support_tier}</td>
                       <td className="sf-mono">{Number(r.uncertainty_score).toFixed(3)}</td>
-                      <td className="sf-mono">{r.latency_ms} ms</td>
                       <td>
                         <Link
                           to="/provenance"
@@ -615,27 +590,26 @@ export function OverviewPage() {
         </article>
       </section>
 
-      {/* TIER 5 (ADVANCED): Expandable Technical Methodology & Architecture Notes */}
+      {/* Expandable Technical Methodology & Operating Boundary Note */}
       <details className={styles.techDetails}>
         <summary className={styles.techSummary}>
-          Technical Details: Encoders, Cross-Modal Reconstruction Math &amp; Hardware Boundary Disclosure
+          Technical Details: Encoders, Cross-Modal Reconstruction Math &amp; Operating Boundaries
         </summary>
         <div className={styles.techBody}>
           <div>
-            <strong>1. Modality Encoders &amp; Pre-Norm Health Gate:</strong> Six dedicated neural branches (RGB CNN/MobileNet/ResNet,
+            <strong>1. Modality Encoders &amp; Pre-Norm Health Gate:</strong> Six neural branches (RGB CNN/MobileNet/ResNet,
             1-channel Thermal IR, LiDAR 3D PointSetEncoder, Radar PointSetEncoder, 1D-Conv IMU, Kinematic GPS) gated prior to fusion by
-            Laplacian sharpness, contrast, finite-value checks, bit-identical freeze detection against moving GPS/IMU, and 150 ms sync alignment.
+            Laplacian sharpness, contrast, finite checks, freeze-vs-motion guards, and 150 ms sync windows.
           </div>
           <div>
             <strong>2. Cross-Modal Reconstructor &amp; Historical Decay:</strong> When a stream disconnects or degrades, missing 2×2 spatial activity,
-            3-band range occupancy, and presence priors are estimated dynamically from surviving modalities weighted by gate importance and physical coupling
+            3-band range occupancy, and presence priors are estimated from surviving streams weighted by gate importance and physical coupling
             plus exponentially decayed prior frames (exp(-Δt/4.0), attenuated under sudden scene change).
           </div>
           <div>
-            <strong>3. Uncertainty, Recovery &amp; Simulation Disclosure:</strong> Predictions apply temperature scaling, normalized Shannon entropy (H),
-            and ensemble BALD/JSD disagreement, abstaining safely when evidence fails. On re-entry, K=4 hysteresis compares incoming physical streams
-            against previous reconstructions (<strong>REVALIDATED</strong>) and adjusts reconstruction gain. Inputs use verified held-out multi-sensor drive shards cleanly
-            separated from model training.
+            <strong>3. Uncertainty, Recovery &amp; Revalidation:</strong> Outputs apply temperature scaling, normalized Shannon entropy (H),
+            and cross-modal JSD divergence, abstaining safely when evidence fails. On re-entry, K=4 hysteresis compares incoming physical streams
+            against previous reconstructions (<strong>REVALIDATED</strong>) and adjusts reconstruction gain.
           </div>
         </div>
       </details>

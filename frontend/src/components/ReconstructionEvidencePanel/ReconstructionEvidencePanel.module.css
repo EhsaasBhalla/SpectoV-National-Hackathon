@@ -9,6 +9,10 @@
   gap: 0.9rem;
 }
 
+.recGrid[data-single="true"] {
+  grid-template-columns: 1fr;
+}
+
 .recCard,
 .revCard {
   display: grid;

@@ -182,8 +182,16 @@ def compute_sensor_health_and_quality(
             dx_abs = float(abs(arr[0])) if len(arr) >= 1 and np.isfinite(arr[0]) else 0.0
             dy_abs = float(abs(arr[1])) if len(arr) >= 2 and np.isfinite(arr[1]) else 0.0
             spd_abs = float(abs(arr[2])) if len(arr) >= 3 and np.isfinite(arr[2]) else 0.0
-            if spd_abs > 60.0 or dx_abs > 100.0 or dy_abs > 100.0:
-                malformed_reason = "gps_impossible_jump"
+            prev_gps = prev_tensors.get("gps_vec") if prev_tensors is not None else None
+            if prev_gps is not None and len(prev_gps) >= 2 and np.isfinite(prev_gps[:2]).all() and np.isfinite(arr[:2]).all():
+                step_dx = float(abs(arr[0] - prev_gps[0]))
+                step_dy = float(abs(arr[1] - prev_gps[1]))
+                if spd_abs > 60.0 or step_dx > 100.0 or step_dy > 100.0:
+                    malformed_reason = "gps_impossible_jump"
+            else:
+                # Guard local displacement spikes while permitting large global UTM coordinates (>10 km) without false alarms
+                if spd_abs > 60.0 or (100.0 < dx_abs <= 10000.0) or (100.0 < dy_abs <= 10000.0):
+                    malformed_reason = "gps_impossible_jump"
             quality = 0.85 * finite_frac
             extra_stat = finite_frac
 

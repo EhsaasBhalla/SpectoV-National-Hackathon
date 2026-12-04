@@ -88,7 +88,7 @@ export function ReconstructionEvidencePanel({ inference }) {
 
       {/* Temporary Reconstructed Modality Representations */}
       {recEntries.length > 0 ? (
-        <div className={styles.recGrid}>
+        <div className={styles.recGrid} data-single={recEntries.length === 1 ? "true" : "false"}>
           {recEntries.map((item) => {
             const rep = item.reconstructed_representation;
             const contribEntries = Object.entries(item.contributor_weights || {});

@@ -5,7 +5,7 @@
 .constellation {
   position: relative;
   width: 100%;
-  max-width: 500px;
+  max-width: 330px;
   aspect-ratio: 1;
   margin: 0 auto;
 }

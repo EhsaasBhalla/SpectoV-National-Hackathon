@@ -219,9 +219,86 @@
 
 .constellationGrid {
   display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.15fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 1rem;
   align-items: start;
+}
+
+.analyticsRow {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+  align-items: start;
+}
+
+.tabGroup {
+  display: inline-flex;
+  gap: 0.35rem;
+  padding: 0.22rem;
+  border: 1px solid var(--sf-line);
+  border-radius: 0.45rem;
+  background: var(--sf-surface-muted);
+}
+
+.tabBtn,
+.tabBtnActive {
+  padding: 0.3rem 0.65rem;
+  border: 0;
+  border-radius: 0.32rem;
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tabBtn {
+  background: transparent;
+  color: var(--sf-muted);
+}
+
+.tabBtn:hover {
+  color: var(--sf-ink);
+}
+
+.tabBtnActive {
+  background: color-mix(in oklab, var(--sf-teal) 16%, var(--sf-surface));
+  color: var(--sf-teal);
+}
+
+.pager {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.pagerBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 1px solid var(--sf-line-strong);
+  border-radius: 0.35rem;
+  background: var(--sf-surface);
+  color: var(--sf-ink-soft);
+  cursor: pointer;
+}
+
+.pagerBtn:hover:not(:disabled) {
+  border-color: var(--sf-teal);
+  color: var(--sf-teal);
+}
+
+.pagerBtn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.pagerInfo {
+  color: var(--sf-muted);
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  white-space: nowrap;
 }
 
 .meterWrap {
@@ -378,6 +455,7 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .constellationGrid,
+  .analyticsRow,
   .twoColGrid {
     grid-template-columns: 1fr;
   }

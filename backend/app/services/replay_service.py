@@ -375,11 +375,11 @@ class ReplayService:
             if clean_corr:
                 tensors, _ = apply_sensor_corruption(tensors, clean_corr, seed=int(seed))
             if canon == "rgb":
-                arr = np.clip(tensors["rgb"], 0.0, 1.0)
+                arr = np.clip(np.nan_to_num(tensors["rgb"], nan=0.0, posinf=1.0, neginf=0.0), 0.0, 1.0)
                 hwc = np.transpose((arr * 255.0).astype(np.uint8), (1, 2, 0))
                 img = Image.fromarray(hwc, mode="RGB")
             else:
-                arr = tensors["thermal"]
+                arr = np.nan_to_num(tensors["thermal"], nan=0.0, posinf=1.0, neginf=0.0)
                 plane = np.clip(arr[0] if arr.ndim == 3 else arr, 0.0, 1.0).astype(np.float32)
                 rgb_plane = np.stack(
                     [np.interp(plane, _THERMAL_STOPS, _THERMAL_RGB[:, ch]) for ch in range(3)],
@@ -442,15 +442,15 @@ class ReplayService:
         if clean_corr:
             tensors, _ = apply_sensor_corruption(tensors, clean_corr, seed=int(seed))
 
-        imu = tensors["imu_seq"]
-        gps = tensors["gps_vec"]
+        imu = np.nan_to_num(tensors["imu_seq"], nan=0.0, posinf=0.0, neginf=0.0)
+        gps = np.nan_to_num(tensors["gps_vec"], nan=0.0, posinf=0.0, neginf=0.0)
         return {
             "sample_id": validate_safe_id(sample_id, "sample_id"),
             "imu": {
                 "channels": ["ax", "ay", "az", "gx", "gy", "gz"],
                 "steps": int(imu.shape[0]),
                 "series": [[round(float(v), 4) for v in row] for row in imu],
-                "accel_std_mean": round(float(imu[:, :3].std(axis=0).mean()), 4),
+                "accel_std_mean": round(float(imu[:, :3].std(axis=0).mean()), 4) if imu.size else 0.0,
             },
             "gps": {
                 "channels": ["x", "y", "speed", "heading"],

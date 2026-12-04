@@ -52,7 +52,14 @@ def execute_model_pass(
 ) -> Dict[str, Any]:
     """Run one calibrated PyTorch forward pass + cross-modal reconstruction + 4-state provenance builder."""
     t0 = time.perf_counter()
-    batch = prepare_model_batch(tensors, health_info, bundle.normalization, bundle.device)
+    target_sz = int(bundle.model_config.get("image_size", 64))
+    batch = prepare_model_batch(
+        tensors,
+        health_info,
+        bundle.normalization,
+        bundle.device,
+        target_image_size=target_sz,
+    )
     with torch.inference_mode():
         out = bundle.model(batch)
         logits_np = out["logits"][0].detach().cpu().numpy()

@@ -225,3 +225,51 @@ def test_cross_modal_reconstruction_and_revalidation(dev_bundle_dirs):
     assert 0.0 <= reval["pattern_agreement"] <= 1.0
     assert reval["reconstruction_mae"] >= 0.0
     assert 0.5 <= reval["recalibration_gain"] <= 1.5
+
+
+def test_real_data_fallbacks_and_checkpoint_prefix_resilience(tmp_path: Path, dev_bundle_dirs):
+    """Ensure HWC uint8 images, different spatial sizes, 3-col points, missing sensors, UTM GPS, and module. weights load cleanly."""
+    import shutil
+    import numpy as np
+    import torch
+
+    dev_dir = dev_bundle_dirs["export_dir"]
+    norm = json.loads((dev_dir / "normalization.json").read_text(encoding="utf-8"))
+    health_cfg = json.loads((dev_dir / "health_thresholds.json").read_text(encoding="utf-8"))
+
+    # 1) Real-world irregular .npz layout: HxWx3 uint8 RGB (120x160), 2D thermal, 3-col lidar, missing radar/imu, global UTM GPS
+    shard_path = tmp_path / "irregular_real_sample.npz"
+    rng = np.random.default_rng(123)
+    rgb_hwc = rng.integers(30, 220, size=(120, 160, 3), dtype=np.uint8)
+    rgb_hwc[30:90, 50:110, :] = np.clip(rgb_hwc[30:90, 50:110, :].astype(np.int32) + 45, 0, 255).astype(np.uint8)
+    th_hw = rng.integers(40, 200, size=(120, 160), dtype=np.uint8)
+    lidar_xyz = rng.normal(0.0, 6.0, size=(48, 3)).astype(np.float32)
+    gps_utm = np.array([543210.0, 4180120.0, 12.5, 0.35], dtype=np.float32)
+    np.savez_compressed(shard_path, rgb=rgb_hwc, thermal=th_hw, lidar_pts=lidar_xyz, gps_vec=gps_utm)
+
+    loaded = load_shard_tensors(shard_path)
+    assert loaded["rgb"].shape == (3, 120, 160)
+    assert loaded["thermal"].shape == (1, 120, 160)
+    assert loaded["lidar_pts"].shape == (48, 4)
+    assert loaded["radar_pts"].shape == (32, 4) and float(loaded["radar_mask"].sum()) == 0.0
+    assert loaded["imu_seq"].shape == (16, 6)
+
+    elig = _sample_elig_row(exact6=True)
+    h_info = compute_sensor_health_and_quality(loaded, elig, health_cfg)
+    # Global UTM >10 km must NOT trigger false gps_impossible_jump
+    assert h_info["gps"]["state"] == "HEALTHY"
+
+    batch = prepare_model_batch(loaded, h_info, norm, torch.device("cpu"), target_image_size=64)
+    assert batch["rgb"].shape == (1, 3, 64, 64)
+    assert batch["thermal"].shape == (1, 1, 64, 64)
+
+    # 2) Verify DDP "module." state_dict prefix stripping works seamlessly
+    ddp_dir = tmp_path / "ddp_export"
+    shutil.copytree(dev_dir, ddp_dir)
+    sd = torch.load(ddp_dir / "model_state.pt", map_location="cpu", weights_only=True)
+    torch.save({f"module.{k}": v for k, v in sd.items()}, ddp_dir / "model_state.pt")
+    loaded_model = load_infera_model_from_dir(ddp_dir, torch.device("cpu"))
+    with torch.inference_mode():
+        out = loaded_model(batch)
+        assert tuple(out["logits"].shape) == (1, len(CLASS_NAMES), len(COUNT_BUCKETS))
+
