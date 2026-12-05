@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from enum import Enum
 from typing import Any, Dict, List, Optional
 from sqlalchemy import desc, select, func
 from sqlalchemy.orm import selectinload
@@ -19,7 +20,6 @@ from infera_core.enums import (
     DecisionType,
     InferenceMode,
     ProvenanceStatus,
-    SensorName,
     SupportTier,
     UncertaintyBand,
 )
@@ -54,6 +54,7 @@ class RunStore:
 
         run_row = InferenceRunRecord(
             run_id=str(payload["run_id"]),
+            domain_id=str(payload.get("domain_id") or "cmht"),
             drive_id=str(payload["drive_id"]),
             sample_id=str(payload["sample_id"]),
             sample_timestamp=float(payload.get("timestamp", 0.0)),
@@ -143,6 +144,7 @@ class RunStore:
             _, epistemic_blob = self._unpack_baseline_and_epistemic(run_row.baseline_snapshot_json)
             prov_payload: Dict[str, Any] = {
                 "run_id": run_row.run_id,
+                "domain_id": getattr(run_row, "domain_id", "cmht"),
                 "sample_id": run_row.sample_id,
                 "drive_id": run_row.drive_id,
                 "timestamp": run_row.sample_timestamp,
@@ -188,8 +190,9 @@ class RunStore:
     def save_recovery_simulation(self, sim_payload: Dict[str, Any]) -> Dict[str, Any]:
         rec = RecoverySimulationRecord(
             sim_id=str(sim_payload["sim_id"]),
+            domain_id=str(sim_payload.get("domain_id") or "cmht"),
             clip_drive_id=str(sim_payload["clip_drive_id"]),
-            faulty_sensor=SensorName(str(sim_payload["faulty_sensor"])),
+            faulty_sensor=str(sim_payload["faulty_sensor"]),
             fault_mode=str(sim_payload["fault_mode"]),
             outage_start=int(sim_payload["outage_start"]),
             outage_end=int(sim_payload["outage_end"]),
@@ -210,8 +213,9 @@ class RunStore:
                 return None
             return {
                 "sim_id": row.sim_id,
+                "domain_id": getattr(row, "domain_id", "cmht"),
                 "clip_drive_id": row.clip_drive_id,
-                "faulty_sensor": row.faulty_sensor.value,
+                "faulty_sensor": row.faulty_sensor.value if isinstance(row.faulty_sensor, Enum) else str(row.faulty_sensor),
                 "fault_mode": row.fault_mode,
                 "outage_start": row.outage_start,
                 "outage_end": row.outage_end,
@@ -273,6 +277,7 @@ class RunStore:
         baseline_clean, epistemic_blob = cls._unpack_baseline_and_epistemic(row.baseline_snapshot_json)
         out: Dict[str, Any] = {
             "run_id": row.run_id,
+            "domain_id": getattr(row, "domain_id", "cmht"),
             "drive_id": row.drive_id,
             "sample_id": row.sample_id,
             "timestamp": row.sample_timestamp,

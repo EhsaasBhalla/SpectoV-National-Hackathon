@@ -1,8 +1,8 @@
-"""Shared Flask dependency container for INFERA services and database repositories."""
+"""Shared Flask dependency container for INFERA services, domain registry, and database repositories."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from flask import current_app
 
@@ -19,6 +19,8 @@ from app.services.replay_service import ReplayService
 from app.services.report_service import ProjectReportService
 from app.services.sensor_health_service import SensorHealthService
 from app.services.temporal_context import TemporalContextStore
+from infera_core.domains.registry import DomainPackRegistry, get_default_domain_registry
+from infera_core.modalities.handlers import ModalityHandlerRegistry, get_default_modality_registry
 
 
 @dataclass
@@ -36,6 +38,8 @@ class ServiceContainer:
     report_service: ProjectReportService
     rate_limiter: AdminRateLimiter
     auth_service: AuthService
+    domain_registry: DomainPackRegistry = field(default_factory=get_default_domain_registry)
+    modality_registry: ModalityHandlerRegistry = field(default_factory=get_default_modality_registry)
 
 
 def get_container() -> ServiceContainer:

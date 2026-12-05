@@ -306,3 +306,87 @@ def test_13_render_free_rollback_and_run_store_audit(tmp_path: Path, versioned_c
     actions = {ev["action"] for ev in persisted_audit}
     assert {"activate", "rollback"}.issubset(actions)
     assert all(ev["source_kind"] for ev in persisted_audit)
+
+
+def test_14_wandb_replay_bundle_sync_and_safe_failure(tmp_path: Path, dev_bundle_dirs):
+    from app import create_app
+
+    src_replay = dev_bundle_dirs["replay_dir"]
+    target_replay = tmp_path / "synced_replay"
+    calls = {"count": 0}
+
+    class _FakeReplayArtifact:
+        def download(self, root: str) -> str:
+            out_dir = Path(root) / "replay_bundle"
+            shutil.copytree(src_replay, out_dir)
+            return str(Path(root))
+
+    class _FakeApi:
+        def artifact(self, qpath: str, type: str = "dataset"):
+            calls["count"] += 1
+            assert type == "dataset"
+            assert qpath.endswith("infera-replay-bundle:latest-replay")
+            return _FakeReplayArtifact()
+
+    wb = WandbArtifactProvider(
+        entity="test-entity",
+        project="infera",
+        artifact_name="infera-model",
+        cache_root=tmp_path / "wb_cache",
+        api_factory=lambda: _FakeApi(),
+    )
+    synced = wb.sync_replay_bundle(target_replay)
+    assert synced == target_replay
+    assert (target_replay / "replay_index.json").exists()
+    assert calls["count"] == 1
+
+    # Second call skips network download cleanly when replay_index.json already exists
+    wb.sync_replay_bundle(target_replay)
+    assert calls["count"] == 1
+
+    # Startup with sync_replay_bundle=True and failing W&B API logs cleanly without crashing Flask app
+    failing_replay = tmp_path / "missing_replay"
+    w_cfg = WandbSettings(
+        enabled=True,
+        entity="test-entity",
+        project="infera",
+        artifact_name="infera-model",
+        model_ref="candidate",
+        auto_fetch_on_start=False,
+        allow_latest=False,
+        fallback_enabled=True,
+        local_cache_dir=tmp_path / "model_cache",
+        local_artifact_dir=dev_bundle_dirs["export_dir"],
+        allowed_refs=("production", "best-validation", "candidate", "staging", "v2-masked-latent"),
+        sync_replay_bundle=True,
+    )
+    app_cfg = AppSettings(
+        wandb=w_cfg,
+        auth=AuthSettings(mode="local_dev"),
+        replay=ReplaySettings(replay_bundle_dir=failing_replay, cors_allowed_origins=("http://localhost:5173",)),
+        database=DatabaseSettings(
+            url=f"sqlite:///{(tmp_path / 'sync_fail.db').as_posix()}",
+            fallback_to_sqlite=True,
+            fallback_sqlite_path=tmp_path / "sync_fail_fb.db",
+        ),
+        budget=ProfileBudget.for_profile(DeployProfile.STANDARD),
+    )
+
+    def _down_api():
+        raise ConnectionError("W&B unavailable")
+
+    wb_down = WandbArtifactProvider(
+        entity="test-entity",
+        project="infera",
+        artifact_name="infera-model",
+        cache_root=tmp_path / "wb_down_cache",
+        api_factory=_down_api,
+    )
+    app = create_app(
+        settings=app_cfg,
+        auto_init_model=False,
+        primary_provider=wb_down,
+        fallback_provider=LocalArtifactProvider(dev_bundle_dirs["export_dir"]),
+    )
+    assert app is not None
+    assert not (failing_replay / "replay_index.json").exists()

@@ -69,6 +69,7 @@ export function AppShell() {
   const location = useLocation();
   const {
     health,
+    domainConfig,
     drives,
     samples,
     selectedDriveId,
@@ -85,6 +86,19 @@ export function AppShell() {
     logoutAccount,
     refreshConnection,
   } = useInfera();
+
+  const monitorTitle = domainConfig?.isDefaultCmht
+    ? "6-Stream Telemetry"
+    : domainConfig?.terminology?.monitor_title || `${domainConfig?.sensorOrder?.length || 6}-Stream Telemetry`;
+  const seqLabel = domainConfig?.terminology?.sequence_label || "Drive";
+  const sampleLabel = domainConfig?.terminology?.sample_label || "Frame";
+
+  const navGroups = NAV_GROUPS.map((g) => ({
+    ...g,
+    items: g.items.map((it) =>
+      it.to === "/sensor-monitor" ? { ...it, label: monitorTitle } : it,
+    ),
+  }));
 
   useEffect(() => {
     try {
@@ -183,7 +197,7 @@ export function AppShell() {
         </div>
 
         <nav className={styles.navStack} aria-label="Primary console workflow">
-          {NAV_GROUPS.map((grp, grpIdx) => (
+          {navGroups.map((grp, grpIdx) => (
             <div key={grp.section} className={styles.navBlock}>
               {sidebarCollapsed ? (
                 grpIdx > 0 ? <div className={styles.railDivider} aria-hidden="true" /> : null
@@ -336,14 +350,14 @@ export function AppShell() {
           <div className={styles.topbarGroup}>
             <div className={styles.contextPickers}>
               <label className={styles.pickerItem}>
-                <span className={styles.pickerLabel}>Drive</span>
+                <span className={styles.pickerLabel}>{seqLabel}</span>
                 <select
                   className={styles.headerSelect}
                   aria-label="Active drive context"
                   value={selectedDriveId}
                   onChange={(e) => setSelectedDriveId(e.target.value)}
                 >
-                  {drives.length === 0 && <option value="">No drive</option>}
+                  {drives.length === 0 && <option value="">No {seqLabel.toLowerCase()}</option>}
                   {drives.map((d) => (
                     <option key={d.drive_id} value={d.drive_id}>
                       {d.drive_id}
@@ -353,14 +367,14 @@ export function AppShell() {
               </label>
 
               <label className={styles.pickerItem}>
-                <span className={styles.pickerLabel}>Frame</span>
+                <span className={styles.pickerLabel}>{sampleLabel}</span>
                 <select
                   className={styles.headerSelect}
                   aria-label="Active frame context"
                   value={selectedSampleId}
                   onChange={(e) => setSelectedSampleId(e.target.value)}
                 >
-                  {samples.length === 0 && <option value="">No frame</option>}
+                  {samples.length === 0 && <option value="">No {sampleLabel.toLowerCase()}</option>}
                   {samples.map((s) => (
                     <option key={s.sample_id} value={s.sample_id}>
                       {s.sample_id}

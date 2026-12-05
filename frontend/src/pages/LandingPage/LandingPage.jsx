@@ -18,11 +18,10 @@ import { EvidenceBadge } from "../../components/EvidenceBadge/EvidenceBadge.jsx"
 import { ProductBrand } from "../../components/ProductBrand/ProductBrand.jsx";
 import { SensorConstellation } from "../../components/SensorConstellation/SensorConstellation.jsx";
 import { ThemeToggle } from "../../components/ThemeToggle/ThemeToggle.jsx";
+import { useDomainConfig } from "../../state/InferaContext.jsx";
 import {
   PRODUCT_TAGLINE,
   PROJECT_NAME,
-  SENSOR_IDS,
-  SENSOR_LABELS,
   SENSOR_STATE_LABELS,
   nextDemonstrationState,
 } from "../../utils/sensorState.js";
@@ -174,21 +173,22 @@ const APPLICATIONS = [
 ];
 
 export function LandingPage() {
+  const domain = useDomainConfig();
   const [demoStates, setDemoStates] = useState(INITIAL_DEMO_STATES);
-  const [selectedSensor, setSelectedSensor] = useState("lidar");
-  const selectedState = demoStates[selectedSensor] || "unknown";
+  const [selectedSensor, setSelectedSensor] = useState(() => domain.sensorOrder[2] || domain.sensorOrder[0] || "lidar");
+  const selectedState = demoStates[selectedSensor] || "healthy";
 
-  const demoSensors = SENSOR_IDS.map((id) => ({
+  const demoSensors = domain.sensorOrder.map((id, idx) => ({
     id,
-    label: id === "radar_cmht" ? "Radar" : SENSOR_LABELS[id].split(" ")[0],
-    state: demoStates[id] || "unknown",
+    label: domain.getSensorShortLabel(id),
+    state: demoStates[id] || (idx === 0 ? "healthy" : "healthy"),
   }));
 
   const handleCycleSensor = (id) => {
     setSelectedSensor(id);
     setDemoStates((curr) => ({
       ...curr,
-      [id]: nextDemonstrationState(curr[id] || "unknown"),
+      [id]: nextDemonstrationState(curr[id] || "healthy"),
     }));
   };
 
@@ -257,13 +257,13 @@ export function LandingPage() {
               sensors={demoSensors}
               onNodeClick={handleCycleSensor}
               focused={selectedSensor}
-              interactiveLabel={(id) => `Cycle simulated state of ${SENSOR_LABELS[id] || id}`}
+              interactiveLabel={(id) => `Cycle simulated state of ${domain.getSensorLabel(id)}`}
               legendNote="Select any node to cycle its simulated state · click Launch Console for live telemetry"
             />
             <div className={styles.demoReadout} aria-live="polite">
               <div>
                 <span className="sf-data-label">Selected modality</span>
-                <strong className={styles.selectedName}>{SENSOR_LABELS[selectedSensor] || selectedSensor}</strong>
+                <strong className={styles.selectedName}>{domain.getSensorLabel(selectedSensor)}</strong>
               </div>
               <span className="sf-badge" data-tone={selectedState}>
                 <Activity size={12} aria-hidden="true" />

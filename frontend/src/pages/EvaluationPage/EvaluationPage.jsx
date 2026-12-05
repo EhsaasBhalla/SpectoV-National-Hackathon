@@ -4,7 +4,6 @@ import { AlertTriangle, Download, RefreshCw, Search, ShieldCheck, TrendingUp } f
 
 import { downloadProjectReportPdf, fetchEvaluation, previewRiskPolicy } from "../../api/evaluation.js";
 import { useInfera } from "../../state/InferaContext.jsx";
-import { SENSOR_SHORT_LABELS, sensorCssVar } from "../../utils/sensorState.js";
 import styles from "./EvaluationPage.module.css";
 
 function _fmtNum(val, digits = 3) {
@@ -24,27 +23,49 @@ function _riskCurvePoints(curve, metricKey, w = 460, h = 180, padX = 34, padTop 
   const iw = w - padX * 2;
   const ih = h - padTop - padBottom;
   const sorted = [...curve].sort((a, b) => Number(a.coverage ?? 0) - Number(b.coverage ?? 0));
-  const rawCircles = sorted.map((pt, idx) => {
+  const rawPoints = sorted.map((pt) => {
     const cov = Math.max(0, Math.min(1, Number(pt.coverage ?? 0)));
     const accRaw = pt[metricKey] ?? pt.selective_macro_f1_on_estimate ?? pt.selective_bucket_acc ?? 0;
     const acc = Math.max(0, Math.min(1, Number(accRaw)));
-    const x = padX + cov * iw;
-    const y = padTop + (1 - acc) * ih;
-    const anchor = x < padX + 55 ? "start" : x > w - padX - 55 ? "end" : "middle";
     return {
-      idx,
-      x,
-      y,
+      x: padX + cov * iw,
+      y: padTop + (1 - acc) * ih,
       cov,
       acc,
       thresh: pt.uncertainty_threshold,
+    };
+  });
+
+  // Merge coincident coordinates (e.g. saturation plateau τ=0.65..1.00 at cov=100%) so labels never overlap
+  const merged = [];
+  for (const pt of rawPoints) {
+    const prev = merged[merged.length - 1];
+    if (prev && Math.abs(pt.x - prev.x) < 2 && Math.abs(pt.y - prev.y) < 2) {
+      prev.endThresh = pt.thresh;
+    } else {
+      merged.push({ ...pt, endThresh: pt.thresh });
+    }
+  }
+
+  const rawCircles = merged.map((pt, idx) => {
+    const anchor = pt.x < padX + 65 ? "start" : pt.x > w - padX - 65 ? "end" : "middle";
+    const threshTag =
+      pt.endThresh != null && String(pt.endThresh) !== String(pt.thresh)
+        ? `${pt.thresh}..${pt.endThresh}`
+        : `${pt.thresh}`;
+    return {
+      idx,
+      x: pt.x,
+      y: pt.y,
+      cov: pt.cov,
+      acc: pt.acc,
+      thresh: threshTag,
       anchor,
-      labelY: Math.max(14, y - 10),
+      labelY: Math.max(14, pt.y - 10),
       placedBelow: false,
     };
   });
 
-  // Stagger colliding labels vertically so close thresholds never overlap horizontally
   for (let i = 1; i < rawCircles.length; i += 1) {
     const cur = rawCircles[i];
     const prev = rawCircles[i - 1];
@@ -63,7 +84,7 @@ function _riskCurvePoints(curve, metricKey, w = 460, h = 180, padX = 34, padTop 
 }
 
 export function EvaluationPage() {
-  const { selectedSampleId, selectedRunId, latestInference, latestRecovery } = useInfera();
+  const { domainConfig, selectedSampleId, selectedRunId, latestInference, latestRecovery } = useInfera();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
@@ -71,14 +92,21 @@ export function EvaluationPage() {
   const [sliceFilter, setSliceFilter] = useState("");
   const [policyTau, setPolicyTau] = useState(0.92);
   const [policyPreview, setPolicyPreview] = useState(null);
-  const [unitCosts, setUnitCosts] = useState({
-    rgb: 120,
-    thermal: 650,
-    lidar: 2400,
-    radar_cmht: 380,
-    imu: 45,
-    gps: 90,
-  });
+  const [editedUnitCosts, setEditedUnitCosts] = useState({});
+
+  const unitCosts = (() => {
+    const base = {};
+    for (const [k, v] of Object.entries(domainConfig.unitAssumptions || {})) {
+      base[k] = Number(v?.cost_usd ?? 0);
+    }
+    const apiMap = data?.subset_frontier?.default_sensor_unit_assumption;
+    if (apiMap && typeof apiMap === "object") {
+      for (const [k, v] of Object.entries(apiMap)) {
+        base[k] = Number(v?.cost_usd ?? 0);
+      }
+    }
+    return { ...base, ...editedUnitCosts };
+  })();
 
   const loadEval = useCallback(async () => {
     setLoading(true);
@@ -91,13 +119,6 @@ export function EvaluationPage() {
         if (res.default_policy_preview.threshold != null) {
           setPolicyTau(Number(res.default_policy_preview.threshold));
         }
-      }
-      if (res?.subset_frontier?.default_sensor_unit_assumption) {
-        const nextCosts = {};
-        for (const [k, v] of Object.entries(res.subset_frontier.default_sensor_unit_assumption)) {
-          nextCosts[k] = Number(v?.cost_usd ?? 0);
-        }
-        setUnitCosts((prev) => ({ ...prev, ...nextCosts }));
       }
     } catch (err) {
       if (err?.name !== "AbortError") {
@@ -430,8 +451,8 @@ export function EvaluationPage() {
                     return (
                       <div key={sid} className={styles.groupItem}>
                         <div className={styles.groupHead}>
-                          <span className={styles.modTitle} style={{ color: sensorCssVar(sid) }}>
-                            {SENSOR_SHORT_LABELS[sid] || sid}
+                          <span className={styles.modTitle} style={{ color: domainConfig.getSensorColor(sid) }}>
+                            {domainConfig.getSensorShortLabel(sid)}
                           </span>
                           <span className="sf-mono">
                             {m?.status === "EVALUATED"
@@ -444,7 +465,7 @@ export function EvaluationPage() {
                             className={styles.groupFill}
                             style={{
                               width: `${Math.round(Math.max(0, Math.min(1, Number(m?.helpful_fraction ?? 0))) * 100)}%`,
-                              background: sensorCssVar(sid),
+                              background: domainConfig.getSensorColor(sid),
                             }}
                           />
                         </div>
@@ -493,7 +514,25 @@ export function EvaluationPage() {
                     <div>
                       <span className="sf-data-label">Recovery Steps (K)</span>
                       <div className={styles.kvVal}>
-                        {healthEval.measured_time_to_recover_steps ?? healthEval.configured_recovery_valid_samples_K ?? "—"}
+                        {(() => {
+                          const recSteps = healthEval.measured_time_to_recover_steps;
+                          if (recSteps && typeof recSteps === "object") {
+                            const vals = Object.values(recSteps)
+                              .map((x) => Number(x))
+                              .filter(Number.isFinite);
+                            const unique = [...new Set(vals)];
+                            const stepLabel =
+                              unique.length === 1
+                                ? `${unique[0]} steps`
+                                : vals.length > 0
+                                  ? `${Math.min(...vals)}–${Math.max(...vals)} steps`
+                                  : "—";
+                            return healthEval.configured_recovery_valid_samples_K != null
+                              ? `${stepLabel} (K=${healthEval.configured_recovery_valid_samples_K})`
+                              : stepLabel;
+                          }
+                          return recSteps ?? healthEval.configured_recovery_valid_samples_K ?? "—";
+                        })()}
                       </div>
                     </div>
                   </>
@@ -536,9 +575,11 @@ export function EvaluationPage() {
                           ? "PASS"
                           : "FAIL"
                         : typeof v === "number"
-                          ? v <= 1 && v >= 0 && k.includes("rate")
-                            ? _fmtPct(v)
-                            : _fmtNum(v, 3)
+                          ? Number.isInteger(v) && k.includes("count")
+                            ? String(v)
+                            : v <= 1 && v >= 0 && k.includes("rate")
+                              ? _fmtPct(v)
+                              : _fmtNum(v, 3)
                           : String(v);
                     const tone = v === false ? "abstained" : "healthy";
                     return (
@@ -618,32 +659,10 @@ export function EvaluationPage() {
                 </div>
               </div>
 
-              <div className={styles.bomInputs}>
-                {["rgb", "thermal", "lidar", "radar_cmht"].map((sid) => (
-                  <label key={`bom-${sid}`} className={styles.bomField}>
-                    <span className="sf-mono">{SENSOR_SHORT_LABELS[sid] || sid} ($)</span>
-                    <input
-                      type="number"
-                      min="0"
-                      max="50000"
-                      step="10"
-                      className="sf-input"
-                      aria-label={`${SENSOR_SHORT_LABELS[sid] || sid} scenario cost`}
-                      value={unitCosts[sid] ?? 0}
-                      onChange={(e) =>
-                        setUnitCosts((prev) => ({
-                          ...prev,
-                          [sid]: Math.max(0, Number(e.target.value || 0)),
-                        }))
-                      }
-                    />
-                  </label>
-                ))}
-              </div>
-
               {(() => {
                 const subRows = data?.subset_frontier?.subsets || [];
-                const orderSensors = ["rgb", "thermal", "lidar", "radar_cmht", "imu", "gps"];
+                const orderSensors = data?.subset_frontier?.sensor_order || domainConfig.sensorOrder;
+                const bomSensors = orderSensors.slice(0, 4);
                 const bitCost = (bits) => {
                   const clean = String(bits || "");
                   if (!clean) return null;
@@ -667,7 +686,35 @@ export function EvaluationPage() {
                   if (lo === hi) return `$${lo.toLocaleString()}`;
                   return `$${lo.toLocaleString()}–$${hi.toLocaleString()}`;
                 };
-                return subRows.length === 0 ? (
+                return (
+                  <>
+                    <div className={styles.bomInputs}>
+                      {bomSensors.map((sid) => {
+                        const lbl = domainConfig.getSensorShortLabel(sid);
+                        return (
+                          <label key={`bom-${sid}`} className={styles.bomField}>
+                            <span className="sf-mono">{lbl} ($)</span>
+                            <input
+                              type="number"
+                              min="0"
+                              max="50000"
+                              step="10"
+                              className="sf-input"
+                              aria-label={`${lbl} scenario cost`}
+                              value={unitCosts[sid] ?? 0}
+                              onChange={(e) =>
+                                setEditedUnitCosts((prev) => ({
+                                  ...prev,
+                                  [sid]: Math.max(0, Number(e.target.value || 0)),
+                                }))
+                              }
+                            />
+                          </label>
+                        );
+                      })}
+                    </div>
+
+                    {subRows.length === 0 ? (
                   <div className={styles.emptyBox}>No held-out subset mask slices reported.</div>
                 ) : (
                   <div className="sf-table-wrap">
@@ -681,7 +728,7 @@ export function EvaluationPage() {
                         </tr>
                       </thead>
                       <tbody>
-                        {subRows.slice(0, 6).map((sr) => (
+                        {subRows.slice(0, 8).map((sr) => (
                           <tr key={`fr-${sr.mask_name}`}>
                             <td className="sf-mono">{sr.mask_name}</td>
                             <td className="sf-mono">{formatBomCell(sr)}</td>
@@ -692,6 +739,8 @@ export function EvaluationPage() {
                       </tbody>
                     </table>
                   </div>
+                )}
+                  </>
                 );
               })()}
             </article>

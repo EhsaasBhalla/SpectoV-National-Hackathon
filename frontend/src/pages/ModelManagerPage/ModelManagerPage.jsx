@@ -21,11 +21,20 @@ import {
   rollbackModel,
 } from "../../api/models.js";
 import { useInfera } from "../../state/InferaContext.jsx";
-import { SENSOR_IDS, SENSOR_SHORT_LABELS, formatAuditActor } from "../../utils/sensorState.js";
+import { formatAuditActor } from "../../utils/sensorState.js";
 import styles from "./ModelManagerPage.module.css";
 
 export function ModelManagerPage() {
-  const { health, adminToken, setAdminToken, selectedSampleId, samples, refreshConnection, error } = useInfera();
+  const {
+    health,
+    domainConfig,
+    adminToken,
+    setAdminToken,
+    selectedSampleId,
+    samples,
+    refreshConnection,
+    error,
+  } = useInfera();
 
   const [catalog, setCatalog] = useState(null);
   const [activeInfo, setActiveInfo] = useState(null);
@@ -87,12 +96,15 @@ export function ModelManagerPage() {
     const targetSample = selectedSampleId || samples?.[0]?.sample_id;
     setComparing(true);
     setFeedback(null);
+    const matchedScenario = (domainConfig.compareScenarios || []).find((sc) => sc.id === compareScenario);
     const failureMask =
-      compareScenario === "drop_rgb"
-        ? { rgb: true }
-        : compareScenario === "drop_lidar"
-          ? { lidar: true }
-          : undefined;
+      matchedScenario?.failure_mask !== undefined
+        ? matchedScenario.failure_mask || undefined
+        : compareScenario === "drop_rgb"
+          ? { rgb: true }
+          : compareScenario === "drop_lidar"
+            ? { lidar: true }
+            : undefined;
     try {
       const res = await compareModels({
         sample_id: targetSample || undefined,
@@ -440,9 +452,11 @@ export function ModelManagerPage() {
               value={compareScenario}
               onChange={(e) => setCompareScenario(e.target.value)}
             >
-              <option value="clean">Baseline Frame</option>
-              <option value="drop_rgb">Drop RGB Mask</option>
-              <option value="drop_lidar">Drop LiDAR Mask</option>
+              {(domainConfig.compareScenarios || []).map((sc) => (
+                <option key={sc.id} value={sc.id}>
+                  {sc.label}
+                </option>
+              ))}
             </select>
             <button
               type="button"
@@ -496,11 +510,11 @@ export function ModelManagerPage() {
             </div>
 
             <div className={styles.gateChipRow}>
-              {SENSOR_IDS.map((sid) => {
+              {domainConfig.sensorOrder.map((sid) => {
                 const dg = Number(compareResult.deltas?.gate_deltas?.[sid] ?? 0);
                 return (
                   <span key={sid} className={styles.gateChip}>
-                    {SENSOR_SHORT_LABELS[sid] || sid}: {dg >= 0 ? "+" : ""}
+                    {domainConfig.getSensorShortLabel(sid)}: {dg >= 0 ? "+" : ""}
                     {dg.toFixed(3)}
                   </span>
                 );

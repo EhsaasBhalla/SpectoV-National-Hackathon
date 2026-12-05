@@ -1,12 +1,14 @@
 import { AlertTriangle, BrainCircuit, CheckCircle2, Eye, Layers, ShieldAlert, Sparkles } from "lucide-react";
 
+import { useDomainConfig } from "../../state/InferaContext.jsx";
 import { EvidenceBadge } from "../EvidenceBadge/EvidenceBadge.jsx";
-import { SENSOR_IDS, SENSOR_SHORT_LABELS, sensorCssVar } from "../../utils/sensorState.js";
 import styles from "./SituationSummaryCard.module.css";
 
-function _normalizeOverall(inference, sensorStatusMap) {
+function _normalizeOverall(inference, sensorStatusMap, domain) {
+  const sensorIds = domain.sensorOrder;
+  const unitTerm = String(domain.terminology?.unit_label || "system").toLowerCase();
   if (!inference) {
-    const anyFault = SENSOR_IDS.some((id) => {
+    const anyFault = sensorIds.some((id) => {
       const st = String(sensorStatusMap?.[id]?.state || "UNKNOWN").toUpperCase();
       return !["HEALTHY", "UNKNOWN"].includes(st);
     });
@@ -16,25 +18,25 @@ function _normalizeOverall(inference, sensorStatusMap) {
         ? "Live Stream Impairment Detected — Ready for Reconstructed Inference"
         : "Physical Streams Ready — Trigger Normal, Fault, or Recovery Workflow",
       environmental: anyFault
-        ? "One or more streams in this driving frame are already missing or unsynchronized. Run inference or use the 1-click fault demo below to inspect how INFERA reconstructs missing information and quantifies uncertainty."
+        ? `One or more streams in this ${unitTerm} capture are already missing or unsynchronized. Run inference or use the 1-click fault demo below to inspect how INFERA reconstructs missing information and quantifies uncertainty.`
         : "All synchronized modalities are standing by for live inspection. Use the interactive scenario controls below to run baseline observation, disconnect a sensor, inspect reconstruction, and restore it for revalidation.",
-      availability: SENSOR_IDS.map((id) => `${SENSOR_SHORT_LABELS[id]}: ${sensorStatusMap?.[id]?.state || "PENDING"}`).join(" · "),
+      availability: sensorIds.map((id) => `${domain.getSensorShortLabel(id)}: ${sensorStatusMap?.[id]?.state || "PENDING"}`).join(" · "),
       lostInfo: anyFault
         ? "Impaired or unavailable streams are highlighted below; surviving streams remain isolated cleanly."
         : "No stream disconnected in baseline selection yet.",
       reconstruction:
-        "Run any fault preset (e.g., Disconnect Camera or Fail LiDAR) to generate temporary cross-modal spatial & scene reconstructions with temporal history.",
+        `Run any fault preset (e.g., Disconnect ${domain.getSensorShortLabel(sensorIds[0] || "primary")} or Drop Sensor) to generate temporary cross-modal spatial & scene reconstructions with temporal history.`,
       confidence:
         "Awaiting calibrated inference pass to measure normalized Shannon entropy (H) and cross-modal JSD divergence.",
       revalidation:
-        "After inducing a sensor outage, restore the sensor or probe Recovery Timeline to observe K=4 hysteresis comparison and gain recalibration.",
+        "After inducing a sensor outage, restore the sensor or probe Recovery Timeline to observe hysteresis revalidation and gain recalibration.",
       confidencePct: null,
       entropy: null,
-      sensorSummary: SENSOR_IDS.map((id) => {
+      sensorSummary: sensorIds.map((id) => {
         const st = sensorStatusMap?.[id] || {};
         return {
           sensor_id: id,
-          label: SENSOR_SHORT_LABELS[id],
+          label: domain.getSensorShortLabel(id),
           health_state: st.state || "PENDING",
           information_state: st.telemetry_status === "OBSERVED" ? "OBSERVED" : "UNCERTAIN",
         };
@@ -64,11 +66,11 @@ function _normalizeOverall(inference, sensorStatusMap) {
     entropy: score,
     sensorSummary:
       sit.sensor_states_summary ||
-      SENSOR_IDS.map((id) => {
+      sensorIds.map((id) => {
         const st = (inference.sensor_status || sensorStatusMap || {})[id] || {};
         return {
           sensor_id: id,
-          label: SENSOR_SHORT_LABELS[id],
+          label: domain.getSensorShortLabel(id),
           health_state: st.state || "UNKNOWN",
           information_state: st.information_state || st.telemetry_status || "UNCERTAIN",
         };
@@ -77,7 +79,9 @@ function _normalizeOverall(inference, sensorStatusMap) {
 }
 
 export function SituationSummaryCard({ inference, sensorStatusMap, sampleId }) {
-  const vm = _normalizeOverall(inference, sensorStatusMap);
+  const domain = useDomainConfig();
+  const vm = _normalizeOverall(inference, sensorStatusMap, domain);
+  const sampleLabel = domain.terminology?.sample_label || "Frame";
   const stateLower = String(vm.overallState || "observed").toLowerCase();
 
   const StateIcon =
@@ -90,12 +94,12 @@ export function SituationSummaryCard({ inference, sensorStatusMap, sampleId }) {
           : Eye;
 
   return (
-    <section className={`sf-card ${styles.root}`} data-state={stateLower} aria-label="AI Situation Summary">
+    <section className={`sf-card ${styles.root}`} data-state={stateLower} aria-label="Situation Summary">
       <div className={styles.topBar}>
         <div className={styles.titleBlock}>
           <div className={styles.eyebrowRow}>
             <Sparkles size={13} className={styles.sparkIcon} aria-hidden="true" />
-            <span className="sf-eyebrow">Primary AI Situation Summary · Frame {sampleId || "—"}</span>
+            <span className="sf-eyebrow">Situation Summary · {sampleLabel} {sampleId || "—"}</span>
           </div>
           <h2 className={styles.headline}>
             <StateIcon size={19} className={styles.headIcon} aria-hidden="true" />
@@ -120,9 +124,9 @@ export function SituationSummaryCard({ inference, sensorStatusMap, sampleId }) {
       {/* Per-Modality Epistemic State Strip */}
       <div className={styles.sensorStrip} aria-label="Per-modality information states">
         {vm.sensorSummary.map((item) => (
-          <div key={item.sensor_id} className={styles.sensorPill} style={{ "--c": sensorCssVar(item.sensor_id) }}>
+          <div key={item.sensor_id} className={styles.sensorPill} style={{ "--c": domain.getSensorColor(item.sensor_id) }}>
             <span className={styles.sensorDot} aria-hidden="true" />
-            <span className={styles.sensorName}>{SENSOR_SHORT_LABELS[item.sensor_id] || item.label}</span>
+            <span className={styles.sensorName}>{domain.getSensorShortLabel(item.sensor_id) || item.label}</span>
             <span className={styles.healthTag}>{item.health_state}</span>
             <EvidenceBadge value={item.information_state} />
           </div>
@@ -150,7 +154,7 @@ export function SituationSummaryCard({ inference, sensorStatusMap, sampleId }) {
         <div className={styles.qaItem}>
           <div className={styles.qaHead}>
             <BrainCircuit size={13} aria-hidden="true" />
-            <span>How AI Reconstructed Missing Context</span>
+            <span>Cross-Modal Reconstruction</span>
           </div>
           <p>{vm.reconstruction}</p>
         </div>

@@ -26,6 +26,8 @@ from app.services.replay_service import ReplayService
 from app.services.report_service import ProjectReportService
 from app.services.sensor_health_service import SensorHealthService
 from app.services.temporal_context import TemporalContextStore
+from infera_core.domains.registry import get_default_domain_registry
+from infera_core.modalities.handlers import get_default_modality_registry
 
 
 def create_app(
@@ -79,6 +81,9 @@ def create_app(
             if fallback_provider is None and cfg.wandb.fallback_enabled:
                 fallback_provider = local_fallback
 
+    domain_registry = get_default_domain_registry()
+    modality_registry = get_default_modality_registry()
+
     model_manager = ModelManager(
         settings=cfg,
         primary_provider=primary_provider,
@@ -88,14 +93,45 @@ def create_app(
     if auto_init_model:
         model_manager.initialize()
 
+    if (
+        cfg.wandb.enabled
+        and cfg.wandb.sync_replay_bundle
+        and not (cfg.replay.replay_bundle_dir / "replay_index.json").exists()
+    ):
+        sync_provider = (
+            primary_provider
+            if hasattr(primary_provider, "sync_replay_bundle")
+            else WandbArtifactProvider(
+                entity=cfg.wandb.entity,
+                project=cfg.wandb.project,
+                artifact_name=cfg.wandb.artifact_name,
+                cache_root=cfg.wandb.local_cache_dir,
+                allowed_refs=cfg.wandb.allowed_refs,
+                allow_latest=cfg.wandb.allow_latest,
+                api_key=cfg.wandb.api_key,
+            )
+        )
+        try:
+            sync_provider.sync_replay_bundle(
+                replay_dir=cfg.replay.replay_bundle_dir,
+                artifact_name=cfg.wandb.replay_artifact_name,
+                reference=cfg.wandb.replay_ref,
+            )
+        except Exception as exc:
+            app.logger.warning("Optional W&B replay bundle sync skipped: %s", exc)
+
     replay_service = ReplayService(
         replay_dir=cfg.replay.replay_bundle_dir,
         shard_lru_max=cfg.budget.replay_shard_lru_max,
         preview_lru_max=cfg.budget.preview_lru_max,
+        domain_registry=domain_registry,
+        modality_registry=modality_registry,
     )
     sensor_health_service = SensorHealthService(
         replay_service=replay_service,
         session_lru_max=cfg.budget.session_health_lru_max,
+        domain_registry=domain_registry,
+        modality_registry=modality_registry,
     )
     temporal_context = TemporalContextStore(
         session_lru_max=cfg.budget.session_health_lru_max,
@@ -107,6 +143,8 @@ def create_app(
         sensor_health_service=sensor_health_service,
         run_store=run_store,
         temporal_context=temporal_context,
+        domain_registry=domain_registry,
+        modality_registry=modality_registry,
     )
     recovery_service = RecoveryService(
         model_manager=model_manager,
@@ -114,10 +152,13 @@ def create_app(
         sensor_health_service=sensor_health_service,
         max_recovery_steps=cfg.budget.max_recovery_steps,
         run_store=run_store,
+        domain_registry=domain_registry,
+        modality_registry=modality_registry,
     )
     evaluation_service = EvaluationService(
         replay_dir=cfg.replay.replay_bundle_dir,
         model_manager=model_manager,
+        domain_registry=domain_registry,
     )
     report_service = ProjectReportService(
         model_manager=model_manager,
@@ -128,6 +169,7 @@ def create_app(
         run_store=run_store,
         deploy_profile=cfg.budget.profile.value,
         db_mode=db_mode,
+        domain_registry=domain_registry,
     )
     rate_limiter = AdminRateLimiter(max_per_minute=cfg.auth.rate_limit_per_min)
     auth_service = AuthService(
@@ -150,6 +192,8 @@ def create_app(
         report_service=report_service,
         rate_limiter=rate_limiter,
         auth_service=auth_service,
+        domain_registry=domain_registry,
+        modality_registry=modality_registry,
     )
 
     register_blueprints(app)

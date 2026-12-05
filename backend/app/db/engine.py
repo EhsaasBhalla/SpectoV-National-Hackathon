@@ -7,16 +7,70 @@ from pathlib import Path
 import threading
 from typing import Any, Dict, Iterator, Optional
 
-from sqlalchemy import Engine, create_engine, text
+from sqlalchemy import Engine, create_engine, inspect, text
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.config import DatabaseSettings, ProfileBudget, mask_database_url
-from app.db.models import Base
+from app.db.models import Base, RecoverySimulationRecord
 
 
 def _is_sqlite_url(url: str) -> bool:
     return url.lower().startswith("sqlite:")
+
+
+def _migrate_existing_schema(engine: Engine) -> None:
+    """Idempotently migrate legacy enum/width constraints without requiring Alembic."""
+    insp = inspect(engine)
+    tables = set(insp.get_table_names())
+    is_sqlite = engine.dialect.name == "sqlite"
+
+    with engine.begin() as conn:
+        for tbl in ("inference_runs", "recovery_simulations"):
+            if tbl in tables:
+                cols = {c["name"] for c in insp.get_columns(tbl)}
+                if "domain_id" not in cols:
+                    conn.execute(text(f"ALTER TABLE {tbl} ADD COLUMN domain_id VARCHAR(64) NOT NULL DEFAULT 'cmht'"))
+                    conn.execute(text(f"CREATE INDEX IF NOT EXISTS ix_{tbl}_domain_id ON {tbl} (domain_id)"))
+
+    if "recovery_simulations" not in tables:
+        return
+
+    insp = inspect(engine)
+    checks = insp.get_check_constraints("recovery_simulations")
+    has_legacy_check = any("faulty_sensor" in str(ck.get("sqltext") or "").lower() for ck in checks)
+
+    with engine.begin() as conn:
+        if is_sqlite:
+            row = conn.execute(
+                text("SELECT sql FROM sqlite_master WHERE type='table' AND name='recovery_simulations'")
+            ).first()
+            ddl_upper = str(row[0]).upper() if row and row[0] else ""
+            needs_rebuild = has_legacy_check or ("CHECK" in ddl_upper and "FAULTY_SENSOR" in ddl_upper) or "VARCHAR(10)" in ddl_upper
+            if needs_rebuild:
+                old_cols = [c["name"] for c in insp.get_columns("recovery_simulations")]
+                rec_tbl = RecoverySimulationRecord.__table__
+                new_cols = [c.name for c in rec_tbl.columns]
+                common = [c for c in new_cols if c in old_cols]
+                col_list = ", ".join(common)
+                conn.execute(text("DROP TABLE IF EXISTS _recovery_simulations_tmp"))
+                conn.execute(text("CREATE TABLE _recovery_simulations_tmp AS SELECT * FROM recovery_simulations"))
+                conn.execute(text("DROP TABLE recovery_simulations"))
+                rec_tbl.create(bind=conn)
+                if common:
+                    conn.execute(
+                        text(
+                            f"INSERT INTO recovery_simulations ({col_list}) SELECT {col_list} FROM _recovery_simulations_tmp"
+                        )
+                    )
+                conn.execute(text("DROP TABLE _recovery_simulations_tmp"))
+        else:
+            for ck in checks:
+                if "faulty_sensor" in str(ck.get("sqltext") or "").lower() and ck.get("name"):
+                    conn.execute(text(f'ALTER TABLE recovery_simulations DROP CONSTRAINT IF EXISTS "{ck["name"]}"'))
+            conn.execute(text("ALTER TABLE recovery_simulations ALTER COLUMN faulty_sensor TYPE VARCHAR(64)"))
+            if "run_provenance" in tables:
+                conn.execute(text("ALTER TABLE run_provenance ALTER COLUMN count_bucket TYPE VARCHAR(64)"))
 
 
 class DatabaseEngineManager:
@@ -44,6 +98,7 @@ class DatabaseEngineManager:
                 with engine.connect() as conn:
                     conn.execute(text("SELECT 1"))
                 Base.metadata.create_all(engine)
+                _migrate_existing_schema(engine)
                 self._engine = engine
                 self._session_factory = sessionmaker(bind=engine, expire_on_commit=False, class_=Session)
                 self._active_url = primary_url
@@ -59,6 +114,7 @@ class DatabaseEngineManager:
                         with fb_engine.connect() as conn:
                             conn.execute(text("SELECT 1"))
                         Base.metadata.create_all(fb_engine)
+                        _migrate_existing_schema(fb_engine)
                         self._engine = fb_engine
                         self._session_factory = sessionmaker(bind=fb_engine, expire_on_commit=False, class_=Session)
                         self._active_url = fb_url
@@ -71,6 +127,7 @@ class DatabaseEngineManager:
                         self._last_error = f"Primary and SQLite file fallback failed ({fb_exc}); switching to memory DB."
                 mem_engine = self._build_engine("sqlite:///:memory:")
                 Base.metadata.create_all(mem_engine)
+                _migrate_existing_schema(mem_engine)
                 self._engine = mem_engine
                 self._session_factory = sessionmaker(bind=mem_engine, expire_on_commit=False, class_=Session)
                 self._active_url = "sqlite:///:memory:"

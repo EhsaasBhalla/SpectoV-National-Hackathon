@@ -1,10 +1,6 @@
+import { useDomainConfig } from "../../state/InferaContext.jsx";
 import { EvidenceBadge } from "../EvidenceBadge/EvidenceBadge.jsx";
-import {
-  SENSOR_IDS,
-  SENSOR_LABELS,
-  normalizeSensorState,
-  sensorCssVar,
-} from "../../utils/sensorState.js";
+import { normalizeSensorState } from "../../utils/sensorState.js";
 import styles from "./GateAllocationPanel.module.css";
 
 function _signedDelta(value) {
@@ -18,13 +14,16 @@ export function GateAllocationPanel({
   baselineSensorStatus = null,
   title = "Learned Gate Allocation (α_m)",
 }) {
+  const domain = useDomainConfig();
   const activeMap = sensorStatus || {};
   const hasBaseline = Boolean(baselineSensorStatus && Object.keys(baselineSensorStatus).length > 0);
+  const sensorList =
+    domain.sensorOrder.length > 0 ? domain.sensorOrder : Object.keys(activeMap);
 
   return (
     <div className={styles.wrap} aria-label={title}>
       <div className={styles.list}>
-        {SENSOR_IDS.map((sid) => {
+        {sensorList.map((sid) => {
           const st = activeMap[sid] || {};
           const baseSt = baselineSensorStatus?.[sid] || {};
           const modW = Math.max(0, Math.min(1, Number(st.gate_weight ?? 0)));
@@ -33,11 +32,11 @@ export function GateAllocationPanel({
           const normState = normalizeSensorState(st.state);
 
           return (
-            <div key={sid} className={styles.row} style={{ "--sensor-c": sensorCssVar(sid) }}>
+            <div key={sid} className={styles.row} style={{ "--sensor-c": domain.getSensorColor(sid) }}>
               <div className={styles.sensorMeta}>
                 <span className={styles.dot} aria-hidden="true" />
                 <div>
-                  <div className={styles.sensorName}>{SENSOR_LABELS[sid] || sid}</div>
+                  <div className={styles.sensorName}>{domain.getSensorLabel(sid)}</div>
                   <div className={styles.stateLine}>
                     <span className="sf-badge" data-tone={normState}>
                       {st.state || "UNKNOWN"}

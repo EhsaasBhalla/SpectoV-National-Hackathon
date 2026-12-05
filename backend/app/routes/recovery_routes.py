@@ -14,9 +14,12 @@ recovery_bp = Blueprint("recovery", __name__, url_prefix="/api/v1")
 def simulate_recovery():
     c = get_container()
     body = parse_json_object(allow_empty=True)
+    bundle = c.model_manager.get_active_bundle()
+    pack = bundle.domain_pack if bundle is not None else c.replay_service.get_domain_pack()
+    default_sensor = pack.sensor_order[0] if pack.sensor_order else "rgb"
 
     res = c.recovery_service.simulate(
-        faulty_sensor=body.get("faulty_sensor", "rgb"),
+        faulty_sensor=body.get("faulty_sensor") or default_sensor,
         fault_mode=body.get("fault_mode", "MISSING"),
         clip_drive_id=body.get("clip_drive_id") or None,
         outage_start=int(body.get("outage_start", 1)),

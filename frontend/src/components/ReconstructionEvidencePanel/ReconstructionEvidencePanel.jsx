@@ -1,10 +1,11 @@
 import { AlertTriangle, BrainCircuit, CheckCircle2, Clock3, ShieldAlert } from "lucide-react";
 
+import { useDomainConfig } from "../../state/InferaContext.jsx";
 import { EvidenceBadge } from "../EvidenceBadge/EvidenceBadge.jsx";
-import { SENSOR_LABELS, SENSOR_SHORT_LABELS, sensorCssVar } from "../../utils/sensorState.js";
 import styles from "./ReconstructionEvidencePanel.module.css";
 
 export function ReconstructionEvidencePanel({ inference }) {
+  const domain = useDomainConfig();
   if (!inference) return null;
 
   const recMap = inference.reconstruction?.reconstructed_modalities || {};
@@ -31,7 +32,7 @@ export function ReconstructionEvidencePanel({ inference }) {
                 <div className={styles.titleLine}>
                   <CheckCircle2 size={16} className={styles.revIcon} aria-hidden="true" />
                   <h3 className={styles.title}>
-                    Revalidated Restoration · {rev.sensor_label || SENSOR_LABELS[rev.sensor_id] || rev.sensor_id}
+                    Revalidated Restoration · {rev.sensor_label || domain.getSensorLabel(rev.sensor_id)}
                   </h3>
                 </div>
                 <p className={styles.subtitle}>{rev.summary}</p>
@@ -60,7 +61,7 @@ export function ReconstructionEvidencePanel({ inference }) {
 
             <div className={styles.compareGrid}>
               <div>
-                <span className="sf-data-label">Previous Temporary AI Reconstruction (Inferred)</span>
+                <span className="sf-data-label">Prior Cross-Modal Proxy (Inferred)</span>
                 <div className={styles.quadGrid}>
                   {quadLabels.map((lbl, qi) => (
                     <div key={`rq-${lbl}`} className={styles.quadCell}>
@@ -101,7 +102,7 @@ export function ReconstructionEvidencePanel({ inference }) {
                 key={item.sensor_id}
                 className={`sf-card ${styles.recCard}`}
                 data-uncertain={isUncertain ? "true" : "false"}
-                style={{ "--c": sensorCssVar(item.sensor_id) }}
+                style={{ "--c": domain.getSensorColor(item.sensor_id) }}
               >
                 <div className={styles.cardHead}>
                   <div>
@@ -112,7 +113,7 @@ export function ReconstructionEvidencePanel({ inference }) {
                         <BrainCircuit size={15} className={styles.recIcon} aria-hidden="true" />
                       )}
                       <h3 className={styles.title}>
-                        {item.sensor_label || SENSOR_LABELS[item.sensor_id]} · {item.failure_state}
+                        {item.sensor_label || domain.getSensorLabel(item.sensor_id)} · {item.failure_state}
                       </h3>
                     </div>
                     <p className={styles.subtitle}>Lost: {item.what_was_lost}</p>
@@ -177,13 +178,16 @@ export function ReconstructionEvidencePanel({ inference }) {
                   </div>
                 )}
 
-                {contribEntries.length > 0 || hist.used ? (
+                {contribEntries.length > 0 || hist.used || rep?.reconstruction_mode === "learned_cross_modal_mae" ? (
                   <div className={styles.contribRow}>
                     <span className="sf-data-label">Reconstruction Contributors &amp; History</span>
                     <div className={styles.contribChips}>
+                      {rep?.reconstruction_mode === "learned_cross_modal_mae" ? (
+                        <span className={styles.histChip}>Cross-Modal MAE</span>
+                      ) : null}
                       {contribEntries.map(([src, w]) => (
                         <span key={src} className={styles.contribChip}>
-                          {SENSOR_SHORT_LABELS[src] || src}: {Math.round(Number(w) * 100)}%
+                          {domain.getSensorShortLabel(src)}: {Math.round(Number(w) * 100)}%
                         </span>
                       ))}
                       {hist.used ? (

@@ -1,10 +1,11 @@
 import { ArrowUpRight } from "lucide-react";
 
+import { useDomainConfig } from "../../state/InferaContext.jsx";
 import { EvidenceBadge } from "../EvidenceBadge/EvidenceBadge.jsx";
-import { SENSOR_SHORT_LABELS, sensorCssVar } from "../../utils/sensorState.js";
 import styles from "./ProvenanceTable.module.css";
 
 export function ProvenanceTable({ fields = [], selectedFieldName = null, onSelectField }) {
+  const domain = useDomainConfig();
   if (!Array.isArray(fields) || fields.length === 0) {
     return (
       <div className={styles.empty}>
@@ -60,8 +61,8 @@ export function ProvenanceTable({ fields = [], selectedFieldName = null, onSelec
                   {sources.length > 0 ? (
                     <div className={styles.sourceList}>
                       {sources.map((src) => (
-                        <span key={src} className={styles.sourceChip} style={{ "--c": sensorCssVar(src) }}>
-                          {SENSOR_SHORT_LABELS[src] || src}
+                        <span key={src} className={styles.sourceChip} style={{ "--c": domain.getSensorColor(src) }}>
+                          {domain.getSensorShortLabel(src)}
                         </span>
                       ))}
                     </div>

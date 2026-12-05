@@ -45,6 +45,16 @@
   --sf-sensor-imu: oklch(0.66 0.085 296);
   --sf-sensor-gps: oklch(0.68 0.09 124);
 
+  /* Indexed domain slot colors for N arbitrary modalities */
+  --sf-slot-0: oklch(0.64 0.085 182);
+  --sf-slot-1: oklch(0.71 0.105 66);
+  --sf-slot-2: oklch(0.66 0.09 254);
+  --sf-slot-3: oklch(0.67 0.11 38);
+  --sf-slot-4: oklch(0.66 0.085 296);
+  --sf-slot-5: oklch(0.68 0.09 124);
+  --sf-slot-6: oklch(0.69 0.10 330);
+  --sf-slot-7: oklch(0.70 0.09 215);
+
   /* 8 Runtime Sensor Health States */
   --sf-healthy: oklch(0.64 0.09 164);
   --sf-degraded: oklch(0.71 0.105 70);
@@ -97,6 +107,15 @@
   --sf-sensor-radar_cmht: oklch(0.51 0.13 38);
   --sf-sensor-imu: oklch(0.47 0.11 296);
   --sf-sensor-gps: oklch(0.49 0.1 124);
+
+  --sf-slot-0: oklch(0.45 0.095 182);
+  --sf-slot-1: oklch(0.53 0.13 64);
+  --sf-slot-2: oklch(0.47 0.115 252);
+  --sf-slot-3: oklch(0.51 0.13 38);
+  --sf-slot-4: oklch(0.47 0.11 296);
+  --sf-slot-5: oklch(0.49 0.1 124);
+  --sf-slot-6: oklch(0.48 0.125 330);
+  --sf-slot-7: oklch(0.49 0.105 215);
 
   --sf-healthy: oklch(0.45 0.1 163);
   --sf-degraded: oklch(0.54 0.125 68);

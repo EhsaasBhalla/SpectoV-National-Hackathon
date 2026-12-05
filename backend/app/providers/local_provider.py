@@ -27,7 +27,7 @@ class LocalArtifactProvider(ModelArtifactProvider):
         self,
         root_dir: Path,
         expected_artifact_name: str = "infera-model",
-        allowed_refs: Tuple[str, ...] = ("production", "best-validation", "candidate", "staging"),
+        allowed_refs: Tuple[str, ...] = ("production", "best-validation", "candidate", "staging", "v2-masked-latent", "v3-grandmaster"),
         allow_latest: bool = False,
         default_ref: str = "candidate",
     ):
@@ -98,7 +98,7 @@ class LocalArtifactProvider(ModelArtifactProvider):
             ver = vdir.name
             contract = json.loads((vdir / "model_contract.json").read_text(encoding="utf-8")) if (vdir / "model_contract.json").exists() else {}
             ver_aliases = rev_aliases.get(ver, [])
-            ref = ver_aliases[0] if ver_aliases else ver
+            ref = ver if ver in self.allowed_refs else (ver_aliases[0] if ver_aliases else ver)
             entries.append({
                 "artifact_name": self.expected_artifact_name,
                 "reference": ref,

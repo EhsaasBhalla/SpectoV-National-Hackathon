@@ -2,31 +2,23 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 import numpy as np
 
 from infera_core.constants import CLASS_NAMES, CORE3_SENSORS, COUNT_BUCKETS, SENSOR_ORDER
+from infera_core.domains.pack import DomainPack
+from infera_core.domains.registry import get_default_domain_registry
 
 
-def compute_support_tier(sensor_health: Dict[str, Dict[str, Any]]) -> str:
-    """Classify the active modality support tier without hiding degraded or async inputs."""
-    avail_flags = {s: bool(sensor_health.get(s, {}).get("available", False)) for s in SENSOR_ORDER}
-    if not any(avail_flags.values()):
-        return "none"
-
-    all_exact_six = all(
-        avail_flags[s] and sensor_health[s].get("synchrony_grade") == "EXACT"
-        for s in SENSOR_ORDER
-    )
-    if all_exact_six:
-        return "exact_six"
-
-    core_avail = sum(1 for s in CORE3_SENSORS if avail_flags[s])
-    if core_avail == len(CORE3_SENSORS):
-        return "full_core"
-    if core_avail > 0:
-        return "partial_core"
-    return "auxiliary_only"
+def compute_support_tier(
+    sensor_health: Dict[str, Dict[str, Any]],
+    *,
+    domain_pack: Optional[DomainPack] = None,
+) -> str:
+    """Classify active modality support tier across any configured DomainPack."""
+    if domain_pack is not None:
+        return domain_pack.classify_support_tier(sensor_health)
+    return get_default_domain_registry().get("cmht").classify_support_tier(sensor_health)
 
 
 def classify_telemetry_status(health_entry: Dict[str, Any]) -> str:
@@ -75,13 +67,21 @@ def build_inference_provenance(
     branch_disagreements: Optional[Dict[str, Optional[float]]] = None,
     reconstructed_modalities: Optional[Dict[str, Dict[str, Any]]] = None,
     revalidation_results: Optional[Dict[str, Dict[str, Any]]] = None,
+    *,
+    domain_pack: Optional[DomainPack] = None,
 ) -> Tuple[str, Optional[str], str, Dict[str, Dict[str, Any]], Dict[str, Dict[str, Any]]]:
     """
-    Construct strict OBSERVED / INFERRED / UNCERTAIN / REVALIDATED output structures.
+    Construct strict OBSERVED / INFERRED / UNCERTAIN / REVALIDATED output structures
+    using the active DomainPack's sensor_order, class_names, and output_buckets.
     """
+    pack = domain_pack or get_default_domain_registry().get("cmht")
+    sensor_order: Sequence[str] = pack.sensor_order or SENSOR_ORDER
+    class_names: Sequence[str] = pack.class_names or CLASS_NAMES
+    count_buckets: Sequence[str] = pack.output_buckets or COUNT_BUCKETS
+
     reconstructed_modalities = reconstructed_modalities or {}
     revalidation_results = revalidation_results or {}
-    support_tier = compute_support_tier(sensor_health)
+    support_tier = compute_support_tier(sensor_health, domain_pack=pack)
 
     if not has_evidence:
         decision = "ABSTAIN"
@@ -97,7 +97,7 @@ def build_inference_provenance(
 
     sensor_status: Dict[str, Dict[str, Any]] = {}
     contributing_sources: List[str] = []
-    for idx, s in enumerate(SENSOR_ORDER):
+    for idx, s in enumerate(sensor_order):
         h = sensor_health[s]
         gate_w = round(float(alphas[idx]), 4)
         t_status = classify_telemetry_status(h)
@@ -143,11 +143,11 @@ def build_inference_provenance(
     )
 
     scene_state: Dict[str, Dict[str, Any]] = {}
-    for ci, cname in enumerate(CLASS_NAMES):
+    for ci, cname in enumerate(class_names):
         bprobs = cal_probs[ci]
-        bucket_map = {b: round(float(bprobs[bi]), 4) for bi, b in enumerate(COUNT_BUCKETS)}
+        bucket_map = {b: round(float(bprobs[bi]), 4) for bi, b in enumerate(count_buckets)}
         presence_prob = round(float(1.0 - bprobs[0]), 4)
-        pred_bucket = COUNT_BUCKETS[int(np.argmax(bprobs))]
+        pred_bucket = count_buckets[int(np.argmax(bprobs))]
         is_abstained = decision == "ABSTAIN"
         scene_state[cname] = {
             "count_bucket": "ABSTAINED" if is_abstained else pred_bucket,

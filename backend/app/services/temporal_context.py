@@ -22,6 +22,9 @@ class TemporalContextStore:
         self._pending_reconstructions: BoundedLRU[Tuple[str, str], Dict[str, Dict[str, Any]]] = BoundedLRU(
             max_size=session_lru_max
         )
+        self._pending_latents: BoundedLRU[Tuple[str, str], Dict[str, Any]] = BoundedLRU(
+            max_size=session_lru_max
+        )
         self._calibration_residuals: BoundedLRU[Tuple[str, str], Dict[str, Dict[str, Any]]] = BoundedLRU(
             max_size=session_lru_max
         )
@@ -30,6 +33,7 @@ class TemporalContextStore:
         with self._lock:
             self._history.clear()
             self._pending_reconstructions.clear()
+            self._pending_latents.clear()
             self._calibration_residuals.clear()
 
     def get_context(self, session_key: str, drive_id: str) -> Tuple[List[Dict[str, Any]], Dict[str, Dict[str, Any]], Dict[str, Dict[str, Any]]]:
@@ -40,6 +44,11 @@ class TemporalContextStore:
             cal_res = dict(self._calibration_residuals.get(key) or {})
         return hist, pending, cal_res
 
+    def get_pending_latents(self, session_key: str, drive_id: str) -> Dict[str, Any]:
+        key = (str(session_key or "default"), str(drive_id or "default"))
+        with self._lock:
+            return dict(self._pending_latents.get(key) or {})
+
     def record_observation(
         self,
         session_key: str,
@@ -48,6 +57,7 @@ class TemporalContextStore:
         timestamp: float,
         descriptors: Dict[str, Dict[str, Any]],
         reconstructed_modalities: Dict[str, Dict[str, Any]],
+        predicted_latents: Optional[Dict[str, Any]] = None,
     ) -> None:
         key = (str(session_key or "default"), str(drive_id or "default"))
         with self._lock:
@@ -62,10 +72,14 @@ class TemporalContextStore:
             self._history.put(key, dq)
 
             pending = dict(self._pending_reconstructions.get(key) or {})
+            p_lat = dict(self._pending_latents.get(key) or {})
             for sid, rec in reconstructed_modalities.items():
                 if rec.get("reconstructable"):
                     pending[sid] = rec
+                    if predicted_latents and sid in predicted_latents:
+                        p_lat[sid] = predicted_latents[sid]
             self._pending_reconstructions.put(key, pending)
+            self._pending_latents.put(key, p_lat)
 
     def consume_revalidations(
         self,
@@ -77,9 +91,11 @@ class TemporalContextStore:
         key = (str(session_key or "default"), str(drive_id or "default"))
         with self._lock:
             pending = dict(self._pending_reconstructions.get(key) or {})
+            p_lat = dict(self._pending_latents.get(key) or {})
             cal_res = dict(self._calibration_residuals.get(key) or {})
             for sid in sensor_ids:
                 pending.pop(sid, None)
+                p_lat.pop(sid, None)
                 rev = revalidation_results.get(sid)
                 if rev is not None:
                     prev = cal_res.get(sid, {"ema_error": 0.0, "recalibration_gain": 1.0, "validated_count": 0})
@@ -92,4 +108,5 @@ class TemporalContextStore:
                         "last_agreement": float(rev.get("pattern_agreement", 1.0)),
                     }
             self._pending_reconstructions.put(key, pending)
+            self._pending_latents.put(key, p_lat)
             self._calibration_residuals.put(key, cal_res)

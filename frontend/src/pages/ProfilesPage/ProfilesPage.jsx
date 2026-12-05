@@ -4,11 +4,32 @@ import { AlertTriangle, ArrowUpRight, CheckCircle2, Layers, ShieldCheck } from "
 
 import { fetchActiveModel } from "../../api/models.js";
 import { useInfera } from "../../state/InferaContext.jsx";
-import { SENSOR_IDS, SENSOR_SHORT_LABELS } from "../../utils/sensorState.js";
 import styles from "./ProfilesPage.module.css";
 
+function _formatStreamContract(dims) {
+  if (Array.isArray(dims)) return dims.join("×");
+  if (!dims || typeof dims !== "object") return String(dims ?? "—");
+  if (Array.isArray(dims.shape)) return dims.shape.join("×");
+
+  const parts = [];
+  if (Array.isArray(dims.size)) {
+    parts.push(`${dims.size.join("×")}${dims.mode ? ` ${dims.mode}` : ""}`);
+  }
+  if (dims.schema && typeof dims.schema === "object") {
+    const ch = Array.isArray(dims.schema.fields) ? `${dims.schema.fields.length}ch` : "";
+    const pts = dims.schema.points != null ? `${Number(dims.schema.points).toLocaleString()} pts` : "";
+    const joined = [ch, pts].filter(Boolean).join(" · ");
+    if (joined) parts.push(joined);
+  }
+  if (dims.format) parts.push(String(dims.format));
+  else if (dims.ext) parts.push(String(dims.ext));
+  if (dims.status) parts.push(String(dims.status));
+  if (dims.count != null) parts.push(`n=${Number(dims.count).toLocaleString()}`);
+  return parts.length > 0 ? parts.join(" · ") : String(dims.folder || "declared");
+}
+
 export function ProfilesPage() {
-  const { datasets, drives, health, error, setSelectedDriveId } = useInfera();
+  const { datasets, domainConfig, drives, health, error, setSelectedDriveId } = useInfera();
   const [activeModelInfo, setActiveModelInfo] = useState(null);
 
   useEffect(() => {
@@ -23,11 +44,15 @@ export function ProfilesPage() {
     };
   }, []);
 
-  const profiles = datasets?.dataset_profiles || ["cmht-core3", "cmht-exact6"];
+  const profiles = domainConfig.datasetProfiles;
+  const sensorIds = domainConfig.sensorOrder;
   const activeContract = activeModelInfo?.active_model || health?.active_model;
   const supportedByModel = activeContract?.dataset_profiles || [];
   const sensorSchema = datasets?.sensor_schema || {};
+  const healthThresh = datasets?.health_thresholds || {};
+  const modelCfg = datasets?.model_config || {};
   const schemaEntries = Object.entries(sensorSchema);
+  const seqLabel = domainConfig.terminology.sequence_label || "Drive";
 
   return (
     <div className={`${styles.root} sf-animate-enter`}>
@@ -36,8 +61,8 @@ export function ProfilesPage() {
           <span className="sf-eyebrow">Audited Schema &amp; Experiment Boundaries</span>
           <h1 className={styles.title}>Dataset Profiles &amp; Alignment Compatibility</h1>
           <p className={styles.subtitle}>
-            Inspect CMHT synchronization profiles, active model contract compatibility, label provenance caveats, and
-            per-drive sensor coverage.
+            Inspect synchronization profiles ({domainConfig.displayName}), active model contract compatibility, label
+            provenance caveats, and per-{seqLabel.toLowerCase()} sensor coverage.
           </p>
         </div>
         <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.55rem" }}>
@@ -73,54 +98,34 @@ export function ProfilesPage() {
       </div>
 
       {/* Profile Compatibility Comparison */}
-      <section className={styles.profileGrid} aria-label="CMHT dataset profile cards">
-        <article className="sf-card">
-          <div className={styles.cardTop}>
-            <div>
-              <span className="sf-data-label">Profile A · Cross-Drive Core</span>
-              <h2 className={styles.cardTitle}>cmht-core3</h2>
-            </div>
-            <span className="sf-badge" data-tone={supportedByModel.includes("cmht-core3") || profiles.includes("cmht-core3") ? "healthy" : "unknown"}>
-              <CheckCircle2 size={12} aria-hidden="true" />
-              <span>Model Compatible</span>
-            </span>
-          </div>
-          <p className={styles.cardCopy}>
-            Uses synchronized RGB Camera, Thermal IR, and LiDAR 3D across held-out drives where camera/LiDAR timestamps
-            pass strict alignment checks.
-          </p>
-          <div className={styles.streamRow}>
-            {["rgb", "thermal", "lidar"].map((s) => (
-              <span key={s} className={styles.streamTag}>
-                {SENSOR_SHORT_LABELS[s]}
-              </span>
-            ))}
-          </div>
-        </article>
-
-        <article className="sf-card">
-          <div className={styles.cardTop}>
-            <div>
-              <span className="sf-data-label">Profile B · Within-Drive Subset</span>
-              <h2 className={styles.cardTitle}>cmht-exact6</h2>
-            </div>
-            <span className="sf-badge" data-tone={supportedByModel.includes("cmht-exact6") ? "inferred" : "degraded"}>
-              <Layers size={12} aria-hidden="true" />
-              <span>Within-Drive Embargo</span>
-            </span>
-          </div>
-          <p className={styles.cardCopy}>
-            All six streams (RGB, Thermal, LiDAR, mmWave Radar, IMU, GPS) restricted strictly to exact-sync frames inside{" "}
-            <code className="sf-mono">dusk_clear_0</code> using chronological embargo splits.
-          </p>
-          <div className={styles.streamRow}>
-            {SENSOR_IDS.map((s) => (
-              <span key={s} className={styles.streamTag}>
-                {SENSOR_SHORT_LABELS[s]}
-              </span>
-            ))}
-          </div>
-        </article>
+      <section className={styles.profileGrid} aria-label={`${domainConfig.domainId} dataset profile cards`}>
+        {domainConfig.profileCards.map((card, cardIdx) => {
+          const isCompat = supportedByModel.includes(card.id) || profiles.includes(card.id);
+          const badgeTone = cardIdx === 0 ? (isCompat ? "healthy" : "unknown") : supportedByModel.includes(card.id) ? "inferred" : card.badge_tone || "degraded";
+          const streamsList = Array.isArray(card.streams) && card.streams.length > 0 ? card.streams : sensorIds;
+          return (
+            <article key={card.id || card.title} className="sf-card">
+              <div className={styles.cardTop}>
+                <div>
+                  <span className="sf-data-label">{card.eyebrow || `Profile · ${domainConfig.domainId}`}</span>
+                  <h2 className={styles.cardTitle}>{card.title || card.id}</h2>
+                </div>
+                <span className="sf-badge" data-tone={badgeTone}>
+                  {cardIdx === 0 ? <CheckCircle2 size={12} aria-hidden="true" /> : <Layers size={12} aria-hidden="true" />}
+                  <span>{card.badge_text || "Model Compatible"}</span>
+                </span>
+              </div>
+              <p className={styles.cardCopy}>{card.description}</p>
+              <div className={styles.streamRow}>
+                {streamsList.map((s) => (
+                  <span key={s} className={styles.streamTag}>
+                    {domainConfig.getSensorShortLabel(s)}
+                  </span>
+                ))}
+              </div>
+            </article>
+          );
+        })}
       </section>
 
       {/* Active Artifact Versions */}
@@ -147,6 +152,22 @@ export function ProfilesPage() {
               {(datasets?.class_names || []).join(", ") || "—"} | {(datasets?.count_buckets || ["0", "1", "2+"]).join(" / ")}
             </div>
           </div>
+          <div>
+            <span className="sf-data-label">Tensor &amp; Fusion Contract</span>
+            <div className={styles.metaVal}>
+              {modelCfg.image_size != null
+                ? `${modelCfg.image_size}×${modelCfg.image_size} · ${modelCfg.rgb_backbone || "backbone"} + ${modelCfg.thermal_backbone || "thermal"} (${modelCfg.fusion_mode || "fusion"})`
+                : "—"}
+            </div>
+          </div>
+          <div>
+            <span className="sf-data-label">Health &amp; Recovery Thresholds</span>
+            <div className={styles.metaVal}>
+              {healthThresh.recovery_valid_samples_K != null || healthThresh.max_rgb_hf_mad != null
+                ? `RGB MAD ≤ ${healthThresh.max_rgb_hf_mad ?? "—"} · Thermal MAD ≤ ${healthThresh.max_thermal_hf_mad ?? "—"} · K = ${healthThresh.recovery_valid_samples_K ?? "—"}`
+                : "—"}
+            </div>
+          </div>
         </div>
       </section>
 
@@ -165,10 +186,10 @@ export function ProfilesPage() {
             <table className="sf-table">
               <thead>
                 <tr>
-                  <th>Drive ID</th>
+                  <th>{seqLabel} ID</th>
                   <th>Samples</th>
                   <th>Splits</th>
-                  <th>Exact-6 Fraction</th>
+                  <th>Full-Sync Fraction</th>
                   <th>Recovery Clip</th>
                   <th>Per-Sensor Coverage</th>
                   <th>Inspect</th>
@@ -188,11 +209,11 @@ export function ProfilesPage() {
                     </td>
                     <td>
                       <div className={styles.covList}>
-                        {SENSOR_IDS.map((s) => {
+                        {sensorIds.map((s) => {
                           const frac = d.sensor_coverage?.[s] ?? 0;
                           return (
                             <span key={s} className={styles.covChip} data-active={frac > 0 ? "true" : "false"}>
-                              {SENSOR_SHORT_LABELS[s]} {Math.round(frac * 100)}%
+                              {domainConfig.getSensorShortLabel(s)} {Math.round(frac * 100)}%
                             </span>
                           );
                         })}
@@ -204,7 +225,7 @@ export function ProfilesPage() {
                         className="sf-btn-ghost"
                         onClick={() => setSelectedDriveId(d.drive_id)}
                       >
-                        <span>Frames</span>
+                        <span>{domainConfig.terminology.sample_label_plural || "Frames"}</span>
                         <ArrowUpRight size={13} aria-hidden="true" />
                       </Link>
                     </td>
@@ -224,7 +245,7 @@ export function ProfilesPage() {
             <table className="sf-table">
               <thead>
                 <tr>
-                  <th>Drive Profile Key</th>
+                  <th>{seqLabel} Profile Key</th>
                   <th>Declared Stream Shapes</th>
                 </tr>
               </thead>
@@ -234,22 +255,23 @@ export function ProfilesPage() {
                     <td className="sf-mono">{drv}</td>
                     <td>
                       <div className={styles.covList}>
-                        {spec && typeof spec === "object" ? (
-                          Object.entries(spec).map(([stream, dims]) => {
-                            const label = SENSOR_SHORT_LABELS[stream] || stream;
-                            const shapeStr = Array.isArray(dims)
-                              ? dims.join("×")
-                              : dims && typeof dims === "object" && Array.isArray(dims.shape)
-                                ? dims.shape.join("×")
-                                : String(dims ?? "—");
-                            return (
-                              <span key={stream} className={styles.covChip} data-active="true">
-                                {label} · {shapeStr}
-                              </span>
-                            );
-                          })
+                        {spec && typeof spec === "object" && !Array.isArray(spec) ? (
+                          typeof spec.status === "string" || typeof spec.format === "string" ? (
+                            <span className={styles.covChip} data-active="true">
+                              {_formatStreamContract(spec)}
+                            </span>
+                          ) : (
+                            Object.entries(spec).map(([stream, dims]) => {
+                              const label = domainConfig.getSensorShortLabel(stream);
+                              return (
+                                <span key={stream} className={styles.covChip} data-active="true">
+                                  {label} · {_formatStreamContract(dims)}
+                                </span>
+                              );
+                            })
+                          )
                         ) : (
-                          <span className={styles.covChip}>{String(spec ?? "—")}</span>
+                          <span className={styles.covChip}>{_formatStreamContract(spec)}</span>
                         )}
                       </div>
                     </td>

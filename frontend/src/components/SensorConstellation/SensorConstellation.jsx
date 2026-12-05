@@ -1,9 +1,11 @@
 import {
+  Activity,
   AlertTriangle,
   Camera,
   Check,
   CircleHelp,
   Clock3,
+  Cpu,
   Move3d,
   Radar,
   Radio,
@@ -16,13 +18,11 @@ import {
   X,
 } from "lucide-react";
 
+import { useDomainConfig } from "../../state/InferaContext.jsx";
 import {
-  SENSOR_IDS,
-  SENSOR_SHORT_LABELS,
   SENSOR_STATE_LABELS,
   canonicalSensorId,
   normalizeSensorState,
-  sensorCssVar,
 } from "../../utils/sensorState.js";
 import styles from "./SensorConstellation.module.css";
 
@@ -33,6 +33,13 @@ const MODALITY_ICONS = {
   radar_cmht: Radar,
   imu: Move3d,
   gps: Satellite,
+};
+
+const VIEWER_ICONS = {
+  image_2d: Camera,
+  point_cloud_4d: ScanLine,
+  timeseries_1d: Activity,
+  vector_telemetry: Cpu,
 };
 
 const STATE_ICONS = {
@@ -67,13 +74,8 @@ function hexagon(radius) {
   );
 }
 
-const DEFAULT_SENSORS = SENSOR_IDS.map((id) => ({
-  id,
-  label: SENSOR_SHORT_LABELS[id],
-}));
-
 export function SensorConstellation({
-  sensors = DEFAULT_SENSORS,
+  sensors = null,
   offSensors = [],
   focused = null,
   onNodeClick,
@@ -83,15 +85,24 @@ export function SensorConstellation({
   showLegend = true,
   legendNote = "Node color identifies modality · icon and text identify reported health",
 }) {
-  const normOff = offSensors.map(canonicalSensorId);
+  const domain = useDomainConfig();
+  const activeSensors =
+    sensors ||
+    domain.sensors.map((s) => ({
+      id: s.sensor_id,
+      label: s.short_label,
+      viewer_type: s.viewer_type,
+      color: domain.getSensorColor(s.sensor_id),
+    }));
+  const normOff = offSensors.map((x) => canonicalSensorId(x, domain.aliases));
 
-  const nodes = sensors.map((sensor, index) => {
-    const canonId = canonicalSensorId(sensor.id);
+  const nodes = activeSensors.map((sensor, index) => {
+    const canonId = canonicalSensorId(sensor.id, domain.aliases);
     const off = normOff.includes(canonId);
     const state = normalizeSensorState(
       sensor.state || (off ? "missing" : statusLabels?.[sensor.id] || statusLabels?.[canonId] || sensor.statusLabel),
     );
-    const point = polar((index * 360) / Math.max(sensors.length, 1), RADIUS);
+    const point = polar((index * 360) / Math.max(activeSensors.length, 1), RADIUS);
     return {
       sensor,
       canonId,
@@ -166,20 +177,23 @@ export function SensorConstellation({
         </svg>
 
         {nodes.map((node) => {
-          const ModalityIcon = MODALITY_ICONS[node.canonId] || Radio;
+          const viewerT = node.sensor.viewer_type || domain.sensorViewers[node.canonId];
+          const ModalityIcon = MODALITY_ICONS[node.canonId] || VIEWER_ICONS[viewerT] || Radio;
           const StateIcon = STATE_ICONS[node.state] || CircleHelp;
           const nodeStyle = {
             left: `${(node.point.x / SIZE) * 100}%`,
             top: `${(node.point.y / SIZE) * 100}%`,
-            "--c": node.sensor.color || sensorCssVar(node.canonId),
+            "--c": node.sensor.color || domain.getSensorColor(node.canonId),
           };
-          const isFocused = focused ? canonicalSensorId(focused) === node.canonId : false;
+          const isFocused = focused ? canonicalSensorId(focused, domain.aliases) === node.canonId : false;
 
           const inner = (
             <>
               <span className={styles.nodeTop}>
                 <ModalityIcon size={14} aria-hidden="true" />
-                <span className={styles.nodeLabel}>{node.sensor.label || SENSOR_SHORT_LABELS[node.canonId]}</span>
+                <span className={styles.nodeLabel}>
+                  {node.sensor.label || domain.sensorShortLabels[node.canonId] || node.canonId}
+                </span>
               </span>
               <span className={styles.nodeState}>
                 <StateIcon size={11} aria-hidden="true" />

@@ -1583,4 +1583,220 @@ describe("INFERA frontend observatory, Sensor Monitor, Profiles & API integratio
     URL.createObjectURL = origCreateObjectURL;
     URL.revokeObjectURL = origRevokeObjectURL;
   });
+
+  it("adapts UI dynamically to arbitrary non-CMHT DomainPack (warehouse_amr across Monitor, Profiles & Evaluation)", async () => {
+    const jsonOk = (body) => new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+    const amrPack = {
+      domain_id: "warehouse_amr",
+      display_name: "Warehouse AMR Safety",
+      description: "Autonomous mobile robot collision & human-proximity safety.",
+      sensor_order: ["cam_front", "chassis_vib", "wheel_odom"],
+      core_sensors: ["cam_front", "chassis_vib", "wheel_odom"],
+      sensor_display_names: {
+        cam_front: "Front Optical Cam",
+        chassis_vib: "Chassis Vibration 1D",
+        wheel_odom: "Wheel Odometry Bus",
+      },
+      sensor_short_labels: {
+        cam_front: "FrontCam",
+        chassis_vib: "Vib1D",
+        wheel_odom: "WheelOdom",
+      },
+      sensors: [
+        { sensor_id: "cam_front", display_name: "Front Optical Cam", short_label: "FrontCam", viewer_type: "image_2d", corruption_presets: ["blur"], unit_cost_usd: 140, power_w: 2.5 },
+        { sensor_id: "chassis_vib", display_name: "Chassis Vibration 1D", short_label: "Vib1D", viewer_type: "timeseries_1d", channels: ["vx", "vy", "vz"], corruption_presets: ["frozen"], unit_cost_usd: 80, power_w: 0.6 },
+        { sensor_id: "wheel_odom", display_name: "Wheel Odometry Bus", short_label: "WheelOdom", viewer_type: "vector_telemetry", channels: ["v_mps", "omega", "slip", "batt"], corruption_presets: ["jitter"], unit_cost_usd: 200, power_w: 1.2 },
+      ],
+      class_names: ["Obstacle", "Worker", "Pallet"],
+      count_buckets: ["Low", "Med", "High"],
+      dataset_profiles: ["amr-warehouse-v1"],
+      terminology: { sequence_label: "Run", sequence_label_plural: "Runs", sample_label: "Tick", sample_label_plural: "Ticks", monitor_title: "3-Stream AMR Telemetry", unit_label: "AMR Unit" },
+      default_sensor_unit_assumption: {
+        cam_front: { cost_usd: 140, power_w: 2.5 },
+        chassis_vib: { cost_usd: 80, power_w: 0.6 },
+        wheel_odom: { cost_usd: 200, power_w: 1.2 },
+      },
+    };
+    const okAmr = { state: "HEALTHY", available: true, telemetry_status: "OBSERVED", synchrony_grade: "EXACT", delta_ms: 4.0, quality: 0.96, gate_weight: 0.34 };
+
+    vi.stubGlobal("fetch", vi.fn(async (url) => {
+      const target = String(url);
+      if (target.endsWith("/api/v1/health")) {
+        return jsonOk({ api_ready: true, model_ready: true, model_source: "local", active_model: { model_ref: "amr-v1", domain_id: "warehouse_amr", dataset_profiles: ["amr-warehouse-v1"], contract_version: "infera-inference-v1" }, database: { mode: "sqlite", connected: true } });
+      }
+      if (target.endsWith("/api/v1/datasets")) {
+        return jsonOk({ domain_id: "warehouse_amr", domain_pack: amrPack, dataset_profiles: ["amr-warehouse-v1"], supported_modalities: amrPack.sensor_order, class_names: amrPack.class_names, count_buckets: amrPack.count_buckets, label_provenance: "Robot lidar/tag ground-truth" });
+      }
+      if (target.endsWith("/api/v1/presets")) {
+        return jsonOk({ domain_id: "warehouse_amr", sensor_order: amrPack.sensor_order, sensor_display_names: amrPack.sensor_display_names, corruption_presets: { cam_front: ["blur"], chassis_vib: ["frozen"] } });
+      }
+      if (target.endsWith("/api/v1/drives")) {
+        return jsonOk({ drives: [{ drive_id: "aisle_run_0", sample_count: 8, splits: ["test"], has_recovery_clip: true, exact_six_fraction: 1.0, sensor_coverage: { cam_front: 1, chassis_vib: 1, wheel_odom: 1 } }] });
+      }
+      if (target.includes("/api/v1/samples?")) {
+        return jsonOk({ samples: [{ sample_id: "aisle_001", drive_id: "aisle_run_0", split: "test" }] });
+      }
+      if (target.endsWith("/api/v1/samples/aisle_001/sensor-status")) {
+        return jsonOk({ sample_id: "aisle_001", support_tier: "full_core", sensor_status: { cam_front: okAmr, chassis_vib: okAmr, wheel_odom: okAmr } });
+      }
+      if (target.endsWith("/api/v1/samples/aisle_001")) {
+        return jsonOk({ sample_id: "aisle_001", drive_id: "aisle_run_0", split: "test", available_streams: amrPack.sensor_order });
+      }
+      if (target.includes("/preview/chassis_vib")) {
+        return jsonOk({ viewer_kind: "timeseries_1d", channels: ["vx", "vy", "vz"], steps: 12, std_mean: 0.245, series: [[0.1, 0.2, 0.3], [0.4, 0.1, 0.2]] });
+      }
+      if (target.includes("/preview/wheel_odom")) {
+        return jsonOk({ viewer_kind: "scalar_vector", channels: ["v_mps", "omega", "slip", "batt"], vector: [1.45, 0.08, 0.01, 86.0] });
+      }
+      if (target.endsWith("/api/v1/models") || target.endsWith("/api/v1/models/active")) {
+        return jsonOk({ ready: true, active_model: { model_ref: "amr-v1", architecture: "InferaMultiModalNet", dataset_profiles: ["amr-warehouse-v1"], contract_version: "infera-inference-v1" }, models: [] });
+      }
+      if (target.endsWith("/api/v1/runs?limit=15")) return jsonOk({ runs: [] });
+      if (target.endsWith("/api/v1/evaluation")) {
+        return jsonOk({
+          active_model_ready: true,
+          summary: { n_samples: 8, macro_f1_supported_classes: 0.84, mean_bucket_acc: 0.88, ece: 0.05, abstain_rate: 0.04, selective_bucket_acc_on_estimate: 0.90 },
+          calibration: { temperature: 1.0, abstain_uncertainty_threshold: 0.92, calibrated_calib: { ece: 0.05 } },
+          risk_coverage_curve: [{ uncertainty_threshold: 0.92, coverage: 0.96, selective_bucket_acc: 0.90 }],
+          default_policy_preview: { threshold: 0.92, coverage: 0.96, selective_bucket_acc: 0.90 },
+          per_mask_metrics: [{ mask_name: "all_core", support_tier: "full_core", macro_f1: 0.84, mean_bucket_acc: 0.88, abstain_rate: 0.04 }],
+          per_drive_metrics: [{ drive_id: "aisle_run_0", split: "test", macro_f1: 0.84, mean_bucket_acc: 0.88, ece: 0.05 }],
+          modality_marginal_contributions: { cam_front: { status: "EVALUATED", helpful_fraction: 0.9, n_eligible_eval_samples: 8, mean_delta_nll: -0.05, val_macro_f1_with: 0.84, val_macro_f1_without: 0.70 } },
+          subset_frontier: {
+            sensor_order: amrPack.sensor_order,
+            default_sensor_unit_assumption: amrPack.default_sensor_unit_assumption,
+            subsets: [{ mask_name: "all_amr", candidate_masks: ["111"], macro_f1: 0.84, abstain_rate: 0.04 }],
+          },
+        });
+      }
+      return jsonOk({});
+    }));
+
+    // 1) Monitor adapts dynamically to timeseries_1d + vector_telemetry + 3-stream header
+    const monitorRouter = createMemoryRouter(routesConfig, { initialEntries: ["/sensor-monitor"] });
+    const firstRender = render(<App router={monitorRouter} />);
+    await waitFor(() => {
+      expect(screen.getByText(/3-Stream AMR Telemetry/i)).toBeInTheDocument();
+      expect(screen.getByText(/3-Stream Synchrony Audit/i)).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "Chassis Vibration 1D" })).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "Wheel Odometry Bus" })).toBeInTheDocument();
+      expect(screen.getByText("86.000")).toBeInTheDocument();
+    });
+    firstRender.unmount();
+
+    // 2) Profiles & Evaluation dynamically render warehouse_amr profile & BOM
+    const profilesRouter = createMemoryRouter(routesConfig, { initialEntries: ["/profiles"] });
+    const profRender = render(<App router={profilesRouter} />);
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: "amr-warehouse-v1" })).toBeInTheDocument();
+    });
+    expect(screen.queryByRole("heading", { name: "cmht-core3" })).not.toBeInTheDocument();
+    profRender.unmount();
+
+    const evalRouter = createMemoryRouter(routesConfig, { initialEntries: ["/evaluation"] });
+    render(<App router={evalRouter} />);
+    await waitFor(() => {
+      expect(screen.getByText("all_amr")).toBeInTheDocument();
+      expect(screen.getByText("$420")).toBeInTheDocument();
+    });
+    fireEvent.change(screen.getByLabelText(/FrontCam scenario cost/i), { target: { value: "240" } });
+    await waitFor(() => {
+      expect(screen.getByText("$520")).toBeInTheDocument();
+    });
+  });
+
+  it("renders real V3 object-valued recovery steps and integer stress counts safely on EvaluationPage", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url) => {
+        const target = String(url);
+        const jsonOk = (data) => new Response(JSON.stringify(data), { status: 200, headers: { "Content-Type": "application/json" } });
+        if (target.endsWith("/api/v1/health")) {
+          return jsonOk({ status: "ok", api_ready: true, model_ready: true, database: { mode: "postgres", connected: true } });
+        }
+        if (target.endsWith("/api/v1/datasets")) return jsonOk({ dataset_profiles: [] });
+        if (target.endsWith("/api/v1/presets")) return jsonOk({ corruption_presets: {} });
+        if (target.endsWith("/api/v1/drives")) return jsonOk({ drives: [] });
+        if (target.endsWith("/api/v1/models")) return jsonOk({ models: [] });
+        if (target.startsWith("/api/v1/runs")) return jsonOk({ runs: [] });
+        if (target.startsWith("/api/v1/samples?")) return jsonOk({ total: 0, samples: [] });
+        if (target.endsWith("/api/v1/evaluation")) {
+          return jsonOk({
+            metrics: { n_samples: 647, macro_f1_supported_classes: 0.400, mean_bucket_acc: 0.752, ece: 0.115, nll: 0.600, brier: 0.347, coverage: 1.0, abstain_rate: 0.0, selective_macro_f1_on_estimate: 0.400 },
+            exact6_metrics: { macro_f1_supported_classes: 0.990 },
+            calibration: { temperature: 1.460, abstain_uncertainty_threshold: 0.75, uncalibrated_calib: { ece: 0.080 }, calibrated_calib: { ece: 0.094 }, risk_coverage_curve: [], group_metrics: {} },
+            stress_tests: {
+              sensor_health_eval: {
+                precision: 1.0,
+                recall: 1.0,
+                false_alarm_rate: 0.0,
+                configured_recovery_valid_samples_K: 5,
+                measured_time_to_recover_steps: { degraded_thermal: 5, missing_rgb: 5 },
+              },
+              validation_stress_tests: { all_faults_detected: true, exhaustive_63_masks_count: 63 },
+              counterfactual_utility: { modalities: {} },
+            },
+            slices: { per_drive_metrics: [], per_mask_metrics: [] },
+          });
+        }
+        return jsonOk({});
+      }),
+    );
+
+    const router = createMemoryRouter(routesConfig, { initialEntries: ["/evaluation"] });
+    render(<App router={router} />);
+
+    await waitFor(() => {
+      expect(screen.getByText("5 steps (K=5)")).toBeInTheDocument();
+      expect(screen.getByText("63")).toBeInTheDocument();
+      expect(screen.getByText("PASS")).toBeInTheDocument();
+    });
+  });
+
+  it("renders rich V3 stream contract objects cleanly without [object Object] on ProfilesPage", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url) => {
+        const target = String(url);
+        const jsonOk = (data) => new Response(JSON.stringify(data), { status: 200, headers: { "Content-Type": "application/json" } });
+        if (target.endsWith("/api/v1/health")) {
+          return jsonOk({ status: "ok", api_ready: true, model_ready: true, database: { mode: "postgres", connected: true } });
+        }
+        if (target.endsWith("/api/v1/datasets")) {
+          return jsonOk({
+            dataset_profiles: ["cmht-core3", "cmht-exact6"],
+            model_config: { image_size: 224, rgb_backbone: "densenet121", thermal_backbone: "densenet121_avgconv", fusion_mode: "transformer" },
+            health_thresholds: { max_rgb_hf_mad: 20.0, max_thermal_hf_mad: 16.0, recovery_valid_samples_K: 5 },
+            sensor_schema: {
+              downtown_e_to_w_bag: { format: "ros2_bag_db3", status: "AUDIT_ONLY_UNLABELED_BAG" },
+              drive_dusk_1: {
+                rgb: { count: 4929, size: [1280, 720], mode: "RGB" },
+                lidar: { count: 4929, schema: { fields: ["x", "y", "z", "intensity"], points: 53650 } },
+                gps: { count: 4929, format: "cmht_gps_imu_txt_dir", ext: ".txt" },
+              },
+            },
+          });
+        }
+        if (target.endsWith("/api/v1/presets")) return jsonOk({ corruption_presets: {} });
+        if (target.endsWith("/api/v1/drives")) return jsonOk({ drives: [] });
+        if (target.endsWith("/api/v1/models") || target.endsWith("/api/v1/models/active")) {
+          return jsonOk({ ready: true, active_model: { model_ref: "infera-model:v3-grandmaster", architecture: "InferaMultiModalNet" }, models: [] });
+        }
+        if (target.startsWith("/api/v1/runs")) return jsonOk({ runs: [] });
+        if (target.startsWith("/api/v1/samples?")) return jsonOk({ total: 0, samples: [] });
+        return jsonOk({});
+      }),
+    );
+
+    const router = createMemoryRouter(routesConfig, { initialEntries: ["/profiles"] });
+    render(<App router={router} />);
+
+    await waitFor(() => {
+      expect(screen.getByText(/224×224 · densenet121 \+ densenet121_avgconv \(transformer\)/i)).toBeInTheDocument();
+      expect(screen.getByText(/RGB MAD ≤ 20 · Thermal MAD ≤ 16 · K = 5/i)).toBeInTheDocument();
+      expect(screen.getByText(/1280×720 RGB/i)).toBeInTheDocument();
+      expect(screen.getByText(/ros2_bag_db3 · AUDIT_ONLY_UNLABELED_BAG/i)).toBeInTheDocument();
+    });
+    expect(screen.queryByText(/\[object Object\]/)).not.toBeInTheDocument();
+  });
 });

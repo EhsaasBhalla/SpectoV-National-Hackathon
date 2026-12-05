@@ -59,16 +59,22 @@ const DEMONSTRATION_SEQUENCE = [
   "recovering",
 ];
 
-export function canonicalSensorId(id) {
+export function canonicalSensorId(id, aliases = null) {
   const key = String(id || "").trim().toLowerCase();
+  if (aliases && Object.prototype.hasOwnProperty.call(aliases, key)) {
+    return aliases[key];
+  }
   if (key === "radar") return "radar_cmht";
   if (key === "ir") return "thermal";
   return key;
 }
 
-export function sensorCssVar(id) {
+export function sensorCssVar(id, paletteMap = null, fallbackIndex = 0) {
   const canon = canonicalSensorId(id);
-  return `var(--sf-sensor-${canon}, var(--sf-teal))`;
+  if (paletteMap && paletteMap[canon]) return paletteMap[canon];
+  if (paletteMap && paletteMap[id]) return paletteMap[id];
+  const slotIdx = Math.abs(Number(fallbackIndex) || 0) % 8;
+  return `var(--sf-sensor-${canon}, var(--sf-slot-${slotIdx}, var(--sf-teal)))`;
 }
 
 export function normalizeSensorState(status) {
@@ -105,7 +111,12 @@ export function formatAuditActor(actor) {
   return actor || "System";
 }
 
-export function formatStreamList(ids) {
+export function formatStreamList(ids, shortLabels = SENSOR_SHORT_LABELS, aliases = null) {
   if (!Array.isArray(ids) || ids.length === 0) return "none";
-  return ids.map((id) => SENSOR_SHORT_LABELS[canonicalSensorId(id)] || SENSOR_SHORT_LABELS[id] || id).join(", ");
+  return ids
+    .map((id) => {
+      const canon = canonicalSensorId(id, aliases);
+      return shortLabels[canon] || shortLabels[id] || SENSOR_SHORT_LABELS[canon] || id;
+    })
+    .join(", ");
 }

@@ -17,8 +17,10 @@ from app.services.model_manager import ModelManager
 from app.services.replay_service import ReplayService
 from app.services.sensor_health_service import SensorHealthService
 from app.services.temporal_context import TemporalContextStore
-from infera_core.constants import CLASS_NAMES, COUNT_BUCKETS, SENSOR_ORDER
+from infera_core.domains.pack import DomainPack
+from infera_core.domains.registry import DomainPackRegistry, get_default_domain_registry
 from infera_core.enums import InferenceMode
+from infera_core.modalities.handlers import ModalityHandlerRegistry, get_default_modality_registry
 from infera_core.models import (
     apply_temperature,
     compute_scene_uncertainty,
@@ -48,10 +50,16 @@ def execute_model_pass(
     history_snapshots: Optional[List[Dict[str, Any]]] = None,
     calibration_residuals: Optional[Dict[str, Dict[str, Any]]] = None,
     pending_reconstructions: Optional[Dict[str, Dict[str, Any]]] = None,
+    pending_latents: Optional[Dict[str, np.ndarray]] = None,
     timestamp: float = 0.0,
+    *,
+    modality_registry: Optional[ModalityHandlerRegistry] = None,
 ) -> Dict[str, Any]:
     """Run one calibrated PyTorch forward pass + cross-modal reconstruction + 4-state provenance builder."""
     t0 = time.perf_counter()
+    pack: DomainPack = getattr(bundle, "domain_pack", None) or get_default_domain_registry().get("cmht")
+    mreg = modality_registry or get_default_modality_registry()
+    sensor_order = pack.sensor_order
     target_sz = int(bundle.model_config.get("image_size", 64))
     batch = prepare_model_batch(
         tensors,
@@ -59,6 +67,8 @@ def execute_model_pass(
         bundle.normalization,
         bundle.device,
         target_image_size=target_sz,
+        domain_pack=pack,
+        modality_registry=mreg,
     )
     with torch.inference_mode():
         out = bundle.model(batch)
@@ -68,15 +78,27 @@ def execute_model_pass(
         branch_raw = out.get("branch_logits") or {}
         branch_logits_np = {
             s: branch_raw[s][0].detach().cpu().numpy()
-            for s in SENSOR_ORDER
+            for s in sensor_order
             if s in branch_raw
         }
         proj_raw = out.get("proj_embs") or {}
         proj_embs_np = {
             s: proj_raw[s][0].detach().cpu().numpy()
-            for s in SENSOR_ORDER
+            for s in sensor_order
             if s in proj_raw
         }
+        recon_desc_raw = out.get("recon_descs") or {}
+        recon_descs_np = {
+            s: recon_desc_raw[s][0].detach().cpu().numpy()
+            for s in sensor_order
+            if s in recon_desc_raw
+        } or None
+        recon_lat_raw = out.get("recon_latents") or {}
+        recon_latents_np = {
+            s: recon_lat_raw[s][0].detach().cpu().numpy()
+            for s in sensor_order
+            if s in recon_lat_raw
+        } or None
         member_tensor = out.get("member_probs")
         member_probs_np = (
             member_tensor[:, 0].detach().cpu().numpy()
@@ -87,10 +109,22 @@ def execute_model_pass(
     latency_ms = round((time.perf_counter() - t0) * 1000.0, 3)
     temperature = float(bundle.calibration.get("temperature", 1.0))
     abstain_threshold = float(bundle.calibration.get("abstain_uncertainty_threshold", 0.92))
+    class_logit_bias = bundle.calibration.get("class_logit_bias")
+    ev_flag = np.array([has_evidence], dtype=bool)
 
-    cal_probs = apply_temperature(logits_np, temperature)
+    cal_probs = apply_temperature(
+        logits_np,
+        temperature,
+        class_logit_bias=class_logit_bias,
+        has_evidence=ev_flag,
+    )
     branch_cal_probs = {
-        s: apply_temperature(b_log, temperature)
+        s: apply_temperature(
+            b_log,
+            temperature,
+            class_logit_bias=class_logit_bias,
+            has_evidence=ev_flag,
+        )
         for s, b_log in branch_logits_np.items()
     }
     scene_uncertainty = float(compute_scene_uncertainty(cal_probs[None])[0])
@@ -101,6 +135,7 @@ def execute_model_pass(
         sensor_health=health_info,
         has_evidence=has_evidence,
         member_probs=member_probs_np,
+        sensor_order=sensor_order,
     )
 
     descriptors = extract_sensor_descriptors(
@@ -108,6 +143,8 @@ def execute_model_pass(
         health_info=health_info,
         branch_cal_probs=branch_cal_probs,
         proj_embs=proj_embs_np,
+        domain_pack=pack,
+        modality_registry=mreg,
     )
 
     # Check if any previously reconstructed missing sensor has just returned as HEALTHY & OBSERVED
@@ -120,7 +157,13 @@ def execute_model_pass(
                 and str(h_s.get("state", "")).upper() in ("HEALTHY", "RECOVERING")
                 and descriptors.get(sid, {}).get("observed")
             ):
-                revalidation_results[sid] = compare_reconstructed_to_observed(pending_rec, descriptors[sid])
+                revalidation_results[sid] = compare_reconstructed_to_observed(
+                    pending_rec,
+                    descriptors[sid],
+                    predicted_latent=(pending_latents or {}).get(sid),
+                    observed_latent=proj_embs_np.get(sid),
+                    domain_pack=pack,
+                )
 
     reconstruction = reconstruct_missing_modalities(
         descriptors=descriptors,
@@ -131,6 +174,9 @@ def execute_model_pass(
         history_snapshots=history_snapshots,
         calibration_residuals=calibration_residuals,
         timestamp=timestamp,
+        neural_recon_descs=recon_descs_np,
+        neural_recon_latents=recon_latents_np,
+        domain_pack=pack,
     )
 
     decision, abstain_reason, support_tier, scene_state, sensor_status = build_inference_provenance(
@@ -143,6 +189,7 @@ def execute_model_pass(
         branch_disagreements=branch_disagreements,
         reconstructed_modalities=reconstruction.get("reconstructed_modalities"),
         revalidation_results=revalidation_results,
+        domain_pack=pack,
     )
 
     return {
@@ -161,6 +208,7 @@ def execute_model_pass(
         },
         "latency_ms": latency_ms,
         "has_evidence": has_evidence,
+        "_latent_preds": recon_latents_np or {},
     }
 
 
@@ -178,13 +226,25 @@ class InferenceService:
         sensor_health_service: SensorHealthService,
         run_store: Optional[RunStore] = None,
         temporal_context: Optional[TemporalContextStore] = None,
+        domain_registry: Optional[DomainPackRegistry] = None,
+        modality_registry: Optional[ModalityHandlerRegistry] = None,
     ):
         self.model_manager = model_manager
         self.replay = replay_service
         self.sensor_health = sensor_health_service
         self.run_store = run_store
         self.temporal_context = temporal_context or TemporalContextStore()
+        self.domain_registry = domain_registry or get_default_domain_registry()
+        self.modality_registry = modality_registry or get_default_modality_registry()
         self._recent_analysis: BoundedLRU[str, Dict[str, Any]] = BoundedLRU(max_size=64)
+
+    def _pack_for_domain(self, domain_id: Optional[str] = None) -> DomainPack:
+        if domain_id and self.domain_registry.has(domain_id):
+            return self.domain_registry.get(domain_id)
+        bundle = self.model_manager.get_active_bundle()
+        if bundle is not None:
+            return bundle.domain_pack
+        return self.replay.get_domain_pack()
 
     def run_inference(
         self,
@@ -212,10 +272,12 @@ class InferenceService:
                 "No verified model bundle is currently active (model runtime is in degraded_unloaded standby)."
             )
 
+        pack = bundle.domain_pack
         entry = self.replay.get_sample_entry(sample_id)
         forced_unavail, requested_availability = self.sensor_health.normalize_forced_unavailable(
             availability_mask=availability_mask,
             failure_mask=failure_mask,
+            domain_pack=pack,
         )
 
         tensors, health_info, applied_corr = self.sensor_health.assess_sample(
@@ -226,9 +288,14 @@ class InferenceService:
             session_key=session_key,
             seed=seed,
             update_prev=True,
+            domain_pack=pack,
         )
 
         history_snapshots, pending_recs, cal_residuals = self.temporal_context.get_context(
+            session_key=session_key,
+            drive_id=entry["drive_id"],
+        )
+        pending_lats = self.temporal_context.get_pending_latents(
             session_key=session_key,
             drive_id=entry["drive_id"],
         )
@@ -240,7 +307,9 @@ class InferenceService:
             history_snapshots=history_snapshots,
             calibration_residuals=cal_residuals,
             pending_reconstructions=pending_recs,
+            pending_latents=pending_lats,
             timestamp=float(entry.get("anchor_timestamp", 0.0)),
+            modality_registry=self.modality_registry,
         )
 
         # Update temporal memory & consume any triggered revalidations
@@ -259,6 +328,7 @@ class InferenceService:
             timestamp=float(entry.get("anchor_timestamp", 0.0)),
             descriptors=primary["descriptors"],
             reconstructed_modalities=primary["reconstruction"].get("reconstructed_modalities", {}),
+            predicted_latents=primary.get("_latent_preds"),
         )
 
         situation_summary = build_situation_summary(
@@ -272,6 +342,7 @@ class InferenceService:
             revalidation=primary["revalidation"],
             uncertainty_decomposition=primary["uncertainty_decomposition"],
             timestamp=float(entry.get("anchor_timestamp", 0.0)),
+            domain_pack=pack,
         )
 
         has_fault_injection = any(forced_unavail.values()) or bool(applied_corr)
@@ -285,6 +356,7 @@ class InferenceService:
                 session_key=session_key,
                 seed=seed,
                 update_prev=False,
+                domain_pack=pack,
             )
             base_out = execute_model_pass(
                 bundle,
@@ -294,6 +366,7 @@ class InferenceService:
                 calibration_residuals=None,
                 pending_reconstructions=None,
                 timestamp=float(entry.get("anchor_timestamp", 0.0)),
+                modality_registry=self.modality_registry,
             )
             baseline_snapshot = {
                 "decision": base_out["decision"],
@@ -310,6 +383,7 @@ class InferenceService:
         run_id = f"run_{uuid.uuid4().hex[:12]}"
         payload: Dict[str, Any] = {
             "run_id": run_id,
+            "domain_id": pack.domain_id,
             "sample_id": entry["sample_id"],
             "drive_id": entry["drive_id"],
             "timestamp": float(entry.get("anchor_timestamp", 0.0)),
@@ -333,9 +407,12 @@ class InferenceService:
             "situation_summary": situation_summary,
             "baseline": baseline_snapshot,
             "ground_truth": entry.get("ground_truth", {}),
-            "class_names": list(CLASS_NAMES),
-            "count_buckets": list(COUNT_BUCKETS),
-            "label_provenance": "LiDAR-annotated object reference (held-out replay verification)",
+            "class_names": list(pack.class_names),
+            "count_buckets": list(pack.output_buckets),
+            "label_provenance": pack.narrative_templates.get(
+                "label_provenance",
+                "Domain-validated object/event reference (held-out replay verification)",
+            ),
         }
 
         if persist and self.run_store is not None:
@@ -378,6 +455,7 @@ class InferenceService:
                 if key in cached:
                     row[key] = cached[key]
             if "situation_summary" not in row:
+                row_pack = self._pack_for_domain(row.get("domain_id"))
                 row["situation_summary"] = build_situation_summary(
                     decision=row["decision"],
                     abstain_reason=row.get("abstain_reason"),
@@ -386,6 +464,8 @@ class InferenceService:
                     sensor_status=row["sensor_status"],
                     scene_state=row["scene_state"],
                     timestamp=float(row.get("timestamp", 0.0)),
+                    domain_pack=row_pack,
+                    domain_id=row.get("domain_id"),
                 )
         return row
 
@@ -410,6 +490,7 @@ class InferenceService:
                     }
                     for f in (prov.get("fields") or [])
                 }
+                prov_pack = self._pack_for_domain(prov.get("domain_id"))
                 prov["situation_summary"] = build_situation_summary(
                     decision=prov["decision"],
                     abstain_reason=prov.get("abstain_reason"),
@@ -418,6 +499,8 @@ class InferenceService:
                     sensor_status=prov["sensor_status"],
                     scene_state=scene_map,
                     timestamp=float(prov.get("timestamp", 0.0)),
+                    domain_pack=prov_pack,
+                    domain_id=prov.get("domain_id"),
                 )
         return prov
 
@@ -453,6 +536,7 @@ class InferenceService:
         if active_bundle is None:
             raise ModelNotReadyError("No active model bundle is loaded to serve as comparison champion.")
 
+        active_pack = active_bundle.domain_pack
         if sample_id:
             entry = self.replay.get_sample_entry(sample_id)
         else:
@@ -464,6 +548,7 @@ class InferenceService:
         forced_unavail, requested_availability = self.sensor_health.normalize_forced_unavailable(
             availability_mask=availability_mask,
             failure_mask=failure_mask,
+            domain_pack=active_pack,
         )
         tensors, health_info, applied_corr = self.sensor_health.assess_sample(
             sample_id=entry["sample_id"],
@@ -473,12 +558,19 @@ class InferenceService:
             session_key=session_key,
             seed=seed,
             update_prev=False,
+            domain_pack=active_pack,
         )
 
         target_artifact = artifact_name or active_bundle.resolved.artifact_name
         challenger = self.model_manager.load_challenger_bundle(target_artifact, challenger_ref)
         try:
-            active_out = execute_model_pass(active_bundle, tensors, health_info)
+            active_out = execute_model_pass(
+                active_bundle,
+                tensors,
+                health_info,
+                modality_registry=self.modality_registry,
+            )
+            ch_pack = challenger.domain_pack
             ch_tensors, ch_health, _ = self.sensor_health.assess_sample(
                 sample_id=entry["sample_id"],
                 health_cfg=challenger.health_thresholds,
@@ -487,8 +579,14 @@ class InferenceService:
                 session_key=session_key,
                 seed=seed,
                 update_prev=False,
+                domain_pack=ch_pack,
             )
-            challenger_out = execute_model_pass(challenger, ch_tensors, ch_health)
+            challenger_out = execute_model_pass(
+                challenger,
+                ch_tensors,
+                ch_health,
+                modality_registry=self.modality_registry,
+            )
             ch_meta = {
                 "model_ref": challenger.model_ref,
                 "calibration_ref": challenger.calibration_ref,
@@ -505,7 +603,8 @@ class InferenceService:
                 - float(active_out["sensor_status"][s]["gate_weight"]),
                 4,
             )
-            for s in SENSOR_ORDER
+            for s in active_pack.sensor_order
+            if s in active_out["sensor_status"] and s in challenger_out["sensor_status"]
         }
         class_diffs = {
             cname: {
@@ -516,8 +615,12 @@ class InferenceService:
                     != challenger_out["scene_state"][cname]["count_bucket"]
                 ),
             }
-            for cname in CLASS_NAMES
+            for cname in active_pack.class_names
+            if cname in active_out["scene_state"] and cname in challenger_out["scene_state"]
         }
+
+        active_public = {k: v for k, v in active_out.items() if not str(k).startswith("_")}
+        challenger_public = {k: v for k, v in challenger_out.items() if not str(k).startswith("_")}
 
         return {
             "sample_id": entry["sample_id"],
@@ -529,9 +632,9 @@ class InferenceService:
                 "calibration_ref": active_bundle.calibration_ref,
                 "model_source": active_bundle.resolved.source_kind,
                 "architecture": active_bundle.model_config.get("architecture"),
-                **active_out,
+                **active_public,
             },
-            "challenger": {**ch_meta, **challenger_out},
+            "challenger": {**ch_meta, **challenger_public},
             "deltas": {
                 "uncertainty_delta": round(
                     float(challenger_out["uncertainty_score"]) - float(active_out["uncertainty_score"]), 4

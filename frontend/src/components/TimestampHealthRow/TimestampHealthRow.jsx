@@ -1,20 +1,22 @@
+import { useDomainConfig } from "../../state/InferaContext.jsx";
 import { EvidenceBadge } from "../EvidenceBadge/EvidenceBadge.jsx";
-import { SENSOR_LABELS, normalizeSensorState, sensorCssVar } from "../../utils/sensorState.js";
+import { normalizeSensorState } from "../../utils/sensorState.js";
 import styles from "./TimestampHealthRow.module.css";
 
 const MAX_DISPLAY_DELTA_MS = 150;
 
 export function TimestampHealthRow({ sensorId, status }) {
+  const domain = useDomainConfig();
   const st = status || {};
   const normState = normalizeSensorState(st.state);
   const delta = st.delta_ms != null ? Number(st.delta_ms) : null;
   const barPct = delta != null ? Math.round(Math.min(1, delta / MAX_DISPLAY_DELTA_MS) * 100) : 0;
 
   return (
-    <div className={styles.row} style={{ "--sensor-c": sensorCssVar(sensorId) }}>
+    <div className={styles.row} style={{ "--sensor-c": domain.getSensorColor(sensorId) }}>
       <div className={styles.sensorCol}>
         <span className={styles.dot} aria-hidden="true" />
-        <span className={styles.name}>{SENSOR_LABELS[sensorId] || sensorId}</span>
+        <span className={styles.name}>{domain.getSensorLabel(sensorId)}</span>
       </div>
 
       <span className="sf-badge" data-tone={normState}>

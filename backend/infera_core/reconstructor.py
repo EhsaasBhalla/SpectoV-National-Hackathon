@@ -3,39 +3,12 @@
 from __future__ import annotations
 
 import math
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence
 import numpy as np
 
-from infera_core.constants import SENSOR_DISPLAY_NAMES, SENSOR_ORDER
-
-
-# Physical cross-modal coupling priors (0 = unrelated, 1 = strong direct structural coupling).
-_CROSS_MODAL_COUPLING: Dict[str, Dict[str, float]] = {
-    "rgb": {"thermal": 0.92, "lidar": 0.88, "radar_cmht": 0.68, "imu": 0.25, "gps": 0.22},
-    "thermal": {"rgb": 0.92, "lidar": 0.80, "radar_cmht": 0.62, "imu": 0.20, "gps": 0.18},
-    "lidar": {"radar_cmht": 0.90, "rgb": 0.84, "thermal": 0.78, "imu": 0.28, "gps": 0.26},
-    "radar_cmht": {"lidar": 0.90, "thermal": 0.65, "rgb": 0.68, "gps": 0.55, "imu": 0.45},
-    "imu": {"gps": 0.88, "lidar": 0.42, "rgb": 0.35, "radar_cmht": 0.35, "thermal": 0.22},
-    "gps": {"imu": 0.88, "radar_cmht": 0.52, "lidar": 0.35, "rgb": 0.25, "thermal": 0.18},
-}
-
-_LOST_INFORMATION_MAP: Dict[str, str] = {
-    "rgb": "Color contrast, lane markings, fine visual contours, and traffic semantic textures",
-    "thermal": "Long-wave heat signatures in darkness, fog, glare, and low-contrast silhouettes",
-    "lidar": "High-precision 3D distance geometry, object point density, and vertical height profiles",
-    "radar_cmht": "All-weather mmWave radial velocity (Doppler) and long-range metallic target returns",
-    "imu": "High-rate inertial acceleration, pitch/roll dynamics, and angular yaw-rate shifts",
-    "gps": "Global planar displacement, ground speed reference, and coarse heading trajectory",
-}
-
-_LIMITATIONS_MAP: Dict[str, str] = {
-    "rgb": "Fine visual color, traffic light hues, signage text, and lane markings cannot be directly observed without RGB.",
-    "thermal": "Absolute surface temperature deltas and dark-clothing thermal heat signatures remain approximate without IR.",
-    "lidar": "Sub-meter 3D bounding contours and exact vertical elevation remain inferred estimates without LiDAR.",
-    "radar_cmht": "Exact instantaneous Doppler velocity of distant oncoming targets is approximated without Radar.",
-    "imu": "High-frequency micro-vibration and slip dynamics are coarse estimates without direct IMU samples.",
-    "gps": "Absolute geo-referenced coordinates and multi-second drift cannot be pinned without GNSS lock.",
-}
+from infera_core.domains.pack import DomainPack
+from infera_core.domains.registry import get_default_domain_registry
+from infera_core.modalities.handlers import ModalityHandlerRegistry, get_default_modality_registry
 
 _QUAD_LABELS: Tuple[str, ...] = ("NW", "NE", "SW", "SE")
 _RANGE_LABELS: Tuple[str, ...] = ("Near (<15m)", "Mid (15-30m)", "Far (>30m)")
@@ -44,7 +17,6 @@ _RANGE_LABELS: Tuple[str, ...] = ("Near (<15m)", "Mid (15-30m)", "Far (>30m)")
 def _safe_mean_prob(probs: Optional[np.ndarray]) -> float:
     if probs is None or probs.size == 0:
         return 0.0
-    # probs shape: (num_classes, num_buckets); index 0 is count bucket "0" -> P(present) = 1 - P(0)
     return float(np.clip((1.0 - probs[:, 0]).mean(), 0.0, 1.0))
 
 
@@ -66,81 +38,25 @@ def _norm_simplex3(r: Sequence[float]) -> List[float]:
     return [round(float(v), 4) for v in arr[:3]]
 
 
-def _points_to_quad_and_range(pts: np.ndarray, mask: np.ndarray) -> Tuple[List[float], List[float], float, float]:
-    """Project 3D point cloud (x, y, z, feat) into normalized 2x2 azimuth/elevation quadrants + 3 range bins."""
-    valid = mask > 0.5
-    p = pts[valid]
-    if len(p) == 0:
-        return [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0], 0.0, 0.0
-    fin = np.isfinite(p).all(axis=1)
-    p = p[fin]
-    if len(p) == 0:
-        return [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0], 0.0, 0.0
-
-    x = p[:, 0]
-    y = p[:, 1]
-    z = p[:, 2]
-    dist = np.linalg.norm(p[:, :3], axis=1)
-
-    # Quadrant mapping: West (x < 0) vs East (x >= 0), Upper/North (y >= 0 or z >= 0) vs Lower/South
-    nw = float(((x < 0.0) & (y >= 0.0)).sum())
-    ne = float(((x >= 0.0) & (y >= 0.0)).sum())
-    sw = float(((x < 0.0) & (y < 0.0)).sum())
-    se = float(((x >= 0.0) & (y < 0.0)).sum())
-    quad = _norm_quad([nw, ne, sw, se])
-
-    near = float((dist < 15.0).sum())
-    mid = float(((dist >= 15.0) & (dist < 30.0)).sum())
-    far = float((dist >= 30.0).sum())
-    rng3 = _norm_simplex3([near, mid, far])
-
-    density = float(np.clip(len(p) / max(float(len(mask)), 1.0), 0.0, 1.0))
-    spread = float(np.clip(p[:, :3].std() / 15.0, 0.0, 1.0)) if len(p) > 2 else 0.0
-    return quad, rng3, round(density, 4), round(spread, 4)
-
-
-def _image_to_quad(img: np.ndarray, is_thermal: bool = False) -> Tuple[List[float], float, float]:
-    """Compute normalized 2x2 spatial gradient / thermal-excess quadrant scores from (C, H, W) tensor."""
-    clean = np.nan_to_num(img, nan=0.0).astype(np.float32)
-    plane = clean.mean(axis=0) if clean.ndim == 3 else clean
-    h, w = plane.shape[:2]
-    if h < 4 or w < 4:
-        return [0.0, 0.0, 0.0, 0.0], 0.0, 0.0
-    mh, mw = h // 2, w // 2
-    gx = np.abs(np.diff(plane, axis=1, prepend=plane[:, :1]))
-    gy = np.abs(np.diff(plane, axis=0, prepend=plane[:1, :]))
-    edge = gx + gy
-    if is_thermal:
-        med = float(np.median(plane))
-        act = np.maximum(0.0, plane - med) * 0.65 + edge * 0.35
-    else:
-        act = edge * 0.75 + np.abs(plane - float(plane.mean())) * 0.25
-
-    quads = [
-        float(act[:mh, :mw].mean()),
-        float(act[:mh, mw:].mean()),
-        float(act[mh:, :mw].mean()),
-        float(act[mh:, mw:].mean()),
-    ]
-    activity_scalar = round(float(np.clip(act.mean() * 4.0, 0.0, 1.0)), 4)
-    contrast_scalar = round(float(np.clip(plane.std() * 3.0, 0.0, 1.0)), 4)
-    return _norm_quad(quads), activity_scalar, contrast_scalar
-
-
 def extract_sensor_descriptors(
     tensors: Dict[str, np.ndarray],
     health_info: Dict[str, Dict[str, Any]],
     branch_cal_probs: Dict[str, np.ndarray],
     proj_embs: Optional[Dict[str, np.ndarray]] = None,
+    *,
+    domain_pack: Optional[DomainPack] = None,
+    modality_registry: Optional[ModalityHandlerRegistry] = None,
 ) -> Dict[str, Dict[str, Any]]:
     """
-    Extract real, directly comparable physical + latent feature descriptors for each modality.
-    Used both to ground surviving evidence and to revalidate newly restored streams.
+    Extract real, directly comparable physical + latent descriptors via DomainPack & ModalityHandlers.
     """
+    pack = domain_pack or get_default_domain_registry().get("cmht")
+    mreg = modality_registry or get_default_modality_registry()
     proj_embs = proj_embs or {}
     out: Dict[str, Dict[str, Any]] = {}
 
-    for s in SENSOR_ORDER:
+    for spec in pack.modality_specs:
+        s = spec.sensor_id
         h = health_info.get(s, {})
         avail = bool(h.get("available", False))
         q = float(h.get("quality", 0.0))
@@ -163,53 +79,7 @@ def extract_sensor_descriptors(
             }
             continue
 
-        if s == "rgb":
-            quad, act, ctr = _image_to_quad(tensors["rgb"], is_thermal=False)
-            lum = round(float(np.clip(np.nan_to_num(tensors["rgb"]).mean(), 0.0, 1.0)), 4)
-            rng3 = [quad[2] * 0.5 + quad[3] * 0.5, act, lum * 0.5]
-            motion = round(float(act * 0.6), 4)
-            summary = {"edge_activity": act, "contrast": ctr, "luminance_mean": lum}
-        elif s == "thermal":
-            quad, act, ctr = _image_to_quad(tensors["thermal"], is_thermal=True)
-            peak = round(float(np.clip(np.nan_to_num(tensors["thermal"]).max(), 0.0, 1.0)), 4)
-            rng3 = [quad[2] * 0.5 + quad[3] * 0.5, act, ctr * 0.5]
-            motion = round(float(act * 0.5), 4)
-            summary = {"hotspot_energy": act, "thermal_contrast": ctr, "peak_intensity": peak}
-        elif s == "lidar":
-            quad, rng3, density, spread = _points_to_quad_and_range(tensors["lidar_pts"], tensors["lidar_mask"])
-            act = round(float(np.clip(0.55 * density + 0.45 * spread, 0.0, 1.0)), 4)
-            motion = round(float(spread * 0.5), 4)
-            summary = {"point_density": density, "spatial_spread": spread}
-        elif s == "radar_cmht":
-            quad, rng3, density, spread = _points_to_quad_and_range(tensors["radar_pts"], tensors["radar_mask"])
-            valid = tensors["radar_mask"] > 0.5
-            pts = tensors["radar_pts"][valid]
-            doppler = float(np.clip(np.nan_to_num(pts[:, 3]).std() / 10.0, 0.0, 1.0)) if len(pts) > 1 else 0.0
-            act = round(float(np.clip(0.5 * density + 0.5 * doppler, 0.0, 1.0)), 4)
-            motion = round(float(doppler), 4)
-            summary = {"target_density": density, "doppler_spread": round(doppler, 4)}
-        elif s == "imu":
-            imu = np.nan_to_num(tensors["imu_seq"], nan=0.0)
-            acc_std = float(np.clip(imu[:, :3].std() / 2.0, 0.0, 1.0)) if len(imu) > 1 else 0.0
-            gyr_mag = float(np.clip(np.abs(imu[:, 3:]).mean() / 1.5, 0.0, 1.0)) if len(imu) > 0 else 0.0
-            motion = round(float(np.clip(0.6 * acc_std + 0.4 * gyr_mag, 0.0, 1.0)), 4)
-            act = motion
-            quad = [motion, motion, motion, motion]
-            rng3 = [0.3333, 0.3333, 0.3334]
-            summary = {"accel_dynamics": round(acc_std, 4), "gyro_rate": round(gyr_mag, 4)}
-        else:
-            gps = np.nan_to_num(tensors["gps_vec"], nan=0.0)
-            spd = float(abs(gps[2])) if len(gps) >= 3 else 0.0
-            motion = round(float(np.clip(spd / 20.0, 0.0, 1.0)), 4)
-            act = motion
-            hdg = float(gps[3]) if len(gps) >= 4 else 0.0
-            # Forward heading vector bias across quadrants
-            e_bias = max(0.2, 0.5 + 0.4 * math.sin(hdg))
-            w_bias = max(0.2, 0.5 - 0.4 * math.sin(hdg))
-            quad = _norm_quad([w_bias * motion, e_bias * motion, 0.5 * motion, 0.5 * motion])
-            rng3 = [0.4, 0.4, 0.2]
-            summary = {"speed_mps": round(spd, 2), "heading_rad": round(hdg, 3)}
-
+        quad, rng3, act, motion, summary = mreg.get(spec.handler_type).extract_descriptor(tensors, spec)
         out[s] = {
             "sensor_id": s,
             "observed": True,
@@ -227,8 +97,16 @@ def extract_sensor_descriptors(
 def compare_reconstructed_to_observed(
     reconstructed_entry: Dict[str, Any],
     observed_desc: Dict[str, Any],
+    predicted_latent: Optional[np.ndarray] = None,
+    observed_latent: Optional[np.ndarray] = None,
+    *,
+    domain_pack: Optional[DomainPack] = None,
 ) -> Dict[str, Any]:
-    """Compare previously reconstructed representation against newly restored physical sensor data."""
+    """Compare previously reconstructed representation (+ optional latent vector) against newly restored stream."""
+    pack = domain_pack or get_default_domain_registry().get("cmht")
+    sid = observed_desc["sensor_id"]
+    label = pack.sensor_display_names.get(sid, sid)
+
     rep = reconstructed_entry.get("reconstructed_representation") or {}
     rec_vec = np.asarray(
         list(rep.get("spatial_map_2x2") or [0.0, 0.0, 0.0, 0.0])
@@ -251,8 +129,23 @@ def compare_reconstructed_to_observed(
     else:
         cos_sim = 1.0 if mae < 0.05 else 0.0
 
-    # Combined agreement weights directional structure + inverse MAE error
-    agreement = round(float(np.clip(0.6 * cos_sim + 0.4 * max(0.0, 1.0 - mae * 2.0), 0.0, 1.0)), 4)
+    latent_cos: Optional[float] = None
+    if predicted_latent is not None and observed_latent is not None:
+        pl = np.nan_to_num(np.asarray(predicted_latent, dtype=np.float32).reshape(-1), nan=0.0)
+        ol = np.nan_to_num(np.asarray(observed_latent, dtype=np.float32).reshape(-1), nan=0.0)
+        if pl.shape == ol.shape and pl.size > 0:
+            pln = float(np.linalg.norm(pl))
+            oln = float(np.linalg.norm(ol))
+            if pln > 1e-6 and oln > 1e-6:
+                latent_cos = round(float(np.clip(np.dot(pl, ol) / (pln * oln), -1.0, 1.0)), 4)
+
+    if latent_cos is not None:
+        agreement = round(
+            float(np.clip(0.40 * cos_sim + 0.30 * max(0.0, 1.0 - mae * 2.0) + 0.30 * max(0.0, latent_cos), 0.0, 1.0)),
+            4,
+        )
+    else:
+        agreement = round(float(np.clip(0.6 * cos_sim + 0.4 * max(0.0, 1.0 - mae * 2.0), 0.0, 1.0)), 4)
     presence_diff = round(
         abs(float(rep.get("presence_prior", 0.0)) - float(observed_desc.get("presence_prior", 0.0))),
         4,
@@ -265,12 +158,13 @@ def compare_reconstructed_to_observed(
     recalibration_gain = round(float(np.clip(0.75 + 0.50 * (agreement - 0.5), 0.70, 1.15)), 4)
 
     return {
-        "sensor_id": observed_desc["sensor_id"],
-        "sensor_label": SENSOR_DISPLAY_NAMES.get(observed_desc["sensor_id"], observed_desc["sensor_id"]),
+        "sensor_id": sid,
+        "sensor_label": label,
         "information_state": "REVALIDATED",
         "validated": validated,
         "pattern_agreement": agreement,
         "cosine_similarity": round(cos_sim, 4),
+        "latent_cosine_similarity": latent_cos,
         "reconstruction_mae": round(mae, 4),
         "presence_delta": presence_diff,
         "activity_delta": activity_delta,
@@ -284,9 +178,10 @@ def compare_reconstructed_to_observed(
             "presence_prior": observed_desc.get("presence_prior", 0.0),
         },
         "summary": (
-            f"{SENSOR_DISPLAY_NAMES.get(observed_desc['sensor_id'], observed_desc['sensor_id'])} restored and revalidated: "
-            f"{round(agreement * 100)}% agreement (MAE {mae:.3f}) vs. temporary reconstruction; "
-            f"recalibration gain set to {recalibration_gain:.2f}x."
+            f"{label} restored and revalidated: "
+            f"{round(agreement * 100)}% agreement (MAE {mae:.3f}"
+            + (f", latent cos {latent_cos:.3f}" if latent_cos is not None else "")
+            + f") vs. temporary reconstruction; recalibration gain set to {recalibration_gain:.2f}x."
         ),
     }
 
@@ -300,12 +195,22 @@ def reconstruct_missing_modalities(
     history_snapshots: Optional[Sequence[Dict[str, Any]]] = None,
     calibration_residuals: Optional[Dict[str, Dict[str, Any]]] = None,
     timestamp: float = 0.0,
+    neural_recon_descs: Optional[Dict[str, np.ndarray]] = None,
+    neural_recon_latents: Optional[Dict[str, np.ndarray]] = None,
+    *,
+    domain_pack: Optional[DomainPack] = None,
 ) -> Dict[str, Any]:
     """
     Dynamically reconstruct temporary representations for missing or degraded modalities
-    by fusing surviving physical/neural evidence with decayed temporal historical context.
-    Explicitly emits UNCERTAIN when surviving evidence + history are insufficient.
+    across any DomainPack by fusing surviving physical/neural evidence with decayed history.
     """
+    pack = domain_pack or get_default_domain_registry().get("cmht")
+    sensor_order = pack.sensor_order
+    display_names = pack.sensor_display_names
+    coupling_priors = pack.cross_modal_coupling
+    lost_map = pack.lost_information_map
+    limitations_map = pack.limitations_map
+
     history_snapshots = list(history_snapshots or [])
     calibration_residuals = calibration_residuals or {}
     fused_presence = round(_safe_mean_prob(cal_probs), 4)
@@ -313,7 +218,7 @@ def reconstruct_missing_modalities(
     healthy_sources: List[str] = []
     degraded_sources: List[str] = []
     unavailable_sources: List[str] = []
-    for s in SENSOR_ORDER:
+    for s in sensor_order:
         h = health_info.get(s, {})
         st = str(h.get("state", "UNKNOWN")).upper()
         if not h.get("available", False) or st in ("MISSING", "MALFORMED", "STALE", "UNSYNCED", "UNKNOWN"):
@@ -323,17 +228,17 @@ def reconstruct_missing_modalities(
         else:
             healthy_sources.append(s)
 
-    target_sensors = [s for s in SENSOR_ORDER if s in unavailable_sources or s in degraded_sources]
+    target_sensors = [s for s in sensor_order if s in unavailable_sources or s in degraded_sources]
     reconstructed_modalities: Dict[str, Dict[str, Any]] = {}
 
     for target in target_sensors:
         h_target = health_info.get(target, {})
         target_state = str(h_target.get("state", "MISSING")).upper()
-        couplings = _CROSS_MODAL_COUPLING.get(target, {})
+        t_label = display_names.get(target, target)
+        couplings = coupling_priors.get(target, {})
 
-        # Step A: Score surviving sources by (gate_weight + quality) * physical coupling
         surv_weights: Dict[str, float] = {}
-        for idx, src in enumerate(SENSOR_ORDER):
+        for idx, src in enumerate(sensor_order):
             if src == target:
                 continue
             hs = health_info.get(src, {})
@@ -347,7 +252,6 @@ def reconstruct_missing_modalities(
             if eff > 0.01:
                 surv_weights[src] = eff
 
-        # Step B: Look up latest valid historical observation for `target` cleanly
         hist_entry: Optional[Dict[str, Any]] = None
         hist_age_steps = 0
         for age_idx, snap in enumerate(reversed(history_snapshots), start=1):
@@ -363,7 +267,6 @@ def reconstruct_missing_modalities(
                 hist_age_steps = age_idx
                 break
 
-        # Detect whether scene context changed strongly since historical observation (attenuate stale history)
         hist_decay = 0.0
         if hist_entry is not None:
             raw_decay = math.exp(-float(hist_age_steps) / 4.0)
@@ -385,13 +288,13 @@ def reconstruct_missing_modalities(
         if not has_evidence or denom <= 1e-4:
             reconstructed_modalities[target] = {
                 "sensor_id": target,
-                "sensor_label": SENSOR_DISPLAY_NAMES.get(target, target),
+                "sensor_label": t_label,
                 "failure_state": target_state,
                 "information_state": "UNCERTAIN",
                 "reconstructable": False,
-                "what_was_lost": _LOST_INFORMATION_MAP.get(target, "Direct sensor telemetry"),
+                "what_was_lost": lost_map.get(target, "Direct sensor telemetry"),
                 "why_inferred": (
-                    f"{SENSOR_DISPLAY_NAMES.get(target, target)} is {target_state}, and no reliable surviving "
+                    f"{t_label} is {target_state}, and no reliable surviving "
                     f"cross-modal evidence or fresh historical context remains to constrain reconstruction."
                 ),
                 "contributor_weights": {},
@@ -400,11 +303,10 @@ def reconstruct_missing_modalities(
                 "reconstruction_confidence": 0.0,
                 "uncertainty": 1.0,
                 "timestamp": round(float(timestamp), 3),
-                "limitations": _LIMITATIONS_MAP.get(target, "Direct measurement unavailable."),
+                "limitations": limitations_map.get(target, "Direct measurement unavailable."),
             }
             continue
 
-        # Build weighted reconstructed physical descriptor from surviving sensors + history
         quad_acc = np.zeros(4, dtype=np.float32)
         rng_acc = np.zeros(3, dtype=np.float32)
         act_acc = 0.0
@@ -437,42 +339,63 @@ def reconstruct_missing_modalities(
             mot_acc += hist_pct * float(hd.get("motion_scalar", 0.0))
             pres_acc += hist_pct * float(hd.get("presence_prior", fused_presence))
 
-        # Apply historical revalidation gain adjustment if learned cleanly for this sensor
+        neural_used = False
+        pred_lat_norm = 0.0
+        raw_neural_desc = (neural_recon_descs or {}).get(target)
+        raw_neural_lat = (neural_recon_latents or {}).get(target)
+        if raw_neural_lat is not None and np.isfinite(raw_neural_lat).all():
+            pred_lat_norm = round(float(np.linalg.norm(raw_neural_lat)), 4)
+
+        if raw_neural_desc is not None:
+            nd = np.asarray(raw_neural_desc, dtype=np.float32).reshape(-1)
+            if nd.size >= 9 and np.isfinite(nd[:9]).all():
+                nd = np.clip(nd[:9], 0.0, 1.0)
+                w_neural = 0.65
+                w_prior = 0.35
+                quad_acc = w_neural * nd[:4] + w_prior * quad_acc
+                rng_acc = w_neural * nd[4:7] + w_prior * rng_acc
+                act_acc = w_neural * float(nd[7]) + w_prior * act_acc
+                mot_acc = w_neural * float(nd[8]) + w_prior * mot_acc
+                neural_used = True
+
         cal_gain = float(calibration_residuals.get(target, {}).get("recalibration_gain", 1.0))
         act_adj = round(float(np.clip(act_acc * cal_gain, 0.0, 1.0)), 4)
 
-        # Quantify honest reconstruction confidence: depends on strong coupling coverage + agreement across contributors
-        max_possible = sum(_CROSS_MODAL_COUPLING.get(target, {}).values()) * 0.45
+        max_possible = sum(coupling_priors.get(target, {}).values()) * 0.45
         coverage_score = min(1.0, surv_total / max(max_possible, 0.35))
         disagreement = float(np.std(cross_modal_preds)) if len(cross_modal_preds) > 1 else 0.15
         cal_penalty = min(0.25, float(calibration_residuals.get(target, {}).get("ema_error", 0.0)) * 0.5)
         raw_conf = 0.65 * coverage_score + 0.25 * max(0.0, 1.0 - disagreement * 2.5) + 0.10 * hist_decay - cal_penalty
+        if neural_used:
+            raw_conf = min(0.95, raw_conf + 0.08)
         if target in degraded_sources:
-            # Slightly higher confidence when degraded physical stream still corroborates weakly
             raw_conf = min(0.95, raw_conf + 0.12 * float(h_target.get("quality", 0.0)))
         conf = round(float(np.clip(raw_conf, 0.05, 0.94)), 4)
         rec_unc = round(1.0 - conf, 4)
 
-        # Require sufficient cross-modal evidence; auxiliary-only guesses stay UNCERTAIN!
         strong_predictors = sum(1 for src in surv_weights if couplings.get(src, 0.0) >= 0.55)
         info_state = "INFERRED" if (conf >= 0.42 and (strong_predictors >= 1 or surv_total >= 0.30)) else "UNCERTAIN"
 
         rec_quad = _norm_quad(quad_acc.tolist())
         rec_rng3 = _norm_simplex3(rng_acc.tolist())
+        rep_kind = "neural_masked_latent_ae+temporal" if neural_used else "spatial_grid_and_range_proxy"
+        rec_mode = "learned_cross_modal_mae" if neural_used else "cross_modal_prior"
 
         reconstructed_modalities[target] = {
             "sensor_id": target,
-            "sensor_label": SENSOR_DISPLAY_NAMES.get(target, target),
+            "sensor_label": t_label,
             "failure_state": target_state,
             "information_state": info_state,
             "reconstructable": info_state == "INFERRED",
-            "what_was_lost": _LOST_INFORMATION_MAP.get(target, "Direct sensor measurements"),
+            "reconstruction_mode": rec_mode,
+            "what_was_lost": lost_map.get(target, "Direct sensor measurements"),
             "why_inferred": (
-                f"Reconstructed temporary {SENSOR_DISPLAY_NAMES.get(target, target)} spatial & scene estimate using "
-                + ", ".join(
-                    f"{SENSOR_DISPLAY_NAMES.get(k, k)} ({round(v * 100)}%)"
-                    for k, v in contributor_pcts.items()
+                (
+                    f"Neural masked latent decoder + surviving "
+                    if neural_used
+                    else f"Reconstructed temporary {t_label} spatial & scene estimate using "
                 )
+                + ", ".join(f"{display_names.get(k, k)} ({round(v * 100)}%)" for k, v in contributor_pcts.items())
                 + (
                     f" + frame memory t-{hist_age_steps} ({round(hist_pct * 100)}%)"
                     if hist_entry is not None and hist_pct > 0.01
@@ -489,7 +412,7 @@ def reconstruct_missing_modalities(
                 "weight": hist_pct,
             },
             "reconstructed_representation": {
-                "kind": "spatial_grid_and_range_proxy",
+                "kind": rep_kind,
                 "quad_labels": list(_QUAD_LABELS),
                 "spatial_map_2x2": rec_quad,
                 "range_labels": list(_RANGE_LABELS),
@@ -498,18 +421,19 @@ def reconstruct_missing_modalities(
                 "motion_scalar": round(float(np.clip(mot_acc, 0.0, 1.0)), 4),
                 "presence_prior": round(float(np.clip(pres_acc, 0.0, 1.0)), 4),
                 "recalibration_gain_applied": round(cal_gain, 4),
+                "reconstruction_mode": rec_mode,
+                "predicted_latent_norm": pred_lat_norm,
             },
             "reconstruction_confidence": conf,
             "uncertainty": rec_unc,
             "timestamp": round(float(timestamp), 3),
-            "limitations": _LIMITATIONS_MAP.get(target, "Temporary cross-modal proxy."),
+            "limitations": limitations_map.get(target, "Estimated proxy — verify physically upon sensor return."),
         }
 
     return {
         "has_reconstruction": len(reconstructed_modalities) > 0,
-        "healthy_modalities": healthy_sources,
-        "degraded_modalities": degraded_sources,
-        "unavailable_modalities": unavailable_sources,
+        "reconstructed_count": sum(1 for v in reconstructed_modalities.values() if v.get("reconstructable")),
+        "uncertain_count": sum(1 for v in reconstructed_modalities.values() if not v.get("reconstructable")),
         "history_frames_available": len(history_snapshots),
         "reconstructed_modalities": reconstructed_modalities,
     }

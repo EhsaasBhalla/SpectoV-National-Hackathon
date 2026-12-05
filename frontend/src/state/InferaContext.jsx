@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
 import {
@@ -14,6 +14,7 @@ import { fetchRunProvenance, fetchRuns, runSampleInference } from "../api/infere
 import { fetchModels } from "../api/models.js";
 import { simulateRecovery } from "../api/recovery.js";
 import { fetchDrives, fetchSamples, fetchSampleSensorStatus } from "../api/samples.js";
+import { CMHT_RESOLVED_CONFIG, resolveDomainConfig } from "../domain/domainConfig.js";
 
 const InferaContext = createContext(null);
 const THEME_STORAGE_KEY = "infera_theme";
@@ -351,12 +352,17 @@ export function InferaProvider({ children }) {
     [selectedSampleId],
   );
 
+  const domainConfig = useMemo(
+    () => resolveDomainConfig(datasets, presets, health),
+    [datasets, presets, health],
+  );
+
   const runRecoverySimulation = useCallback(async (payload = {}) => {
     setSimulatingRecovery(true);
     setActionError(null);
     try {
       const sim = await simulateRecovery({
-        faulty_sensor: "rgb",
+        faulty_sensor: domainConfig.sensorOrder[0] || "rgb",
         fault_mode: "MISSING",
         outage_start: 1,
         outage_end: 3,
@@ -370,7 +376,7 @@ export function InferaProvider({ children }) {
     } finally {
       setSimulatingRecovery(false);
     }
-  }, []);
+  }, [domainConfig.sensorOrder]);
 
   const runQuickRecoveryProbe = useCallback(() => runRecoverySimulation(), [runRecoverySimulation]);
 
@@ -475,6 +481,7 @@ export function InferaProvider({ children }) {
     health,
     datasets,
     presets,
+    domainConfig,
     drives,
     samples,
     modelsCatalog,
@@ -522,4 +529,9 @@ export function useInfera() {
     throw new Error("useInfera must be used inside <InferaProvider>.");
   }
   return ctx;
+}
+
+export function useDomainConfig() {
+  const ctx = useContext(InferaContext);
+  return ctx?.domainConfig || CMHT_RESOLVED_CONFIG;
 }

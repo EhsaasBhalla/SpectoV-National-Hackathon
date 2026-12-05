@@ -327,6 +327,7 @@ class ModelManager:
             "task": bundle.model_contract.get("task"),
             "dataset_profiles": bundle.model_contract.get("dataset_profiles", []),
             "supported_modalities": bundle.model_contract.get("sensor_order", []),
+            "domain_id": bundle.domain_id,
             "contract_version": bundle.model_contract.get("contract_version"),
             "preprocess_version": bundle.model_contract.get("preprocess_version"),
             "calibration_version": bundle.model_contract.get("calibration_version"),

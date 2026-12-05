@@ -273,3 +273,95 @@ def test_real_data_fallbacks_and_checkpoint_prefix_resilience(tmp_path: Path, de
         out = loaded_model(batch)
         assert tuple(out["logits"].shape) == (1, len(CLASS_NAMES), len(COUNT_BUCKETS))
 
+
+def test_v2_masked_latent_reconstruction_and_backcompat(tmp_path: Path, dev_bundle_dirs):
+    """Verify V2 masked latent/descriptor autoencoder heads, ABSTAIN clamping, and latent revalidation."""
+    import shutil
+    import numpy as np
+    import torch
+
+    from infera_core.models import InferaEnsembleWrapper, InferaMultiModalNet
+
+    dev_dir = dev_bundle_dirs["export_dir"]
+    rep_dir = dev_bundle_dirs["replay_dir"]
+    idx = json.loads((rep_dir / "replay_index.json").read_text(encoding="utf-8"))
+    norm = json.loads((dev_dir / "normalization.json").read_text(encoding="utf-8"))
+    health_cfg = json.loads((dev_dir / "health_thresholds.json").read_text(encoding="utf-8"))
+
+    raw_t = load_shard_tensors(rep_dir / idx["samples"][0]["file"])
+    elig = _sample_elig_row(exact6=True)
+    h_ok = compute_sensor_health_and_quality(raw_t, elig, health_cfg)
+    batch = prepare_model_batch(raw_t, h_ok, norm, torch.device("cpu"), target_image_size=64)
+
+    # Single V2 model + ensemble reload check
+    v2_m1 = InferaMultiModalNet(emb_dim=64, fusion_mode="gated", use_pretrained_rgb=False, rgb_backbone="compact_cnn", thermal_backbone="compact_cnn", enable_latent_reconstruction=True)
+    v2_m2 = InferaMultiModalNet(emb_dim=64, fusion_mode="attention", use_pretrained_rgb=False, rgb_backbone="mini_resnet", thermal_backbone="mini_resnet_1ch", enable_latent_reconstruction=True)
+    ens = InferaEnsembleWrapper([v2_m1, v2_m2], [0.6, 0.4], ["m1", "m2"])
+    ens.eval()
+
+    with torch.inference_mode():
+        out = ens(batch)
+        assert "recon_latents" in out and "recon_descs" in out
+        assert tuple(out["recon_latents"]["rgb"].shape) == (1, 64)
+        assert tuple(out["recon_descs"]["rgb"].shape) == (1, 9)
+        assert float(out["recon_descs"]["rgb"].min()) >= 0.0 and float(out["recon_descs"]["rgb"].max()) <= 1.0
+
+        # Zero evidence must clamp logits and reconstruction decoders to exact zeros
+        zbatch = {k: (v.clone() if torch.is_tensor(v) else v) for k, v in batch.items()}
+        for zk in ("avail_mask", "sync_elig", "quality"):
+            zbatch[zk].zero_()
+        zout = ens(zbatch)
+        assert not bool(zout["has_evidence"].any())
+        assert torch.allclose(zout["logits"], torch.zeros_like(zout["logits"]))
+        assert torch.allclose(zout["recon_descs"]["rgb"], torch.zeros_like(zout["recon_descs"]["rgb"]))
+
+    # Save and reload via load_infera_model_from_dir with enable_latent_reconstruction=True
+    v2_dir = tmp_path / "v2_export"
+    shutil.copytree(dev_dir, v2_dir)
+    torch.save({"m1": v2_m1.state_dict(), "m2": v2_m2.state_dict()}, v2_dir / "model_state.pt")
+    cfg = {
+        "architecture": "InferaEnsembleWrapper",
+        "enable_latent_reconstruction": True,
+        "members": [
+            {"name": "m1", "weight": 0.6, "embedding_dim": 64, "fusion_mode": "gated", "rgb_backbone": "compact_cnn", "thermal_backbone": "compact_cnn", "enable_latent_reconstruction": True},
+            {"name": "m2", "weight": 0.4, "embedding_dim": 64, "fusion_mode": "attention", "rgb_backbone": "mini_resnet", "thermal_backbone": "mini_resnet_1ch", "enable_latent_reconstruction": True},
+        ],
+        "image_size": 64, "lidar_points": 64, "radar_points": 32, "num_classes": len(CLASS_NAMES), "num_buckets": len(COUNT_BUCKETS),
+    }
+    (v2_dir / "model_config.json").write_text(json.dumps(cfg), encoding="utf-8")
+    reloaded = load_infera_model_from_dir(v2_dir, torch.device("cpu"))
+    with torch.inference_mode():
+        rout = reloaded(batch)
+        assert "recon_descs" in rout
+
+    # Verify neural reconstruction blending + latent cosine similarity in REVALIDATED
+    uniform_branch = {s: np.full((len(CLASS_NAMES), 3), 1.0 / 3.0, np.float32) for s in SENSOR_ORDER}
+    desc_ok = extract_sensor_descriptors(raw_t, h_ok, uniform_branch)
+    h_no_rgb = compute_sensor_health_and_quality(raw_t, elig, health_cfg, forced_unavailable={"rgb": True})
+    desc_no_rgb = extract_sensor_descriptors(raw_t, h_no_rgb, uniform_branch)
+    neural_descs = {s: rout["recon_descs"][s][0].numpy() for s in SENSOR_ORDER}
+    neural_lats = {s: rout["recon_latents"][s][0].numpy() for s in SENSOR_ORDER}
+    rec_v2 = reconstruct_missing_modalities(
+        descriptors=desc_no_rgb,
+        health_info=h_no_rgb,
+        alphas=np.array([0.0, 0.4, 0.35, 0.15, 0.05, 0.05], np.float32),
+        cal_probs=uniform_branch["thermal"],
+        has_evidence=True,
+        neural_recon_descs=neural_descs,
+        neural_recon_latents=neural_lats,
+    )
+    rgb_rec = rec_v2["reconstructed_modalities"]["rgb"]
+    assert rgb_rec["reconstruction_mode"] == "learned_cross_modal_mae"
+    assert rgb_rec["reconstructed_representation"]["kind"] == "neural_masked_latent_ae+temporal"
+    assert rgb_rec["reconstructed_representation"]["predicted_latent_norm"] is not None
+
+    reval = compare_reconstructed_to_observed(
+        rgb_rec,
+        desc_ok["rgb"],
+        predicted_latent=neural_lats["rgb"],
+        observed_latent=rout["proj_embs"]["rgb"][0].numpy(),
+    )
+    assert reval["latent_cosine_similarity"] is not None
+    assert 0.0 <= reval["pattern_agreement"] <= 1.0
+
+

@@ -5,7 +5,14 @@ import styles from "./BevPointViewer.module.css";
 
 const RINGS_METERS = [15, 30, 50];
 
-export function BevPointViewer({ lidarData, radarData, loading = false, error = null }) {
+export function BevPointViewer({
+  lidarData,
+  radarData,
+  primaryLabel = "LiDAR",
+  secondaryLabel = "Radar",
+  loading = false,
+  error = null,
+}) {
   const [layer, setLayer] = useState("both");
 
   const lidarPts = Array.isArray(lidarData?.points) ? lidarData.points : [];
@@ -21,13 +28,13 @@ export function BevPointViewer({ lidarData, radarData, loading = false, error = 
           <span className={styles.statBadge} data-sensor="lidar">
             <ScanLine size={12} aria-hidden="true" />
             <span>
-              LiDAR: {lidarData?.returned_points ?? 0}/{lidarData?.total_valid_points ?? 0}
+              {primaryLabel}: {lidarData?.returned_points ?? 0}/{lidarData?.total_valid_points ?? 0}
             </span>
           </span>
           <span className={styles.statBadge} data-sensor="radar_cmht">
             <Radar size={12} aria-hidden="true" />
             <span>
-              Radar: {radarData?.returned_points ?? 0}/{radarData?.total_valid_points ?? 0}
+              {secondaryLabel}: {radarData?.returned_points ?? 0}/{radarData?.total_valid_points ?? 0}
               {radarData && (radarData.returned_points ?? 0) === 0 ? " (unaligned / empty in frame)" : ""}
             </span>
           </span>
@@ -36,8 +43,8 @@ export function BevPointViewer({ lidarData, radarData, loading = false, error = 
         <div className={styles.toggleRow} role="group" aria-label="BEV modality filter">
           {[
             { id: "both", label: "Overlay" },
-            { id: "lidar", label: "LiDAR" },
-            { id: "radar", label: "Radar" },
+            { id: "lidar", label: primaryLabel },
+            { id: "radar", label: secondaryLabel },
           ].map((opt) => (
             <button
               key={opt.id}

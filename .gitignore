@@ -35,6 +35,7 @@ frontend/.vite/
 # Internal prompt drafts & third-party reference UI clone (local-only, never pushed)
 docs_prompts/
 reference/
+kaggle_upload/
 
 # OS / IDE clutter
 .DS_Store

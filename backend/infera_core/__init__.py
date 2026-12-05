@@ -1,4 +1,4 @@
-"""Shared INFERA multimodal inference, sensor health, preprocessing, and provenance package."""
+"""Shared INFERA multimodal inference, sensor health, domain registry, and provenance package."""
 
 from infera_core.constants import (
     CALIBRATION_VERSION,
@@ -17,6 +17,13 @@ from infera_core.constants import (
     SYNC_GRADES,
     TAGLINE,
     canonical_sensor_name,
+)
+from infera_core.domains import (
+    CMHT_DOMAIN_PACK,
+    DomainPack,
+    DomainPackRegistry,
+    build_domain_pack_from_dict,
+    get_default_domain_registry,
 )
 from infera_core.enums import (
     AuditAction,
@@ -37,6 +44,16 @@ from infera_core.health import (
     SensorRecoveryStateMachine,
     apply_sensor_corruption,
     compute_sensor_health_and_quality,
+)
+from infera_core.modalities import (
+    Image2DHandler,
+    ModalityHandler,
+    ModalityHandlerRegistry,
+    ModalitySpec,
+    PointCloud4DHandler,
+    Timeseries1DHandler,
+    VectorTelemetryHandler,
+    get_default_modality_registry,
 )
 from infera_core.models import (
     InferaEnsembleWrapper,
@@ -74,6 +91,19 @@ __all__ = [
     "SYNC_GRADES",
     "TAGLINE",
     "canonical_sensor_name",
+    "CMHT_DOMAIN_PACK",
+    "DomainPack",
+    "DomainPackRegistry",
+    "build_domain_pack_from_dict",
+    "get_default_domain_registry",
+    "Image2DHandler",
+    "ModalityHandler",
+    "ModalityHandlerRegistry",
+    "ModalitySpec",
+    "PointCloud4DHandler",
+    "Timeseries1DHandler",
+    "VectorTelemetryHandler",
+    "get_default_modality_registry",
     "SensorRecoveryStateMachine",
     "apply_sensor_corruption",
     "compute_sensor_health_and_quality",

@@ -6,12 +6,14 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 import json
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
 import torch
 import torch.nn as nn
 
 from app.providers.base import ResolvedArtifact
+from infera_core.domains.pack import DomainPack
+from infera_core.domains.registry import DomainPackRegistry, get_default_domain_registry
 from infera_core.models import load_infera_model_from_dir
 
 
@@ -37,13 +39,20 @@ class LoadedModelBundle:
     loaded_at_utc: str
     model_ref: str
     calibration_ref: str
+    domain_id: str
+    domain_pack: DomainPack
 
 
 class ModelLoader:
     """Load an exported artifact directory into an immutable LoadedModelBundle."""
 
-    def __init__(self, device: torch.device | None = None):
+    def __init__(
+        self,
+        device: torch.device | None = None,
+        domain_registry: Optional[DomainPackRegistry] = None,
+    ):
         self.device = device or torch.device("cuda" if torch.cuda.is_available() else "cpu")
+        self.domain_registry = domain_registry or get_default_domain_registry()
 
     def load(self, resolved: ResolvedArtifact) -> LoadedModelBundle:
         root = Path(resolved.path)
@@ -60,6 +69,7 @@ class ModelLoader:
             metrics_summary = json.loads((root / "metrics_summary.json").read_text(encoding="utf-8"))
             artifact_manifest = json.loads((root / "artifact_manifest.json").read_text(encoding="utf-8"))
             model_card = (root / "model_card.md").read_text(encoding="utf-8")
+            domain_pack = self.domain_registry.resolve_from_contract(model_contract, sensor_schema=sensor_schema)
         except Exception as exc:
             raise ModelLoadError(f"Failed loading model bundle from {root}: {exc}") from exc
 
@@ -82,4 +92,6 @@ class ModelLoader:
             loaded_at_utc=datetime.now(timezone.utc).isoformat(),
             model_ref=ref_str,
             calibration_ref=f"{cal_ver}:T={calibration.get('temperature')}",
+            domain_id=domain_pack.domain_id,
+            domain_pack=domain_pack,
         )

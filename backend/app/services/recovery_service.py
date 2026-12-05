@@ -12,23 +12,14 @@ from app.services.inference_service import ModelNotReadyError, execute_model_pas
 from app.services.model_manager import ModelManager
 from app.services.replay_service import ReplayNotFoundError, ReplayService
 from app.services.sensor_health_service import SensorHealthService
-from infera_core.constants import SENSOR_ORDER, canonical_sensor_name
+from infera_core.domains.registry import DomainPackRegistry, get_default_domain_registry
 from infera_core.health import SensorRecoveryStateMachine
+from infera_core.modalities.handlers import ModalityHandlerRegistry, get_default_modality_registry
 from infera_core.provenance import classify_telemetry_status
 
 
 class InvalidRecoveryRequestError(ValueError):
     """Raised when recovery simulation parameters are invalid."""
-
-
-_DEFAULT_DEGRADATION: Dict[str, Dict[str, Any]] = {
-    "rgb": {"type": "blur", "severity": 3},
-    "thermal": {"type": "contrast_loss", "severity": 3},
-    "lidar": {"type": "point_dropout", "severity": 3},
-    "radar_cmht": {"type": "point_dropout", "severity": 3},
-    "imu": {"type": "noise", "severity": 3},
-    "gps": {"type": "jitter", "severity": 3},
-}
 
 
 class RecoveryService:
@@ -46,16 +37,20 @@ class RecoveryService:
         sensor_health_service: SensorHealthService,
         max_recovery_steps: int = 30,
         run_store: Optional[RunStore] = None,
+        domain_registry: Optional[DomainPackRegistry] = None,
+        modality_registry: Optional[ModalityHandlerRegistry] = None,
     ):
         self.model_manager = model_manager
         self.replay = replay_service
         self.sensor_health = sensor_health_service
         self.max_recovery_steps = max(3, int(max_recovery_steps))
         self.run_store = run_store
+        self.domain_registry = domain_registry or get_default_domain_registry()
+        self.modality_registry = modality_registry or get_default_modality_registry()
 
     def simulate(
         self,
-        faulty_sensor: str = "rgb",
+        faulty_sensor: Optional[str] = None,
         fault_mode: str = "MISSING",
         clip_drive_id: Optional[str] = None,
         outage_start: int = 1,
@@ -70,10 +65,13 @@ class RecoveryService:
                 "No verified model bundle is currently active (model runtime is in degraded_unloaded standby)."
             )
 
-        canon_sensor = canonical_sensor_name(faulty_sensor)
-        if canon_sensor not in SENSOR_ORDER:
+        pack = bundle.domain_pack
+        sensor_order = pack.sensor_order
+        raw_sensor = faulty_sensor or (sensor_order[0] if sensor_order else "rgb")
+        canon_sensor = pack.canonical_sensor_name(raw_sensor)
+        if canon_sensor not in sensor_order:
             raise InvalidRecoveryRequestError(
-                f"Unsupported faulty_sensor '{faulty_sensor}'; expected one of {SENSOR_ORDER}."
+                f"Unsupported faulty_sensor '{faulty_sensor}'; expected one of {list(sensor_order)}."
             )
 
         mode_upper = str(fault_mode or "MISSING").strip().upper()
@@ -101,12 +99,14 @@ class RecoveryService:
         if mode_upper == "DEGRADED" and (e_idx - s_idx) < n_deg_cfg:
             sim_health_cfg["degraded_enter_windows_N"] = 1
 
-        state_machine = SensorRecoveryStateMachine(sim_health_cfg)
+        state_machine = SensorRecoveryStateMachine(sim_health_cfg, sensor_order=sensor_order)
         deg_enter_q = float(sim_health_cfg.get("degraded_enter_quality", 0.45))
+        default_deg_spec = pack.default_degradation.get(canon_sensor) or {"type": "noise", "severity": 3}
 
         steps_out: List[Dict[str, Any]] = []
         history_snapshots: List[Dict[str, Any]] = []
         pending_reconstructions: Dict[str, Dict[str, Any]] = {}
+        pending_latents: Dict[str, Any] = {}
         cal_residuals: Dict[str, Dict[str, Any]] = {}
         reval_agreements: List[float] = []
         reval_maes: List[float] = []
@@ -126,7 +126,7 @@ class RecoveryService:
                 if mode_upper == "MISSING":
                     forced_unavail = {canon_sensor: True}
                 else:
-                    corr_spec = {canon_sensor: _DEFAULT_DEGRADATION[canon_sensor]}
+                    corr_spec = {canon_sensor: default_deg_spec}
 
             tensors, instant_health, _ = self.sensor_health.assess_sample(
                 sample_id=sid,
@@ -136,6 +136,7 @@ class RecoveryService:
                 session_key=f"recovery:{drive_id}",
                 seed=seed + idx,
                 update_prev=False,
+                domain_pack=pack,
             )
 
             if in_outage and mode_upper == "DEGRADED" and instant_health[canon_sensor]["available"]:
@@ -154,13 +155,17 @@ class RecoveryService:
                 history_snapshots=history_snapshots[-12:],
                 calibration_residuals=cal_residuals,
                 pending_reconstructions=pending_reconstructions,
+                pending_latents=pending_latents,
                 timestamp=float(s_meta.get("timestamp", 0.0)),
+                modality_registry=self.modality_registry,
             )
 
-            # Persist outage reconstructions while sensor is faulted; revalidate & recalibrate when it returns
             step_rec = (exec_out.get("reconstruction") or {}).get("reconstructed_modalities", {}).get(canon_sensor)
             if in_outage and step_rec and step_rec.get("reconstructable"):
                 pending_reconstructions[canon_sensor] = step_rec
+                lat_pred = (exec_out.get("_latent_preds") or {}).get(canon_sensor)
+                if lat_pred is not None:
+                    pending_latents[canon_sensor] = lat_pred
 
             step_rev = (exec_out.get("revalidation") or {}).get("sensors", {}).get(canon_sensor)
             if step_rev is not None:
@@ -173,6 +178,7 @@ class RecoveryService:
                 }
                 if sm_health[canon_sensor]["state"] == "HEALTHY":
                     pending_reconstructions.pop(canon_sensor, None)
+                    pending_latents.pop(canon_sensor, None)
 
             history_snapshots.append(
                 {
@@ -206,7 +212,7 @@ class RecoveryService:
                     "telemetry_status": classify_telemetry_status(sm_health[s]),
                     "information_state": exec_out["sensor_status"][s].get("information_state", "OBSERVED"),
                 }
-                for s in SENSOR_ORDER
+                for s in sensor_order
             }
             steps_out.append(
                 {
@@ -240,6 +246,7 @@ class RecoveryService:
         total_latency_ms = round((time.perf_counter() - t_start) * 1000.0, 3)
         sim_payload: Dict[str, Any] = {
             "sim_id": f"sim_{uuid.uuid4().hex[:12]}",
+            "domain_id": pack.domain_id,
             "clip_drive_id": drive_id,
             "faulty_sensor": canon_sensor,
             "fault_mode": mode_upper,
@@ -254,7 +261,7 @@ class RecoveryService:
             "revalidation_summary": reval_summary,
             "steps": steps_out,
         }
-        sim_payload["situation_summary"] = build_recovery_situation_summary(sim_payload)
+        sim_payload["situation_summary"] = build_recovery_situation_summary(sim_payload, domain_pack=pack)
 
         if persist and self.run_store is not None:
             self.run_store.save_recovery_simulation(sim_payload)
@@ -282,5 +289,7 @@ class RecoveryService:
                 },
             )
             if "situation_summary" not in sim:
-                sim["situation_summary"] = build_recovery_situation_summary(sim)
+                did = sim.get("domain_id")
+                pack = self.domain_registry.get(did) if did and self.domain_registry.has(did) else None
+                sim["situation_summary"] = build_recovery_situation_summary(sim, domain_pack=pack)
         return sim

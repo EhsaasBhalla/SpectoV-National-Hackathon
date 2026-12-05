@@ -21,7 +21,6 @@ from infera_core.enums import (
     DecisionType,
     InferenceMode,
     ProvenanceStatus,
-    SensorName,
     SupportTier,
     UncertaintyBand,
     UserRole,
@@ -44,6 +43,7 @@ class InferenceRunRecord(Base, UUIDPrimaryKeyMixin, TimestampMixin, SoftDeleteMi
     )
 
     run_id: Mapped[str] = mapped_column(String(64), unique=True, index=True, nullable=False)
+    domain_id: Mapped[str] = mapped_column(String(64), index=True, nullable=False, default="cmht")
     drive_id: Mapped[str] = mapped_column(String(128), index=True, nullable=False)
     sample_id: Mapped[str] = mapped_column(String(160), index=True, nullable=False)
     sample_timestamp: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
@@ -82,7 +82,7 @@ class ProvenanceRecord(Base, UUIDPrimaryKeyMixin, TimestampMixin, SerializableMi
         nullable=False,
     )
     field_name: Mapped[str] = mapped_column(String(64), index=True, nullable=False)
-    count_bucket: Mapped[str] = mapped_column(String(24), nullable=False)
+    count_bucket: Mapped[str] = mapped_column(String(64), nullable=False)
     presence_prob: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     bucket_probs_json: Mapped[Dict[str, Any]] = mapped_column(JSON, nullable=False)
     provenance_status: Mapped[ProvenanceStatus] = mapped_column(_portable_enum(ProvenanceStatus), nullable=False)
@@ -101,8 +101,9 @@ class RecoverySimulationRecord(Base, UUIDPrimaryKeyMixin, TimestampMixin, Latenc
     )
 
     sim_id: Mapped[str] = mapped_column(String(64), unique=True, index=True, nullable=False)
+    domain_id: Mapped[str] = mapped_column(String(64), index=True, nullable=False, default="cmht")
     clip_drive_id: Mapped[str] = mapped_column(String(128), index=True, nullable=False)
-    faulty_sensor: Mapped[SensorName] = mapped_column(_portable_enum(SensorName), nullable=False)
+    faulty_sensor: Mapped[str] = mapped_column(String(64), nullable=False)
     fault_mode: Mapped[str] = mapped_column(String(32), nullable=False)
     outage_start: Mapped[int] = mapped_column(Integer, nullable=False)
     outage_end: Mapped[int] = mapped_column(Integer, nullable=False)

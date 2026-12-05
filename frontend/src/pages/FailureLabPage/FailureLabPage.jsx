@@ -18,35 +18,11 @@ import { ReconstructionEvidencePanel } from "../../components/ReconstructionEvid
 import { SensorConstellation } from "../../components/SensorConstellation/SensorConstellation.jsx";
 import { SituationSummaryCard } from "../../components/SituationSummaryCard/SituationSummaryCard.jsx";
 import { useInfera } from "../../state/InferaContext.jsx";
-import {
-  SENSOR_IDS,
-  SENSOR_LABELS,
-  SENSOR_SHORT_LABELS,
-  normalizeSensorState,
-  sensorCssVar,
-} from "../../utils/sensorState.js";
+import { normalizeSensorState } from "../../utils/sensorState.js";
 import styles from "./FailureLabPage.module.css";
 
-const QUICK_MASK_LABELS = {
-  all_six: "All 6 On",
-  core_three_only: "Core-3 Only",
-  drop_rgb: "Drop RGB",
-  drop_lidar: "Drop LiDAR",
-  thermal_radar_only: "Thermal + Radar",
-  zero_evidence_abstain: "Zero-Evidence (All Off)",
-};
-
-const DEFAULT_QUICK_MASKS = {
-  all_six: Object.fromEntries(SENSOR_IDS.map((s) => [s, true])),
-  core_three_only: Object.fromEntries(SENSOR_IDS.map((s) => [s, ["rgb", "thermal", "lidar"].includes(s)])),
-  drop_rgb: Object.fromEntries(SENSOR_IDS.map((s) => [s, s !== "rgb"])),
-  drop_lidar: Object.fromEntries(SENSOR_IDS.map((s) => [s, s !== "lidar"])),
-  thermal_radar_only: Object.fromEntries(SENSOR_IDS.map((s) => [s, ["thermal", "radar_cmht"].includes(s)])),
-  zero_evidence_abstain: Object.fromEntries(SENSOR_IDS.map((s) => [s, false])),
-};
-
-function _initialCorruptions() {
-  return Object.fromEntries(SENSOR_IDS.map((s) => [s, { type: "none", severity: 2 }]));
+function _initialCorruptions(sensorIds) {
+  return Object.fromEntries(sensorIds.map((s) => [s, { type: "none", severity: 2 }]));
 }
 
 function _formatDelta(val, digits = 3) {
@@ -60,6 +36,7 @@ export function FailureLabPage() {
   const {
     health,
     presets,
+    domainConfig,
     drives,
     samples,
     selectedDriveId,
@@ -74,20 +51,32 @@ export function FailureLabPage() {
     executeInference,
   } = useInfera();
 
+  const sensorIds = domainConfig.sensorOrder;
   const [disabledSensors, setDisabledSensors] = useState([]);
-  const [corruptions, setCorruptions] = useState(_initialCorruptions);
+  const [corruptions, setCorruptions] = useState(() => _initialCorruptions(sensorIds));
   const [mode, setMode] = useState("accuracy_first");
   const [seed, setSeed] = useState(42);
   const [comparisonRun, setComparisonRun] = useState(() =>
     latestInference?.baseline && latestInference?.sample_id === selectedSampleId ? latestInference : null,
   );
   const [isDirty, setIsDirty] = useState(false);
-  const [thumbFailed, setThumbFailed] = useState({ rgb: false, thermal: false });
+  const [thumbFailed, setThumbFailed] = useState({});
   const prevSampleIdRef = useRef(selectedSampleId);
 
   useEffect(() => {
-    setThumbFailed({ rgb: false, thermal: false });
+    setThumbFailed({});
   }, [selectedSampleId, corruptions, seed]);
+
+  useEffect(() => {
+    setDisabledSensors((prev) => prev.filter((sid) => sensorIds.includes(sid)));
+    setCorruptions((prev) => {
+      const next = _initialCorruptions(sensorIds);
+      for (const sid of sensorIds) {
+        if (prev[sid]) next[sid] = prev[sid];
+      }
+      return next;
+    });
+  }, [domainConfig.domainId, sensorIds]);
 
   useEffect(() => {
     if (prevSampleIdRef.current !== selectedSampleId) {
@@ -100,10 +89,11 @@ export function FailureLabPage() {
   const corruptionCatalog = presets?.corruption_presets || {};
   const hasPresets = Object.keys(corruptionCatalog).length > 0;
   const severities = presets?.severity_levels || [1, 2, 3];
-  const quickMasks = presets?.quick_masks || DEFAULT_QUICK_MASKS;
+  const quickMasks = domainConfig.quickMasks;
+  const quickMaskLabels = domainConfig.quickMaskLabels;
 
   const activeCorruptionPayload = {};
-  for (const sid of SENSOR_IDS) {
+  for (const sid of sensorIds) {
     const spec = corruptions[sid];
     if (!disabledSensors.includes(sid) && spec?.type && spec.type !== "none") {
       activeCorruptionPayload[sid] = { type: spec.type, severity: Number(spec.severity || 2) };
@@ -122,7 +112,7 @@ export function FailureLabPage() {
   };
 
   const applyQuickMask = (maskObj) => {
-    const nextOff = SENSOR_IDS.filter((sid) => !maskObj?.[sid]);
+    const nextOff = sensorIds.filter((sid) => !maskObj?.[sid]);
     setDisabledSensors(nextOff);
     markModified();
   };
@@ -130,14 +120,14 @@ export function FailureLabPage() {
   const updateCorruption = (sid, patch) => {
     setCorruptions((prev) => ({
       ...prev,
-      [sid]: { ...prev[sid], ...patch },
+      [sid]: { ...(prev[sid] || { type: "none", severity: 2 }), ...patch },
     }));
     markModified();
   };
 
   const resetAllFaults = () => {
     setDisabledSensors([]);
-    setCorruptions(_initialCorruptions());
+    setCorruptions(_initialCorruptions(sensorIds));
     setComparisonRun(null);
     setIsDirty(false);
   };
@@ -146,7 +136,7 @@ export function FailureLabPage() {
     if (!selectedSampleId || inferring || !health?.model_ready) return;
     const reqMask =
       overrideReq ||
-      Object.fromEntries(SENSOR_IDS.map((sid) => [sid, !disabledSensors.includes(sid)]));
+      Object.fromEntries(sensorIds.map((sid) => [sid, !disabledSensors.includes(sid)]));
     const corrSpec = overrideCorr !== null ? overrideCorr : activeCorruptionPayload;
     const compare = overrideReq
       ? Object.values(reqMask).some((v) => !v) || Object.keys(corrSpec).length > 0
@@ -165,29 +155,42 @@ export function FailureLabPage() {
   };
 
   const applyIncidentScenario = (scenarioId) => {
-    if (scenarioId === "rain_blur") {
-      const nextCorr = { ..._initialCorruptions(), rgb: { type: "blur", severity: 3 } };
-      setDisabledSensors([]);
-      setCorruptions(nextCorr);
-      void runCounterfactual(
-        Object.fromEntries(SENSOR_IDS.map((s) => [s, true])),
-        { rgb: { type: "blur", severity: 3 } },
-      );
-    } else if (scenarioId === "lidar_drop") {
-      setDisabledSensors(["lidar"]);
-      setCorruptions(_initialCorruptions());
-      void runCounterfactual(
-        Object.fromEntries(SENSOR_IDS.map((s) => [s, s !== "lidar"])),
-        {},
-      );
-    } else if (scenarioId === "blackout_abstain") {
-      setDisabledSensors([...SENSOR_IDS]);
-      setCorruptions(_initialCorruptions());
-      void runCounterfactual(Object.fromEntries(SENSOR_IDS.map((s) => [s, false])), {});
+    if (domainConfig.isDefaultCmht) {
+      if (scenarioId === "rain_blur") {
+        const nextCorr = { ..._initialCorruptions(sensorIds), rgb: { type: "blur", severity: 3 } };
+        setDisabledSensors([]);
+        setCorruptions(nextCorr);
+        void runCounterfactual(
+          Object.fromEntries(sensorIds.map((s) => [s, true])),
+          { rgb: { type: "blur", severity: 3 } },
+        );
+      } else if (scenarioId === "lidar_drop") {
+        setDisabledSensors(["lidar"]);
+        setCorruptions(_initialCorruptions(sensorIds));
+        void runCounterfactual(
+          Object.fromEntries(sensorIds.map((s) => [s, s !== "lidar"])),
+          {},
+        );
+      } else if (scenarioId === "blackout_abstain") {
+        setDisabledSensors([...sensorIds]);
+        setCorruptions(_initialCorruptions(sensorIds));
+        void runCounterfactual(Object.fromEntries(sensorIds.map((s) => [s, false])), {});
+      }
+      return;
     }
+
+    const matched = (domainConfig.failureLabScenarios || []).find((sc) => sc.id === scenarioId);
+    if (!matched) return;
+    const avMask = matched.availability_mask || Object.fromEntries(sensorIds.map((s) => [s, true]));
+    const nextOff = sensorIds.filter((s) => avMask[s] === false);
+    const corrMap = matched.corruption_preset || {};
+    const nextCorr = { ..._initialCorruptions(sensorIds), ...corrMap };
+    setDisabledSensors(nextOff);
+    setCorruptions(nextCorr);
+    void runCounterfactual(avMask, corrMap);
   };
 
-  const constellationSensors = SENSOR_IDS.map((sid) => {
+  const constellationSensors = sensorIds.map((sid) => {
     const isOff = disabledSensors.includes(sid);
     const hasCorr = Boolean(activeCorruptionPayload[sid]);
     const state = isOff ? "missing" : hasCorr ? "degraded" : "healthy";
@@ -198,7 +201,9 @@ export function FailureLabPage() {
         : "Requested on";
     return {
       id: sid,
-      label: SENSOR_SHORT_LABELS[sid],
+      label: domainConfig.getSensorShortLabel(sid),
+      viewer_type: domainConfig.sensorViewers[sid],
+      color: domainConfig.getSensorColor(sid),
       state,
       statusLabel,
     };
@@ -214,9 +219,11 @@ export function FailureLabPage() {
       ? Number(comparisonRun.uncertainty_score ?? 0) - Number(baselineSnap.uncertainty_score ?? 0)
       : null;
 
-  const rgbCorr = activeCorruptionPayload.rgb;
-  const thermalCorr = activeCorruptionPayload.thermal;
-  const classNames = comparisonRun?.class_names || Object.keys(comparisonRun?.scene_state || {});
+  const imageCorruptions = domainConfig.sensors
+    .filter((s) => s.viewer_type === "image_2d" && activeCorruptionPayload[s.sensor_id])
+    .map((s) => ({ spec: s, corr: activeCorruptionPayload[s.sensor_id] }));
+  const classNames = comparisonRun?.class_names || domainConfig.classNames || Object.keys(comparisonRun?.scene_state || {});
+  const countBuckets = comparisonRun?.count_buckets || domainConfig.countBuckets;
 
   return (
     <div className={`${styles.root} sf-animate-enter`}>
@@ -268,30 +275,46 @@ export function FailureLabPage() {
       <section className={styles.incidentStrip} aria-label="1-Click edge fault scenarios">
         <span className="sf-data-label">1-Click Incident Demos</span>
         <div className={styles.chipRow}>
-          <button
-            type="button"
-            className="sf-btn-ghost"
-            disabled={!selectedSampleId || inferring || !health?.model_ready}
-            onClick={() => applyIncidentScenario("rain_blur")}
-          >
-            Rain Glare (RGB Blur Sev-3)
-          </button>
-          <button
-            type="button"
-            className="sf-btn-ghost"
-            disabled={!selectedSampleId || inferring || !health?.model_ready}
-            onClick={() => applyIncidentScenario("lidar_drop")}
-          >
-            LiDAR Hardware Drop
-          </button>
-          <button
-            type="button"
-            className="sf-btn-ghost"
-            disabled={!selectedSampleId || inferring || !health?.model_ready}
-            onClick={() => applyIncidentScenario("blackout_abstain")}
-          >
-            Total Blackout → Fail-Safe ABSTAIN
-          </button>
+          {domainConfig.isDefaultCmht ? (
+            <>
+              <button
+                type="button"
+                className="sf-btn-ghost"
+                disabled={!selectedSampleId || inferring || !health?.model_ready}
+                onClick={() => applyIncidentScenario("rain_blur")}
+              >
+                Rain Glare (RGB Blur Sev-3)
+              </button>
+              <button
+                type="button"
+                className="sf-btn-ghost"
+                disabled={!selectedSampleId || inferring || !health?.model_ready}
+                onClick={() => applyIncidentScenario("lidar_drop")}
+              >
+                LiDAR Hardware Drop
+              </button>
+              <button
+                type="button"
+                className="sf-btn-ghost"
+                disabled={!selectedSampleId || inferring || !health?.model_ready}
+                onClick={() => applyIncidentScenario("blackout_abstain")}
+              >
+                Total Blackout → Fail-Safe ABSTAIN
+              </button>
+            </>
+          ) : (
+            (domainConfig.failureLabScenarios || []).map((sc) => (
+              <button
+                key={sc.id}
+                type="button"
+                className="sf-btn-ghost"
+                disabled={!selectedSampleId || inferring || !health?.model_ready}
+                onClick={() => applyIncidentScenario(sc.id)}
+              >
+                {sc.label}
+              </button>
+            ))
+          )}
         </div>
       </section>
 
@@ -348,7 +371,7 @@ export function FailureLabPage() {
             offSensors={disabledSensors}
             onNodeClick={(sid) => toggleSensor(sid)}
             interactiveLabel={(sid, off) =>
-              `${off ? "Restore" : "Disable"} ${SENSOR_LABELS[sid] || sid} in requested mask`
+              `${off ? "Restore" : "Disable"} ${domainConfig.getSensorLabel(sid)} in requested mask`
             }
             legendNote="Map controls requested availability and previewed corruptions"
           />
@@ -364,13 +387,13 @@ export function FailureLabPage() {
             </div>
           </div>
 
-          <IntegrityMeter armed={SENSOR_IDS.length - disabledSensors.length} total={SENSOR_IDS.length} />
+          <IntegrityMeter armed={sensorIds.length - disabledSensors.length} total={sensorIds.length} />
 
           <div className={styles.maskBlock}>
             <span className="sf-data-label">Quick Mask Scenarios</span>
             <div className={styles.chipRow}>
               {Object.entries(quickMasks).map(([key, mask]) => {
-                const maskDisabled = SENSOR_IDS.filter((s) => !mask?.[s]);
+                const maskDisabled = sensorIds.filter((s) => !mask?.[s]);
                 const isSelected =
                   maskDisabled.length === disabledSensors.length &&
                   maskDisabled.every((s) => disabledSensors.includes(s));
@@ -382,60 +405,50 @@ export function FailureLabPage() {
                     aria-pressed={isSelected}
                     onClick={() => applyQuickMask(mask)}
                   >
-                    {QUICK_MASK_LABELS[key] || key}
+                    {quickMaskLabels[key] || key}
                   </button>
                 );
               })}
             </div>
           </div>
 
-          {(rgbCorr || thermalCorr) && selectedSampleId ? (
+          {imageCorruptions.length > 0 && selectedSampleId ? (
             <div className={styles.previewStrip}>
               <span className="sf-data-label">Live Shard Corruption Preview</span>
               <div className={styles.previewThumbs}>
-                {rgbCorr && !thumbFailed.rgb ? (
-                  <figure className={styles.thumbBox}>
-                    <figcaption>
-                      RGB ({rgbCorr.type} Sev-{rgbCorr.severity})
-                    </figcaption>
-                    <img
-                      src={getSamplePreviewUrl(selectedSampleId, "rgb", {
-                        corruptionType: rgbCorr.type,
-                        severity: rgbCorr.severity,
-                        seed,
-                      })}
-                      alt={`RGB ${rgbCorr.type} corruption preview`}
-                      onError={() => setThumbFailed((p) => ({ ...p, rgb: true }))}
-                    />
-                  </figure>
-                ) : null}
-                {thermalCorr && !thumbFailed.thermal ? (
-                  <figure className={styles.thumbBox}>
-                    <figcaption>
-                      Thermal ({thermalCorr.type} Sev-{thermalCorr.severity})
-                    </figcaption>
-                    <img
-                      src={getSamplePreviewUrl(selectedSampleId, "thermal", {
-                        corruptionType: thermalCorr.type,
-                        severity: thermalCorr.severity,
-                        seed,
-                      })}
-                      alt={`Thermal ${thermalCorr.type} corruption preview`}
-                      onError={() => setThumbFailed((p) => ({ ...p, thermal: true }))}
-                    />
-                  </figure>
-                ) : null}
+                {imageCorruptions.map(({ spec, corr }) =>
+                  thumbFailed[spec.sensor_id] ? null : (
+                    <figure key={`prev-${spec.sensor_id}`} className={styles.thumbBox}>
+                      <figcaption>
+                        {spec.short_label} ({corr.type} Sev-{corr.severity})
+                      </figcaption>
+                      <img
+                        src={getSamplePreviewUrl(selectedSampleId, spec.sensor_id, {
+                          corruptionType: corr.type,
+                          severity: corr.severity,
+                          seed,
+                        })}
+                        alt={`${spec.short_label} ${corr.type} corruption preview`}
+                        onError={() => setThumbFailed((p) => ({ ...p, [spec.sensor_id]: true }))}
+                      />
+                    </figure>
+                  ),
+                )}
               </div>
             </div>
           ) : null}
         </article>
       </section>
 
-      {/* 6-Sensor Switch & Seeded Corruption Rack */}
+      {/* N-Sensor Switch & Seeded Corruption Rack */}
       <article className="sf-card">
         <div className={styles.cardHead}>
           <div>
-            <h2 className={styles.cardTitle}>6-Sensor Mask &amp; Seeded Corruption Controls</h2>
+            <h2 className={styles.cardTitle}>
+              {domainConfig.isDefaultCmht
+                ? "6-Sensor Mask & Seeded Corruption Controls"
+                : `${sensorIds.length}-Sensor Mask & Seeded Corruption Controls`}
+            </h2>
             <p className={styles.cardNote}>
               {hasPresets
                 ? "Select an incident preset or toggle individual stream masks and corruption severities"
@@ -444,12 +457,17 @@ export function FailureLabPage() {
           </div>
           <span className={styles.rackIconLabel}>
             <Sliders size={14} aria-hidden="true" />
-            <span>Requested Mask: {SENSOR_IDS.map((s) => `${SENSOR_SHORT_LABELS[s]}:${disabledSensors.includes(s) ? "OFF" : "ON"}`).join(" · ")}</span>
+            <span>
+              Requested Mask:{" "}
+              {sensorIds
+                .map((s) => `${domainConfig.getSensorShortLabel(s)}:${disabledSensors.includes(s) ? "OFF" : "ON"}`)
+                .join(" · ")}
+            </span>
           </span>
         </div>
 
         <div className={styles.sensorRack}>
-          {SENSOR_IDS.map((sid) => {
+          {sensorIds.map((sid) => {
             const isOff = disabledSensors.includes(sid);
             const st = liveSensorMap[sid];
             const liveState = st?.state || "UNKNOWN";
@@ -461,18 +479,18 @@ export function FailureLabPage() {
                 key={sid}
                 className={styles.rackCard}
                 data-disabled={isOff ? "true" : "false"}
-                style={{ "--sensor-c": sensorCssVar(sid) }}
+                style={{ "--sensor-c": domainConfig.getSensorColor(sid) }}
               >
                 <div className={styles.rackTop}>
                   <div className={styles.rackNameGroup}>
                     <span className={styles.dot} aria-hidden="true" />
-                    <span className={styles.rackName}>{SENSOR_LABELS[sid]}</span>
+                    <span className={styles.rackName}>{domainConfig.getSensorLabel(sid)}</span>
                   </div>
                   <button
                     type="button"
                     role="switch"
                     aria-checked={!isOff}
-                    aria-label={`${isOff ? "Restore" : "Disable"} ${SENSOR_LABELS[sid]} for counterfactual replay`}
+                    aria-label={`${isOff ? "Restore" : "Disable"} ${domainConfig.getSensorLabel(sid)} for counterfactual replay`}
                     className={styles.switchBtn}
                     onClick={() => toggleSensor(sid)}
                   >
@@ -686,7 +704,7 @@ export function FailureLabPage() {
                       </div>
 
                       <div className={styles.miniBuckets}>
-                        {["0", "1", "2+"].map((b) => {
+                        {countBuckets.map((b) => {
                           const mp = Math.round(Math.max(0, Math.min(1, Number(modCls.bucket_probs?.[b] ?? 0))) * 100);
                           const bp = baseCls
                             ? Math.round(Math.max(0, Math.min(1, Number(baseCls.bucket_probs?.[b] ?? 0))) * 100)

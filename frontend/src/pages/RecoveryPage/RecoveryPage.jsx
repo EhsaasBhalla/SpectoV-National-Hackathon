@@ -11,13 +11,7 @@ import {
 
 import { EvidenceBadge } from "../../components/EvidenceBadge/EvidenceBadge.jsx";
 import { useInfera } from "../../state/InferaContext.jsx";
-import {
-  SENSOR_IDS,
-  SENSOR_LABELS,
-  SENSOR_SHORT_LABELS,
-  normalizeSensorState,
-  sensorCssVar,
-} from "../../utils/sensorState.js";
+import { normalizeSensorState } from "../../utils/sensorState.js";
 import styles from "./RecoveryPage.module.css";
 
 function _buildPolyline(steps, extractor, width = 560, height = 160, pad = 22) {
@@ -38,6 +32,8 @@ function _buildPolyline(steps, extractor, width = 560, height = 160, pad = 22) {
 export function RecoveryPage() {
   const {
     health,
+    datasets,
+    domainConfig,
     drives,
     latestRecovery,
     simulatingRecovery,
@@ -46,16 +42,24 @@ export function RecoveryPage() {
     runRecoverySimulation,
   } = useInfera();
 
+  const sensorIds = domainConfig.sensorOrder;
   const recoveryDrives = drives.filter((d) => d.has_recovery_clip);
   const selectableDrives = recoveryDrives.length > 0 ? recoveryDrives : drives;
   const budgetMaxSteps = Number(health?.budget?.max_recovery_steps || 10);
+  const configuredK = latestRecovery?.recovery_valid_samples_K ?? datasets?.health_thresholds?.recovery_valid_samples_K ?? 5;
 
   const [clipDriveId, setClipDriveId] = useState("");
-  const [faultySensor, setFaultySensor] = useState("rgb");
+  const [faultySensor, setFaultySensor] = useState(() => sensorIds[0] || "rgb");
   const [faultMode, setFaultMode] = useState("MISSING");
   const [outageStart, setOutageStart] = useState(1);
   const [outageEnd, setOutageEnd] = useState(3);
   const [maxSteps, setMaxSteps] = useState(() => Math.min(10, budgetMaxSteps));
+
+  useEffect(() => {
+    if (sensorIds.length > 0 && !sensorIds.includes(faultySensor)) {
+      setFaultySensor(sensorIds[0]);
+    }
+  }, [sensorIds, faultySensor]);
 
   const [activeStepIdx, setActiveStepIdx] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -172,30 +176,53 @@ export function RecoveryPage() {
       <section className={styles.scenarioBar} aria-label="Named sensor recovery scenarios">
         <span className="sf-data-label">Quick Fault Recovery Scenarios</span>
         <div className={styles.scenarioChips}>
-          <button
-            type="button"
-            className="sf-btn-ghost"
-            disabled={simulatingRecovery || !health?.model_ready}
-            onClick={() => applyRecoveryScenario("rgb", "MISSING", 1, 3)}
-          >
-            Tunnel RGB Blackout [1,3)
-          </button>
-          <button
-            type="button"
-            className="sf-btn-ghost"
-            disabled={simulatingRecovery || !health?.model_ready}
-            onClick={() => applyRecoveryScenario("lidar", "DEGRADED", 2, 4)}
-          >
-            LiDAR Rain Degraded [2,4)
-          </button>
-          <button
-            type="button"
-            className="sf-btn-ghost"
-            disabled={simulatingRecovery || !health?.model_ready}
-            onClick={() => applyRecoveryScenario("thermal", "MISSING", 1, 4)}
-          >
-            Thermal Brownout [1,4)
-          </button>
+          {domainConfig.isDefaultCmht ? (
+            <>
+              <button
+                type="button"
+                className="sf-btn-ghost"
+                disabled={simulatingRecovery || !health?.model_ready}
+                onClick={() => applyRecoveryScenario("rgb", "MISSING", 1, 3)}
+              >
+                Tunnel RGB Blackout [1,3)
+              </button>
+              <button
+                type="button"
+                className="sf-btn-ghost"
+                disabled={simulatingRecovery || !health?.model_ready}
+                onClick={() => applyRecoveryScenario("lidar", "DEGRADED", 2, 4)}
+              >
+                LiDAR Rain Degraded [2,4)
+              </button>
+              <button
+                type="button"
+                className="sf-btn-ghost"
+                disabled={simulatingRecovery || !health?.model_ready}
+                onClick={() => applyRecoveryScenario("thermal", "MISSING", 1, 4)}
+              >
+                Thermal Brownout [1,4)
+              </button>
+            </>
+          ) : (
+            (domainConfig.recoveryScenarios || []).map((sc) => (
+              <button
+                key={sc.id}
+                type="button"
+                className="sf-btn-ghost"
+                disabled={simulatingRecovery || !health?.model_ready}
+                onClick={() =>
+                  applyRecoveryScenario(
+                    sc.faulty_sensor,
+                    sc.fault_mode || "MISSING",
+                    sc.outage_start ?? 1,
+                    sc.outage_end ?? 3,
+                  )
+                }
+              >
+                {sc.label} [{sc.outage_start ?? 1},{sc.outage_end ?? 3})
+              </button>
+            ))
+          )}
         </div>
       </section>
 
@@ -237,9 +264,9 @@ export function RecoveryPage() {
             value={faultySensor}
             onChange={(e) => setFaultySensor(e.target.value)}
           >
-            {SENSOR_IDS.map((sid) => (
+            {sensorIds.map((sid) => (
               <option key={sid} value={sid}>
-                {SENSOR_LABELS[sid]}
+                {domainConfig.getSensorLabel(sid)}
               </option>
             ))}
           </select>
@@ -332,7 +359,7 @@ export function RecoveryPage() {
               const chain =
                 observedTransitions.length > 0
                   ? observedTransitions
-                  : ["HEALTHY", faultMode, `RECOVERING (K=${latestRecovery?.recovery_valid_samples_K ?? 4})`, "HEALTHY"];
+                  : ["HEALTHY", faultMode, `RECOVERING (K=${configuredK})`, "HEALTHY"];
               return chain.map((label, i) => {
                 const raw = label.split(" ")[0];
                 const tone =
@@ -343,7 +370,7 @@ export function RecoveryPage() {
                       : "healthy";
                 const text =
                   label === "RECOVERING"
-                    ? `RECOVERING (K=${latestRecovery?.recovery_valid_samples_K ?? 4})`
+                    ? `RECOVERING (K=${configuredK})`
                     : label;
                 return (
                   <span key={`${label}-${i}`} style={{ display: "inline-flex", alignItems: "center", gap: "0.45rem" }}>
@@ -396,7 +423,7 @@ export function RecoveryPage() {
             <div className={styles.playbackTop}>
               <div>
                 <h2 className={styles.cardTitle}>
-                  Animated State Timeline · {SENSOR_LABELS[latestRecovery.faulty_sensor] || latestRecovery.faulty_sensor}
+                  Animated State Timeline · {domainConfig.getSensorLabel(latestRecovery.faulty_sensor)}
                 </h2>
                 <p className={styles.cardNote}>
                   Drive: {latestRecovery.clip_drive_id} · Outage [{latestRecovery.outage_start},{" "}
@@ -591,11 +618,11 @@ export function RecoveryPage() {
                 </div>
 
                 <div className={styles.sensorGrid}>
-                  {SENSOR_IDS.map((sid) => {
+                  {sensorIds.map((sid) => {
                     const st = activeStep.sensor_states?.[sid] || {};
                     return (
-                      <div key={sid} className={styles.sensorMini} style={{ "--sensor-c": sensorCssVar(sid) }}>
-                        <span className={styles.sensorLabel}>{SENSOR_SHORT_LABELS[sid]}</span>
+                      <div key={sid} className={styles.sensorMini} style={{ "--sensor-c": domainConfig.getSensorColor(sid) }}>
+                        <span className={styles.sensorLabel}>{domainConfig.getSensorShortLabel(sid)}</span>
                         <span className="sf-badge" data-tone={normalizeSensorState(st.state)}>
                           {st.state || "UNKNOWN"}
                         </span>

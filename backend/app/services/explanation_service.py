@@ -1,16 +1,17 @@
-"""Grounded AI Situation Reasoning Engine producing non-hardcoded plain-English summaries."""
+"""Grounded operational reasoning engine producing factual epistemic summaries across any DomainPack."""
 
 from __future__ import annotations
 
 from typing import Any, Dict, List, Optional
 
-from infera_core.constants import CLASS_NAMES, SENSOR_DISPLAY_NAMES, SENSOR_ORDER
+from infera_core.domains.pack import DomainPack
+from infera_core.domains.registry import get_default_domain_registry
 
 
-def _format_sensor_list(sensor_ids: List[str]) -> str:
+def _format_sensor_list(sensor_ids: List[str], display_names: Dict[str, str]) -> str:
     if not sensor_ids:
         return "none"
-    names = [SENSOR_DISPLAY_NAMES.get(s, s) for s in sensor_ids]
+    names = [display_names.get(s, s) for s in sensor_ids]
     if len(names) == 1:
         return names[0]
     if len(names) == 2:
@@ -18,18 +19,22 @@ def _format_sensor_list(sensor_ids: List[str]) -> str:
     return ", ".join(names[:-1]) + f", and {names[-1]}"
 
 
-def _scene_entities_phrase(scene_state: Dict[str, Dict[str, Any]]) -> str:
+def _scene_entities_phrase(scene_state: Dict[str, Dict[str, Any]], pack: DomainPack) -> str:
+    zero_label = pack.output_buckets[0] if pack.output_buckets else "0"
     active_items: List[str] = []
-    for cname in CLASS_NAMES:
+    for cname in pack.class_names:
         entry = scene_state.get(cname, {})
-        bucket = str(entry.get("count_bucket", "0"))
+        bucket = str(entry.get("count_bucket", zero_label))
         p_pres = entry.get("presence_prob")
-        if bucket != "0" and bucket != "ABSTAINED":
+        if bucket != zero_label and bucket != "ABSTAINED":
             pct = f" ({round(float(p_pres) * 100)}%)" if p_pres is not None else ""
             active_items.append(f"{cname}: bucket {bucket}{pct}")
     if active_items:
         return "; ".join(active_items)
-    return "No prominent active road-user clusters exceeded the bucket presence threshold"
+    return pack.narrative_templates.get(
+        "empty_entities_phrase",
+        f"No prominent active {pack.terminology.get('entity_label', 'target clusters')} exceeded the bucket presence threshold",
+    )
 
 
 def build_situation_summary(
@@ -43,12 +48,21 @@ def build_situation_summary(
     revalidation: Optional[Dict[str, Any]] = None,
     uncertainty_decomposition: Optional[Dict[str, Any]] = None,
     timestamp: float = 0.0,
+    *,
+    domain_pack: Optional[DomainPack] = None,
+    domain_id: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     Generate an unmistakably clear, output-grounded AI Situation Summary answering:
     what is happening, which sensors are operational/failed, what was lost, what AI reconstructed,
     how certain it is, what remains unknown, and recovery/revalidation outcomes.
     """
+    reg = get_default_domain_registry()
+    pack = domain_pack or (reg.get(domain_id) if domain_id and reg.has(domain_id) else reg.get("cmht"))
+    display_names = pack.sensor_display_names
+    sensor_order = pack.sensor_order
+    n_sensors = len(sensor_order)
+
     reconstruction = reconstruction or {}
     revalidation = revalidation or {}
     uncertainty_decomposition = uncertainty_decomposition or {}
@@ -61,7 +75,7 @@ def build_situation_summary(
     recovering: List[str] = []
 
     sensor_rows: List[Dict[str, Any]] = []
-    for s in SENSOR_ORDER:
+    for s in sensor_order:
         st = sensor_status.get(s, {})
         state = str(st.get("state", "UNKNOWN")).upper()
         avail = bool(st.get("available", False))
@@ -89,7 +103,7 @@ def build_situation_summary(
         sensor_rows.append(
             {
                 "sensor_id": s,
-                "label": SENSOR_DISPLAY_NAMES.get(s, s),
+                "label": display_names.get(s, s),
                 "health_state": state,
                 "information_state": info_state,
                 "quality": round(float(st.get("quality", 0.0)), 4),
@@ -100,14 +114,14 @@ def build_situation_summary(
     is_abstain = str(decision).upper() == "ABSTAIN"
     conf_pct = round(max(0.0, min(1.0, 1.0 - float(uncertainty_score))) * 100)
     conflict = uncertainty_decomposition.get("cross_modal_conflict")
-    scene_entities = _scene_entities_phrase(scene_state)
+    scene_entities = _scene_entities_phrase(scene_state, pack)
 
     if is_abstain:
         overall_state = "UNCERTAIN"
         headline = "Insufficient Sensor Evidence — Autonomous Estimation Halted Safely (ABSTAIN)"
     elif rev_sensors:
         overall_state = "REVALIDATED"
-        rev_names = _format_sensor_list(list(rev_sensors.keys()))
+        rev_names = _format_sensor_list(list(rev_sensors.keys()), display_names)
         headline = f"{rev_names} Restored & Revalidated Against Prior Reconstruction"
     elif unavailable or degraded or recovering:
         any_reconstructed = (
@@ -116,7 +130,7 @@ def build_situation_summary(
             else (not is_abstain and len(operational) >= 1)
         )
         overall_state = "INFERRED" if any_reconstructed else "UNCERTAIN"
-        faulted = _format_sensor_list(unavailable + degraded + recovering)
+        faulted = _format_sensor_list(unavailable + degraded + recovering, display_names)
         headline = (
             f"{faulted} Impaired — Scene Understood via Reconstructed Evidence"
             if any_reconstructed
@@ -124,67 +138,63 @@ def build_situation_summary(
         )
     else:
         overall_state = "OBSERVED"
-        headline = "All 6 Sensor Modalities Operational — Direct Observation + Calibrated Fusion"
+        headline = f"All {n_sensors} Sensor Modalities Operational — Direct Observation + Calibrated Fusion"
 
-    # 1. Environmental Situation
     if is_abstain:
         env_situation = (
             f"Safety abstention triggered ({abstain_reason or 'evidence collapsed'}). "
-            f"With {_format_sensor_list(unavailable)} unavailable, remaining signals cannot sustain reliable prediction, "
-            f"so object counts are marked UNCERTAIN rather than guessing."
+            f"With {_format_sensor_list(unavailable, display_names)} unavailable, remaining signals cannot sustain reliable prediction, "
+            f"so outputs are marked UNCERTAIN rather than guessing."
         )
     elif overall_state == "REVALIDATED":
         rev_details = "; ".join(v.get("summary", "") for v in rev_sensors.values())
         env_situation = (
             f"All restored inputs are now physically observed alongside surviving sensors ({scene_entities}). "
-            f"Prior AI reconstructions were compared directly against incoming telemetry: {rev_details}"
+            f"Prior cross-modal reconstructions were compared directly against incoming telemetry: {rev_details}"
         )
     elif unavailable or degraded:
-        surviving = _format_sensor_list(operational + recovering)
-        faulted = _format_sensor_list(unavailable + degraded)
+        surviving = _format_sensor_list(operational + recovering, display_names)
+        faulted = _format_sensor_list(unavailable + degraded, display_names)
         env_situation = (
             f"{faulted} is degraded or offline, so missing information is temporarily estimated from "
-            f"{surviving}. Active scene understanding indicates: {scene_entities} (AI-inferred at {conf_pct}% nominal confidence)."
+            f"{surviving}. Active scene understanding indicates: {scene_entities} (inferred at {conf_pct}% nominal confidence)."
         )
     else:
         env_situation = (
-            f"All six synchronized telemetry streams are healthy and directly observed ({scene_entities}). "
+            f"All {n_sensors} synchronized telemetry streams are healthy and directly observed ({scene_entities}). "
             f"Calibrated multimodal fusion confirms consistent cross-sensor agreement ({conf_pct}% certainty score)."
         )
 
-    # 2. Sensor Availability Narrative
-    parts = [f"Operational ({len(operational)}): {_format_sensor_list(operational)}."]
+    parts = [f"Operational ({len(operational)}): {_format_sensor_list(operational, display_names)}."]
     if recovering:
-        parts.append(f"Recovering ({len(recovering)}): {_format_sensor_list(recovering)}.")
+        parts.append(f"Recovering ({len(recovering)}): {_format_sensor_list(recovering, display_names)}.")
     if degraded:
-        parts.append(f"Degraded ({len(degraded)}): {_format_sensor_list(degraded)}.")
+        parts.append(f"Degraded ({len(degraded)}): {_format_sensor_list(degraded, display_names)}.")
     if unavailable:
-        parts.append(f"Unavailable ({len(unavailable)}): {_format_sensor_list(unavailable)}.")
+        parts.append(f"Unavailable ({len(unavailable)}): {_format_sensor_list(unavailable, display_names)}.")
     availability_narrative = " ".join(parts)
 
-    # 3. What Was Lost
     if rec_map:
         lost_items = [f"{v.get('sensor_label', k)}: {v.get('what_was_lost', 'Direct measurements')}." for k, v in rec_map.items()]
         lost_narrative = " ".join(lost_items)
     else:
         lost_narrative = "No direct sensor information lost; physical telemetry streams meet pre-normalization health and latency budgets."
 
-    # 4. What AI Reconstructed & How
     if rec_map:
         rec_sentences = [v.get("why_inferred", "") for v in rec_map.values() if v.get("why_inferred")]
         hist_n = int(reconstruction.get("history_frames_available", 0))
         if hist_n > 0:
-            rec_sentences.append(f"Temporal context window incorporates up to {hist_n} recent frame snapshot(s) with adaptive decay.")
+            sample_lbl = pack.terminology.get("sample_label", "frame").lower()
+            rec_sentences.append(f"Temporal context window incorporates up to {hist_n} recent {sample_lbl} snapshot(s) with adaptive decay.")
         reconstruction_narrative = " ".join(rec_sentences)
     elif rev_sensors:
         reconstruction_narrative = "No temporary proxy required now: incoming physical telemetry matches live hardware observation, and prior reconstructions have been revalidated."
     else:
         reconstruction_narrative = "No missing-modality proxy needed because all sensors remain operational."
 
-    # 5. Confidence, Uncertainty & What Remains Unknown
     conflict_note = (
         f" Cross-modal divergence is {float(conflict):.3f}"
-        + (f" (highest divergence: {SENSOR_DISPLAY_NAMES.get(uncertainty_decomposition['highest_conflict_sensor'], uncertainty_decomposition['highest_conflict_sensor'])})" if uncertainty_decomposition.get("highest_conflict_sensor") else "")
+        + (f" (highest divergence: {display_names.get(uncertainty_decomposition['highest_conflict_sensor'], uncertainty_decomposition['highest_conflict_sensor'])})" if uncertainty_decomposition.get("highest_conflict_sensor") else "")
         + "."
         if conflict is not None
         else ""
@@ -198,22 +208,21 @@ def build_situation_summary(
     elif is_abstain:
         unknowns_narrative = (
             f"Calibrated uncertainty peaked at H = {float(uncertainty_score):.3f}, exceeding the safety gate threshold. "
-            f"Exact object counts, bounding contours, and motion state remain unknown until valid streams reconnect."
+            f"Exact target states and spatial dynamics remain unknown until valid streams reconnect."
         )
     else:
         unknowns_narrative = (
             f"Calibrated certainty is {conf_pct}% (H = {float(uncertainty_score):.3f}, support tier: {support_tier}).{conflict_note} "
-            f"Note that predicted object buckets are still AI classification inferences derived from observed raw streams — never raw sensor facts."
+            f"Note that predicted buckets remain AI classification inferences derived from observed raw streams — never raw sensor facts."
         )
 
-    # 6. Recovery & Revalidation Narrative
     if rev_sensors:
         rev_lines = [v.get("summary", "") for v in rev_sensors.values()]
         revalidation_narrative = " ".join(rev_lines)
     elif unavailable or degraded or recovering:
-        faulted = _format_sensor_list(unavailable + degraded + recovering)
+        faulted = _format_sensor_list(unavailable + degraded + recovering, display_names)
         revalidation_narrative = (
-            f"When {faulted} returns, INFERA enforces K=4 consecutive healthy frames in Recovery hysteresis, compares the AI's "
+            f"When {faulted} returns, INFERA enforces Recovery hysteresis, compares its "
             f"temporary reconstruction directly against newly observed sensor patterns, marks confirmed outputs REVALIDATED, and adjusts reconstruction gain."
         )
     else:
@@ -223,6 +232,7 @@ def build_situation_summary(
         )
 
     return {
+        "domain_id": pack.domain_id,
         "overall_information_state": overall_state,
         "headline": headline,
         "environmental_situation": env_situation,
@@ -239,22 +249,30 @@ def build_situation_summary(
     }
 
 
-def build_recovery_situation_summary(sim_payload: Dict[str, Any]) -> Dict[str, Any]:
-    """Generate a plain-English summary covering outage reconstruction -> recovery -> revalidation."""
-    faulty = SENSOR_DISPLAY_NAMES.get(sim_payload.get("faulty_sensor", ""), sim_payload.get("faulty_sensor", "Sensor"))
+def build_recovery_situation_summary(
+    sim_payload: Dict[str, Any],
+    *,
+    domain_pack: Optional[DomainPack] = None,
+) -> Dict[str, Any]:
+    """Generate an operational summary covering outage reconstruction -> recovery -> revalidation."""
+    reg = get_default_domain_registry()
+    did = sim_payload.get("domain_id")
+    pack = domain_pack or (reg.get(did) if did and reg.has(did) else reg.get("cmht"))
+    faulty = pack.sensor_display_names.get(sim_payload.get("faulty_sensor", ""), sim_payload.get("faulty_sensor", "Sensor"))
     mode = sim_payload.get("fault_mode", "MISSING")
     s_idx = sim_payload.get("outage_start", 1)
     e_idx = sim_payload.get("outage_end", 3)
     rec_steps = sim_payload.get("recovered_steps")
     rev = sim_payload.get("revalidation_summary") or {}
+    sample_lbl = pack.terminology.get("sample_label", "step").lower()
 
     if rev.get("revalidated"):
         agreement = round(float(rev.get("mean_agreement", 0.0)) * 100)
         mae = float(rev.get("mean_mae", 0.0))
         gain = float(rev.get("final_recalibration_gain", 1.0))
         verdict = (
-            f"During frames [{s_idx}, {e_idx}), {faulty} suffered a {mode} event and INFERA reconstructed its missing "
-            f"representation from surviving streams + frame history. Upon re-entry, newly observed frames matched prior "
+            f"During {sample_lbl}s [{s_idx}, {e_idx}), {faulty} suffered a {mode} event and INFERA reconstructed its missing "
+            f"representation from surviving streams + history. Upon re-entry, newly observed {sample_lbl}s matched prior "
             f"reconstructions with {agreement}% agreement (MAE {mae:.3f}), revalidating scene outputs in "
             f"{rec_steps if rec_steps is not None else 'bounded'} hysteresis steps (recalibration gain {gain:.2f}x)."
         )

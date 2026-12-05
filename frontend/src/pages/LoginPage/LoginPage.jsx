@@ -17,16 +17,9 @@ import { Link, useNavigate } from "react-router-dom";
 import { ProductBrand } from "../../components/ProductBrand/ProductBrand.jsx";
 import { SensorConstellation } from "../../components/SensorConstellation/SensorConstellation.jsx";
 import { ThemeToggle } from "../../components/ThemeToggle/ThemeToggle.jsx";
-import { useInfera } from "../../state/InferaContext.jsx";
-import { PRODUCT_TAGLINE, SENSOR_IDS, SENSOR_SHORT_LABELS } from "../../utils/sensorState.js";
+import { useDomainConfig, useInfera } from "../../state/InferaContext.jsx";
+import { PRODUCT_TAGLINE } from "../../utils/sensorState.js";
 import styles from "./LoginPage.module.css";
-
-const DEMO_SENSORS = SENSOR_IDS.map((id) => ({
-  id,
-  label: SENSOR_SHORT_LABELS[id],
-  state: "healthy",
-  statusLabel: "Ready",
-}));
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
@@ -73,6 +66,13 @@ export function validateAuthFields(mode, form) {
 
 export function LoginPage() {
   const navigate = useNavigate();
+  const domain = useDomainConfig();
+  const DEMO_SENSORS = domain.sensorOrder.map((id) => ({
+    id,
+    label: domain.getSensorShortLabel(id),
+    state: "healthy",
+    statusLabel: "Ready",
+  }));
   const { loginAccount, registerAccount, currentUser, sessionNotice, clearSessionNotice, logoutAccount } =
     useInfera();
 

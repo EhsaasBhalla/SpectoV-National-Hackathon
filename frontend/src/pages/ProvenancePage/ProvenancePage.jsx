@@ -8,12 +8,6 @@ import { GateAllocationPanel } from "../../components/GateAllocationPanel/GateAl
 import { ProvenanceTable } from "../../components/ProvenanceTable/ProvenanceTable.jsx";
 import { ReconstructionEvidencePanel } from "../../components/ReconstructionEvidencePanel/ReconstructionEvidencePanel.jsx";
 import { useInfera } from "../../state/InferaContext.jsx";
-import {
-  SENSOR_IDS,
-  SENSOR_LABELS,
-  SENSOR_SHORT_LABELS,
-  sensorCssVar,
-} from "../../utils/sensorState.js";
 import styles from "./ProvenancePage.module.css";
 
 function _relationshipKind(statusValue) {
@@ -27,6 +21,7 @@ function _relationshipKind(statusValue) {
 
 export function ProvenancePage() {
   const {
+    domainConfig,
     runs,
     selectedRunId,
     setSelectedRunId,
@@ -35,6 +30,8 @@ export function ProvenancePage() {
     error,
     refreshConnection,
   } = useInfera();
+  const sensorIds = domainConfig.sensorOrder;
+  const countBuckets = domainConfig.countBuckets;
 
   const [provenanceData, setProvenanceData] = useState(null);
   const [selectedField, setSelectedField] = useState(null);
@@ -255,35 +252,35 @@ export function ProvenancePage() {
       ) : (
         <>
           {provenanceData ? (
-            <div className={styles.verdictBanner} role="region" aria-label="Plain-English Epistemic Summary">
+            <div className={styles.verdictBanner} role="region" aria-label="Run Audit Summary">
               {(() => {
                 const sit = provenanceData.situation_summary;
                 if (sit?.environmental_situation) {
                   return (
                     <p>
-                      <strong>Plain-English Audit Summary ({sit.overall_information_state}):</strong>{" "}
+                      <strong>Audit Summary ({sit.overall_information_state}):</strong>{" "}
                       {sit.environmental_situation}{" "}
                       {sit.lost_information && !sit.lost_information.startsWith("No ") ? sit.lost_information : ""}
                     </p>
                   );
                 }
-                const obs = SENSOR_IDS.filter(
-                  (id) => String(sensorStatus[id]?.telemetry_status || "").toUpperCase() === "OBSERVED",
-                ).map((id) => SENSOR_SHORT_LABELS[id] || id);
-                const unavail = SENSOR_IDS.filter(
-                  (id) => String(sensorStatus[id]?.telemetry_status || "").toUpperCase() !== "OBSERVED",
-                ).map((id) => SENSOR_SHORT_LABELS[id] || id);
+                const obs = sensorIds
+                  .filter((id) => String(sensorStatus[id]?.telemetry_status || "").toUpperCase() === "OBSERVED")
+                  .map((id) => domainConfig.getSensorShortLabel(id));
+                const unavail = sensorIds
+                  .filter((id) => String(sensorStatus[id]?.telemetry_status || "").toUpperCase() !== "OBSERVED")
+                  .map((id) => domainConfig.getSensorShortLabel(id));
                 const isAbstain = provenanceData.decision === "ABSTAIN";
                 return (
                   <p>
-                    <strong>Plain-English Audit Summary:</strong>{" "}
+                    <strong>Audit Summary:</strong>{" "}
                     {obs.length > 0
                       ? `Physical telemetry from ${obs.join(", ")} was directly OBSERVED.`
                       : "Zero physical streams passed pre-normalization health gates."}{" "}
                     {unavail.length > 0 ? `${unavail.join(", ")} were isolated as UNAVAILABLE/STALE.` : ""}{" "}
                     {isAbstain
                       ? "Because eligible support fell below safety boundaries, scene counts remained ABSTAINED / UNCERTAIN."
-                      : `Scene count estimates remain AI-INFERRED at calibrated entropy H = ${Number(provenanceData.uncertainty_score ?? 0).toFixed(4)}.`}
+                      : `Scene count estimates remain INFERRED at calibrated entropy H = ${Number(provenanceData.uncertainty_score ?? 0).toFixed(4)}.`}
                   </p>
                 );
               })()}
@@ -331,7 +328,7 @@ export function ProvenancePage() {
                 </div>
 
                 <div className={styles.bucketDist}>
-                  {["0", "1", "2+"].map((b) => {
+                  {countBuckets.map((b) => {
                     const prob = Number(selectedField.bucket_probs?.[b] ?? 0);
                     const pct = Math.round(Math.max(0, Math.min(1, prob)) * 100);
                     return (
@@ -383,14 +380,14 @@ export function ProvenancePage() {
               </div>
 
               <div className={styles.relList}>
-                {SENSOR_IDS.map((sid) => {
+                {sensorIds.map((sid) => {
                   const st = sensorStatus[sid] || {};
                   const infoSt = st.information_state || st.telemetry_status || "UNAVAILABLE";
                   const relKind = _relationshipKind(infoSt);
                   return (
                     <div key={`sensor-${sid}`} className={styles.relRow}>
-                      <span className={styles.relLeft} style={{ color: sensorCssVar(sid) }}>
-                        {SENSOR_LABELS[sid]}
+                      <span className={styles.relLeft} style={{ color: domainConfig.getSensorColor(sid) }}>
+                        {domainConfig.getSensorLabel(sid)}
                       </span>
                       <span className={styles.connector} data-kind={relKind} aria-hidden="true" />
                       <div className={styles.relRight}>
@@ -416,7 +413,7 @@ export function ProvenancePage() {
                         <EvidenceBadge value={infoSt} />
                         <span className="sf-mono">
                           {srcs.length > 0
-                            ? srcs.map((s) => SENSOR_SHORT_LABELS[s] || s).join(", ")
+                            ? srcs.map((s) => domainConfig.getSensorShortLabel(s)).join(", ")
                             : "no source"}
                         </span>
                       </div>

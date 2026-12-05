@@ -140,6 +140,9 @@ class WandbSettings:
     local_artifact_dir: Path
     allowed_refs: Tuple[str, ...]
     api_key: str | None = field(default=None, repr=False)
+    sync_replay_bundle: bool = False
+    replay_artifact_name: str = "infera-replay-bundle"
+    replay_ref: str = "latest-replay"
 
     def validate(self) -> None:
         if not self.artifact_name:
@@ -164,6 +167,9 @@ class WandbSettings:
             "fallback_enabled": self.fallback_enabled,
             "api_key_configured": bool(self.api_key),
             "allowed_refs": list(self.allowed_refs),
+            "sync_replay_bundle": self.sync_replay_bundle,
+            "replay_artifact_name": self.replay_artifact_name,
+            "replay_ref": self.replay_ref,
         }
 
 
@@ -263,9 +269,12 @@ def load_settings(backend_root: Path | None = None, load_env_file: bool = True) 
         local_artifact_dir=_resolve(local_raw),
         allowed_refs=_parse_csv(
             os.getenv("MODEL_ALLOWED_REFS"),
-            ("production", "best-validation", "candidate", "staging"),
+            ("production", "best-validation", "candidate", "staging", "v2-masked-latent", "v3-grandmaster"),
         ),
         api_key=(os.getenv("WANDB_API_KEY") or "").strip() or None,
+        sync_replay_bundle=_parse_bool(os.getenv("WANDB_SYNC_REPLAY_BUNDLE"), False),
+        replay_artifact_name=(os.getenv("WANDB_REPLAY_ARTIFACT") or "infera-replay-bundle").strip(),
+        replay_ref=(os.getenv("WANDB_REPLAY_REF") or "latest-replay").strip(),
     )
 
     auth_cfg = AuthSettings(

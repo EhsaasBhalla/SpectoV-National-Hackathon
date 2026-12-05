@@ -1,8 +1,10 @@
+import { useDomainConfig } from "../../state/InferaContext.jsx";
 import { EvidenceBadge } from "../EvidenceBadge/EvidenceBadge.jsx";
-import { SENSOR_LABELS, normalizeSensorState, sensorCssVar } from "../../utils/sensorState.js";
+import { normalizeSensorState } from "../../utils/sensorState.js";
 import styles from "./SensorStatusCard.module.css";
 
 export function SensorStatusCard({ sensorId, status, selected = false, onSelect }) {
+  const domain = useDomainConfig();
   const st = status || {};
   const healthState = st.state || "UNKNOWN";
   const norm = normalizeSensorState(healthState);
@@ -20,12 +22,12 @@ export function SensorStatusCard({ sensorId, status, selected = false, onSelect 
       className={styles.card}
       data-selected={selected ? "true" : "false"}
       data-state={norm}
-      style={{ "--sensor-c": sensorCssVar(sensorId) }}
+      style={{ "--sensor-c": domain.getSensorColor(sensorId) }}
     >
       <div className={styles.top}>
         <div className={styles.nameGroup}>
           <span className={styles.swatch} aria-hidden="true" />
-          <span className={styles.name}>{SENSOR_LABELS[sensorId] || sensorId}</span>
+          <span className={styles.name}>{domain.getSensorLabel(sensorId)}</span>
         </div>
         <span className="sf-badge" data-tone={norm}>
           {healthState}

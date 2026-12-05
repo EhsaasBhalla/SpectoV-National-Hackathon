@@ -29,7 +29,7 @@ class WandbArtifactProvider(ModelArtifactProvider):
         project: str,
         artifact_name: str,
         cache_root: Path,
-        allowed_refs: Tuple[str, ...] = ("production", "best-validation", "candidate", "staging"),
+        allowed_refs: Tuple[str, ...] = ("production", "best-validation", "candidate", "staging", "v2-masked-latent", "v3-grandmaster"),
         allow_latest: bool = False,
         api_key: Optional[str] = None,
         api_factory: Optional[Callable[[], Any]] = None,
@@ -191,3 +191,52 @@ class WandbArtifactProvider(ModelArtifactProvider):
 
     def verify(self, artifact_dir: Path, resolved: Optional[ResolvedArtifact] = None) -> bool:
         return (Path(artifact_dir) / "artifact_manifest.json").exists()
+
+    def sync_replay_bundle(
+        self,
+        replay_dir: Path,
+        artifact_name: str = "infera-replay-bundle",
+        reference: str = "latest-replay",
+        overwrite: bool = False,
+    ) -> Optional[Path]:
+        """Download and populate local replay_bundle directory from a pinned W&B dataset artifact."""
+        target = Path(replay_dir)
+        if not overwrite and (target / "replay_index.json").exists():
+            return target
+        ref = str(reference).strip()
+        aname = str(artifact_name).strip()
+        if not aname or not ref:
+            raise ArtifactResolutionError("Replay artifact name and reference must be non-empty.")
+        if ref == "latest" and not self.allow_latest:
+            raise ArtifactResolutionError("Unpinned 'latest' replay reference is disabled when WANDB_ALLOW_LATEST=false.")
+
+        self.cache_root.mkdir(parents=True, exist_ok=True)
+        stage_dir = self.cache_root / f".replay_staging_{_safe_cache_slug(aname)}_{os.getpid()}"
+        if stage_dir.exists():
+            shutil.rmtree(stage_dir, ignore_errors=True)
+        stage_dir.mkdir(parents=True, exist_ok=True)
+        try:
+            api = self._build_api()
+            qpath = self._qualified_path(aname, ref)
+            artifact = api.artifact(qpath, type="dataset")
+            dl_dir = Path(artifact.download(root=str(stage_dir)))
+            src_payload = dl_dir if (dl_dir / "replay_index.json").exists() else (dl_dir / "replay_bundle")
+            if not (src_payload / "replay_index.json").exists():
+                raise ArtifactResolutionError(
+                    f"Downloaded W&B replay artifact '{qpath}' is missing replay_index.json."
+                )
+            tmp_target = target.parent / f".tmp_{target.name}_{os.getpid()}"
+            if tmp_target.exists():
+                shutil.rmtree(tmp_target, ignore_errors=True)
+            shutil.copytree(src_payload, tmp_target)
+            if target.exists():
+                shutil.rmtree(target, ignore_errors=True)
+            tmp_target.rename(target)
+            return target
+        except ArtifactResolutionError:
+            raise
+        except Exception as exc:
+            raise ArtifactResolutionError(f"Failed to sync W&B replay bundle '{aname}:{ref}': {exc}") from exc
+        finally:
+            if stage_dir.exists():
+                shutil.rmtree(stage_dir, ignore_errors=True)

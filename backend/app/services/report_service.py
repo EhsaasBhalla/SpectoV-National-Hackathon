@@ -29,7 +29,9 @@ from app.services.inference_service import InferenceService
 from app.services.model_manager import ModelManager
 from app.services.recovery_service import RecoveryService
 from app.services.replay_service import ReplayService
-from infera_core.constants import PROJECT_NAME, SENSOR_DISPLAY_NAMES, SENSOR_ORDER
+from infera_core.constants import PROJECT_NAME
+from infera_core.domains.pack import DomainPack
+from infera_core.domains.registry import DomainPackRegistry, get_default_domain_registry
 
 
 _C_NAVY = colors.HexColor("#0B1622")
@@ -64,10 +66,14 @@ def _fmt_num(val: Any, digits: int = 3) -> str:
 def _build_live_gate_chart(
     sensor_status: Dict[str, Any],
     baseline_sensor_status: Optional[Dict[str, Any]] = None,
+    pack: Optional[DomainPack] = None,
 ) -> Optional[Drawing]:
     """Render live operator-run modality gate allocation (and clean baseline delta if faulted)."""
     if not sensor_status:
         return None
+    active_pack = pack or get_default_domain_registry().get("cmht")
+    sensor_order = active_pack.sensor_order
+    short_labels = active_pack.sensor_short_labels
     d = Drawing(475, 168)
     d.add(Rect(0, 0, 475, 168, fillColor=_C_BG_SUBTLE, strokeColor=_C_BORDER, strokeWidth=1, rx=6, ry=6))
     has_base = isinstance(baseline_sensor_status, dict) and len(baseline_sensor_status) > 0
@@ -84,19 +90,11 @@ def _build_live_gate_chart(
         d.add(Rect(150, 134, 8, 8, fillColor=_C_BLUE, strokeColor=_C_BLUE))
         d.add(String(162, 135, "Clean Baseline Gate (α_m)", fontName="Helvetica", fontSize=6.8, fillColor=_C_SLATE))
 
-    short_labels = {
-        "rgb": "RGB Cam",
-        "thermal": "Thermal IR",
-        "lidar": "LiDAR 3D",
-        "radar_cmht": "mmWave Radar",
-        "imu": "IMU",
-        "gps": "GPS",
-    }
-    labels = [short_labels.get(s, s) for s in SENSOR_ORDER]
-    cur_vals = [round(float((sensor_status.get(s) or {}).get("gate_weight") or 0.0), 3) for s in SENSOR_ORDER]
+    labels = [short_labels.get(s, s) for s in sensor_order]
+    cur_vals = [round(float((sensor_status.get(s) or {}).get("gate_weight") or 0.0), 3) for s in sensor_order]
     data = [cur_vals]
     if has_base:
-        base_vals = [round(float((baseline_sensor_status.get(s) or {}).get("gate_weight") or 0.0), 3) for s in SENSOR_ORDER]
+        base_vals = [round(float((baseline_sensor_status.get(s) or {}).get("gate_weight") or 0.0), 3) for s in sensor_order]
         data.append(base_vals)
 
     chart = VerticalBarChart()
@@ -122,10 +120,16 @@ def _build_live_gate_chart(
     return d
 
 
-def _build_mask_chart_drawing(per_mask: List[Dict[str, Any]], tau_label: str = "0.92") -> Optional[Drawing]:
+def _build_mask_chart_drawing(
+    per_mask: List[Dict[str, Any]],
+    tau_label: str = "0.92",
+    pack: Optional[DomainPack] = None,
+) -> Optional[Drawing]:
     """Operational degradation envelope showing reliability vs. required abstention rate across outage tiers."""
     if not per_mask:
         return None
+    active_pack = pack or get_default_domain_registry().get("cmht")
+    label_map = active_pack.mask_chart_labels
     d = Drawing(475, 168)
     d.add(Rect(0, 0, 475, 168, fillColor=_C_BG_SUBTLE, strokeColor=_C_BORDER, strokeWidth=1, rx=6, ry=6))
     d.add(
@@ -142,15 +146,6 @@ def _build_mask_chart_drawing(per_mask: List[Dict[str, Any]], tau_label: str = "
     d.add(String(26, 135, "Supported Accuracy / Macro-F1", fontName="Helvetica", fontSize=6.8, fillColor=_C_SLATE))
     d.add(Rect(168, 134, 8, 8, fillColor=_C_AMBER, strokeColor=_C_AMBER))
     d.add(String(180, 135, "Safety Abstain Rate", fontName="Helvetica", fontSize=6.8, fillColor=_C_SLATE))
-
-    label_map = {
-        "all_core": "All Core-3",
-        "one_core_missing": "1 Sensor Lost",
-        "two_core_missing": "2 Sensors Lost",
-        "exact_six": "Full 6-Sensor",
-        "missing_lidar": "No LiDAR 3D",
-        "rgb_glare_sev3": "RGB Glare Sev-3",
-    }
 
     chart = VerticalBarChart()
     chart.x = 40
@@ -189,6 +184,7 @@ class ProjectReportService:
         run_store: RunStore,
         deploy_profile: str = "standard",
         db_mode: str = "sqlite",
+        domain_registry: Optional[DomainPackRegistry] = None,
     ):
         self.model_manager = model_manager
         self.replay = replay_service
@@ -198,6 +194,7 @@ class ProjectReportService:
         self.run_store = run_store
         self.deploy_profile = deploy_profile
         self.db_mode = db_mode
+        self.domain_registry = domain_registry or get_default_domain_registry()
 
     def build_project_pdf(
         self,
@@ -272,6 +269,14 @@ class ProjectReportService:
             canvas.restoreState()
 
         # Gather exact user-tested session context cleanly without failing on transient DB drops
+        active_bundle = self.model_manager.get_active_bundle()
+        pack = active_bundle.domain_pack if active_bundle is not None else self.replay.get_domain_pack()
+        display_names = pack.sensor_display_names
+        sensor_order = pack.sensor_order
+        n_sensors = len(sensor_order)
+        seq_label = pack.terminology.get("sequence_label", "Drive")
+        frame_label = pack.terminology.get("sample_label", "Frame")
+
         meta = self.model_manager.get_active_metadata() or {}
         cal_data = self.evaluation.get_calibration()
         slices_data = self.evaluation.get_slice_breakdown()
@@ -336,6 +341,8 @@ class ProjectReportService:
                 revalidation=selected_run.get("revalidation"),
                 uncertainty_decomposition=selected_run.get("uncertainty_decomposition"),
                 timestamp=float(selected_run.get("timestamp", 0.0)),
+                domain_pack=pack,
+                domain_id=selected_run.get("domain_id"),
             )
 
         decision = str((selected_run or {}).get("decision", "N/A"))
@@ -359,7 +366,7 @@ class ProjectReportService:
         story.append(Spacer(1, 2 * mm))
 
         ctx_rows = [
-            ["Audited Drive", str(active_drive), "Audited Frame", str(target_sid or "—")],
+            [f"Audited {seq_label}", str(active_drive), f"Audited {frame_label}", str(target_sid or "—")],
             ["Run Record", str((selected_run or {}).get("run_id") or "Live preview"), "Recovery Sim", str((sim_data or {}).get("sim_id") or "Not triggered in session")],
             ["Operational Verdict", f"{decision} ({(selected_run or {}).get('support_tier', '—')})", "Information State", info_state],
             ["Calibrated Certainty", f"{conf_pct if conf_pct is not None else '—'}% (H={_fmt_num(uncert, 3)})", "Runtime Latency", f"{_fmt_num((selected_run or {}).get('latency_ms'), 2)} ms"],
@@ -377,24 +384,25 @@ class ProjectReportService:
         else:
             story.append(Paragraph("Run a frame inspection or failure stress test to populate situational AI findings.", s_body))
 
-        story.append(Paragraph("2. Captured Sensor Views & Six-Modality Telemetry Health", s_h2))
-        if target_sid:
+        story.append(Paragraph(f"2. Captured Sensor Views &amp; {n_sensors}-Modality Telemetry Health", s_h2))
+        visual_mods = list(pack.report_visual_modalities)[:2]
+        if target_sid and visual_mods:
             try:
-                rgb_png = self.replay.render_camera_png(target_sid, "rgb")
-                th_png = self.replay.render_camera_png(target_sid, "thermal")
                 corr = (selected_run or {}).get("corruption_preset") or {}
                 s_stat = (selected_run or {}).get("sensor_status") or {}
-                rgb_note = "FAULTED / OFFLINE" if (s_stat.get("rgb") and not s_stat["rgb"].get("available")) else ("BLUR/NOISE CORRUPTED" if "rgb" in corr else "DIRECT CAPTURE")
-                img_tbl = Table(
-                    [
-                        [
-                            Paragraph(f"<b>Optical RGB ({target_sid} — {rgb_note})</b>", s_small),
-                            Paragraph("<b>Thermal IR Signature (Hotspot Co-Registered)</b>", s_small),
-                        ],
-                        [RLImage(io.BytesIO(rgb_png), width=140, height=106), RLImage(io.BytesIO(th_png), width=140, height=106)],
-                    ],
-                    colWidths=[235, 235],
-                )
+                hdr_cells = []
+                img_cells = []
+                for vm in visual_mods:
+                    png_bytes = self.replay.render_camera_png(target_sid, vm, domain_pack=pack)
+                    v_note = (
+                        "FAULTED / OFFLINE"
+                        if (s_stat.get(vm) and not s_stat[vm].get("available"))
+                        else ("CORRUPTED" if vm in corr else "DIRECT CAPTURE")
+                    )
+                    hdr_cells.append(Paragraph(f"<b>{display_names.get(vm, vm)} ({target_sid} — {v_note})</b>", s_small))
+                    img_cells.append(RLImage(io.BytesIO(png_bytes), width=140, height=106))
+                col_w = [235, 235] if len(visual_mods) == 2 else [470]
+                img_tbl = Table([hdr_cells, img_cells], colWidths=col_w)
                 img_tbl.setStyle(
                     TableStyle(
                         [
@@ -415,12 +423,12 @@ class ProjectReportService:
             s_stat = selected_run.get("sensor_status") or {}
             base_stat = (selected_run.get("baseline") or {}).get("sensor_status") or {}
             s_rows = [["Sensor Modality", "Health State", "Information State", "Quality q_m", "Fusion Weight α_m", "Fault / Reason"]]
-            for s in SENSOR_ORDER:
+            for s in sensor_order:
                 entry = s_stat.get(s, {})
                 reason = entry.get("reason") or ("Clean synchronized input" if entry.get("available") else "Disconnected")
                 s_rows.append(
                     [
-                        SENSOR_DISPLAY_NAMES.get(s, s),
+                        display_names.get(s, s),
                         str(entry.get("state", "—")),
                         str(entry.get("information_state") or entry.get("telemetry_status") or "—"),
                         _fmt_num(entry.get("quality"), 3),
@@ -430,7 +438,7 @@ class ProjectReportService:
                 )
             story.append(_styled_table(s_rows, [86, 66, 74, 52, 62, 135]))
             story.append(Spacer(1, 4 * mm))
-            gate_chart = _build_live_gate_chart(s_stat, base_stat if base_stat else None)
+            gate_chart = _build_live_gate_chart(s_stat, base_stat if base_stat else None, pack=pack)
             if gate_chart is not None:
                 story.append(gate_chart)
                 story.append(Spacer(1, 3 * mm))
@@ -445,7 +453,7 @@ class ProjectReportService:
             for mod_id, rec in recon_mods.items():
                 cw = rec.get("contributor_weights") or {}
                 contributors = ", ".join(
-                    f"{SENSOR_DISPLAY_NAMES.get(str(src), str(src))}: {round(float(w) * 100)}%"
+                    f"{display_names.get(str(src), str(src))}: {round(float(w) * 100)}%"
                     for src, w in sorted(cw.items(), key=lambda kv: -float(kv[1]))[:4]
                 )
                 hist_ctx = rec.get("historical_context") or {}
@@ -468,7 +476,7 @@ class ProjectReportService:
                 spatial_txt = f"{q_txt} | {r_txt}" if rep else "Halted (UNCERTAIN)"
                 rec_rows.append(
                     [
-                        SENSOR_DISPLAY_NAMES.get(mod_id, mod_id),
+                        display_names.get(mod_id, mod_id),
                         str(rec.get("information_state", "INFERRED")),
                         contributors or "Insufficient cross-modal evidence",
                         spatial_txt,
@@ -479,7 +487,7 @@ class ProjectReportService:
             story.append(Spacer(1, 3 * mm))
 
             limits_bullets = [
-                f"• <b>{SENSOR_DISPLAY_NAMES.get(m, m)}:</b> {r.get('limitations', 'Estimated proxy — verify optically/physically when restored.')}"
+                f"• <b>{display_names.get(m, m)}:</b> {r.get('limitations', 'Estimated proxy — verify optically/physically when restored.')}"
                 for m, r in recon_mods.items()
             ]
             story.append(Paragraph("<b>Critical Non-Observed Boundaries (Do Not Treat as Direct Measurement):</b><br/>" + "<br/>".join(limits_bullets), s_body))
@@ -515,7 +523,7 @@ class ProjectReportService:
             story.append(
                 Paragraph(
                     f"<b>Clip Verification ({sim_data.get('sim_id')} · {sim_data.get('clip_drive_id')}):</b> "
-                    f"Audited {SENSOR_DISPLAY_NAMES.get(sim_data.get('faulty_sensor', ''), 'sensor')} "
+                    f"Audited {display_names.get(sim_data.get('faulty_sensor', ''), 'sensor')} "
                     f"({sim_data.get('fault_mode')}) outage across steps [{sim_data.get('outage_start')}, {sim_data.get('outage_end')}). "
                     f"Stabilized in <b>{sim_data.get('recovered_steps', 'N/A')}</b> frames with K={sim_data.get('recovery_valid_samples_K', 4)} hysteresis. "
                     f"Newly restored hardware patterns achieved <b>{_fmt_pct(rs.get('mean_agreement'))}</b> spatial agreement "
@@ -530,7 +538,7 @@ class ProjectReportService:
             for s, rv in reval_single.items():
                 rv_rows.append(
                     [
-                        SENSOR_DISPLAY_NAMES.get(s, s),
+                        display_names.get(s, s),
                         str(rv.get("information_state", "REVALIDATED")),
                         _fmt_pct(rv.get("pattern_agreement")),
                         _fmt_num(rv.get("reconstruction_mae"), 3),
@@ -552,14 +560,14 @@ class ProjectReportService:
         story.append(PageBreak())
         story.append(Paragraph("5. Operating Risk Tolerance, Recent Operator Runs & Sign-Off Actions", s_h2))
         per_mask = slices_data.get("per_mask_metrics") or []
-        mask_chart = _build_mask_chart_drawing(per_mask, tau_label=tau_str)
+        mask_chart = _build_mask_chart_drawing(per_mask, tau_label=tau_str, pack=pack)
         if mask_chart is not None:
             story.append(mask_chart)
             story.append(Spacer(1, 3 * mm))
 
         if recent_runs:
             story.append(Paragraph("Recent Inspected Operations & Telemetry Ledger", s_h2))
-            r_rows = [["Run ID", "Drive / Frame", "Verdict", "Tier", "Entropy H", "Info State"]]
+            r_rows = [["Run ID", f"{seq_label} / {frame_label}", "Verdict", "Tier", "Entropy H", "Info State"]]
             for rr in recent_runs[:7]:
                 rr_sit = rr.get("situation_summary") or {}
                 inf_st = rr_sit.get("overall_information_state") or ("UNCERTAIN" if rr.get("decision") == "ABSTAIN" else "OBSERVED")
@@ -579,18 +587,19 @@ class ProjectReportService:
         # Concrete role-based sign-off guidance grounded strictly in tested outcome
         story.append(Paragraph("6. Field Maintenance & Safety Sign-Off Recommendations", s_h2))
         s_stat = (selected_run or {}).get("sensor_status") or {}
-        impaired = [SENSOR_DISPLAY_NAMES.get(s, s) for s in SENSOR_ORDER if not (s_stat.get(s) or {}).get("available", True) or str((s_stat.get(s) or {}).get("state", "HEALTHY")) != "HEALTHY"]
+        impaired = [display_names.get(s, s) for s in sensor_order if not (s_stat.get(s) or {}).get("available", True) or str((s_stat.get(s) or {}).get("state", "HEALTHY")) != "HEALTHY"]
 
+        nt = pack.narrative_templates
         actions: List[List[str]] = [["Audit Check", "Measured Status", "Recommended Operator / Maintenance Action"]]
         if decision == "ABSTAIN":
-            actions.append(["Autonomous Safety Override", "ABSTAIN Triggered (H >= τ)", "Do NOT authorize autonomous motion. Escalate immediately to manual control / safe pull-over and restore core sensors."])
+            actions.append(["Autonomous Safety Override", "ABSTAIN Triggered (H >= τ)", nt.get("abstain_hallucination_guardrail", "Do NOT authorize autonomous actuation. Escalate to safe standby and restore core sensors.")])
         elif impaired:
-            actions.append(["Impaired Hardware Triage", f"Degraded / Offline: {', '.join(impaired)}", "Schedule physical/optical cleaning or wiring inspection on impaired feed; operate under degraded speed envelope using surviving modalities."])
+            actions.append(["Impaired Hardware Triage", f"Degraded / Offline: {', '.join(impaired)}", "Schedule physical/optical inspection on impaired feed; operate under degraded speed envelope using surviving modalities."])
         else:
-            actions.append(["Nominal 6-Sensor Health", "All Operational (OBSERVED / REVALIDATED)", "Telemetry quality and sync budgets pass pre-normalization thresholds; cleared for nominal operation under τ=" + tau_str + "."])
+            actions.append([f"Nominal {n_sensors}-Sensor Health", "All Operational (OBSERVED / REVALIDATED)", nt.get("nominal_operation_note") or f"Telemetry quality and sync budgets pass pre-normalization thresholds; cleared for nominal operation under τ={tau_str}."])
 
         if info_state == "INFERRED":
-            actions.append(["Epistemic Planning Guardrail", "Temporary AI Reconstruction Active", "Restrict downstream planners from asserting fine visual attributes (lane markings, traffic signal colors, text) until sensor re-entry."])
+            actions.append(["Epistemic Planning Guardrail", "Temporary AI Reconstruction Active", nt.get("inferred_planning_guardrail", "Restrict downstream planners from asserting fine direct sensory attributes until sensor re-entry.")])
         elif info_state == "REVALIDATED" or sim_data is not None:
             actions.append(["Post-Outage Revalidation Check", "Verified via Pattern Agreement & MAE", "Review recorded MAE residual and recalibration gain above before clearing incident ticket for return to nominal service."])
         else:
