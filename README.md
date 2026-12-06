@@ -14,7 +14,7 @@ INFERA detects sensor degradation and synchronization failures (`HEALTHY`, `MISS
   - `backend/local_artifacts/catalog/` — `v3-grandmaster` (3-member calibrated multimodal ensemble, ~184 MiB / 193 MB checkpoint tracked via Git LFS), `v2-masked-latent` (baseline comparison checkpoint, ~45.5 MiB / 48 MB tracked via Git LFS), and `aliases.json`.
   - `backend/local_artifacts/replay_bundle/` — Held-out replay `.npz` multi-sensor frame shards (`24` frames), `replay_index.json`, and frozen `evaluation/` benchmark files & plots.
   - `backend/local_artifacts/infera_state.db` — Pre-seeded local SQLite database (`1.5 MB`) used automatically whenever cloud PostgreSQL (`DATABASE_URL`) is unreachable (`DB_FALLBACK_TO_SQLITE=true`).
-- **Plug-and-play cloud + offline resilience:** `backend/.env` connects to Neon PostgreSQL when online (with automatic SQLite fallback), resolves all model weights locally from `./local_artifacts/catalog` (`WANDB_ENABLED=false`), and configures Gemini (`GEMINI_MODEL=gemini-3.5-flash-lite`) for live AI incident explanations (with deterministic grounded fallback if offline).
+- **Plug-and-play cloud + offline resilience:** `backend/.env` connects to Neon PostgreSQL when online (with automatic SQLite fallback) and resolves all trained PyTorch multimodal fusion & reconstruction weights locally from `./local_artifacts/catalog` (`WANDB_ENABLED=false`). All core perception, missing-modality reconstruction, uncertainty calibration, and fail-safe abstention run locally on the bundled `v3-grandmaster` ensemble checkpoints.
 
 ---
 
@@ -153,8 +153,6 @@ npm run verify:security
 | `REPLAY_BUNDLE_DIR` | `./local_artifacts/replay_bundle` | Bundled held-out multi-sensor `.npz` replay shards & evaluation reports |
 | `AUTH_MODE` | `local_dev` | Allows local operator model actions (`token` enforces `X-Admin-Token` in prod) |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | Allowed frontend origins |
-| `GEMINI_API_KEY` | Configured for testing | Enables live Gemini incident explanations (uses deterministic grounded fallback if offline/quota-limited) |
-| `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Active Gemini model used by `AiExplainerService` |
 
 > **Need synthetic test fixtures instead of LFS binaries?** Run `python scripts/make_dev_bundle.py` inside `backend/` to generate a compact synthetic `model_export/` + `replay_bundle/` locally.
 
