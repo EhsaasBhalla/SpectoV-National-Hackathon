@@ -154,8 +154,6 @@ npm run verify:security
 | `AUTH_MODE` | `local_dev` | Allows local operator model actions (`token` enforces `X-Admin-Token` in prod) |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | Allowed frontend origins |
 
-> **Need synthetic test fixtures instead of LFS binaries?** Run `python scripts/make_dev_bundle.py` inside `backend/` to generate a compact synthetic `model_export/` + `replay_bundle/` locally.
-
 ---
 
 ## Repository Structure
@@ -172,7 +170,7 @@ SpectoV/
     INFERA_v2_Masked_Latent_Reconstruction_Pipeline.ipynb
     INFERA_v3_Grandmaster_Architecture_Pipeline.ipynb
   backend/
-    .env                            # Pushed runnable testing environment config (SQLite + local catalog)
+    .env                            # Pushed runnable testing environment config (Neon Postgres / SQLite fallback + local catalog)
     .env.example                    # Clean configuration template
     wsgi.py                         # WSGI / local development HTTP entry point (:5000)
     requirements.txt                # Complete Python backend & test dependencies
