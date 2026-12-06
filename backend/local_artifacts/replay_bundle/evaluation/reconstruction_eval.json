@@ -1,0 +1,104 @@
+{
+  "exact6_within_drive": {
+    "mean_baseline_desc_mae": 0.0466,
+    "mean_masked_desc_mae": 0.0541,
+    "mean_masked_latent_cosine": 0.8805,
+    "n_masked_evaluations": 4344,
+    "per_sensor": {
+      "gps": {
+        "baseline_prior_mae": 0.0125,
+        "descriptor_mae": 0.0327,
+        "latent_cosine_sim": 0.9679,
+        "mae_reduction_pct": -162.57,
+        "n_samples": 724,
+        "status": "EVALUATED"
+      },
+      "imu": {
+        "baseline_prior_mae": 0.0011,
+        "descriptor_mae": 0.0064,
+        "latent_cosine_sim": 0.9775,
+        "mae_reduction_pct": -477.32,
+        "n_samples": 724,
+        "status": "EVALUATED"
+      },
+      "lidar": {
+        "baseline_prior_mae": 0.0381,
+        "descriptor_mae": 0.0425,
+        "latent_cosine_sim": 0.8687,
+        "mae_reduction_pct": -11.59,
+        "n_samples": 724,
+        "status": "EVALUATED"
+      },
+      "radar_cmht": {
+        "baseline_prior_mae": 0.123,
+        "descriptor_mae": 0.1333,
+        "latent_cosine_sim": 0.7929,
+        "mae_reduction_pct": -8.41,
+        "n_samples": 724,
+        "status": "EVALUATED"
+      },
+      "rgb": {
+        "baseline_prior_mae": 0.031,
+        "descriptor_mae": 0.0348,
+        "latent_cosine_sim": 0.8599,
+        "mae_reduction_pct": -12.4,
+        "n_samples": 724,
+        "status": "EVALUATED"
+      },
+      "thermal": {
+        "baseline_prior_mae": 0.0737,
+        "descriptor_mae": 0.0746,
+        "latent_cosine_sim": 0.8158,
+        "mae_reduction_pct": -1.21,
+        "n_samples": 724,
+        "status": "EVALUATED"
+      }
+    },
+    "relative_mae_reduction_pct": -16.09,
+    "status": "EVALUATED"
+  },
+  "mean_baseline_desc_mae": 0.0524,
+  "mean_masked_desc_mae": 0.0539,
+  "mean_masked_latent_cosine": 0.8179,
+  "n_masked_evaluations": 1941,
+  "per_sensor": {
+    "gps": {
+      "n_samples": 0,
+      "status": "NO_SUPPORT"
+    },
+    "imu": {
+      "n_samples": 0,
+      "status": "NO_SUPPORT"
+    },
+    "lidar": {
+      "baseline_prior_mae": 0.0313,
+      "descriptor_mae": 0.0375,
+      "latent_cosine_sim": 0.8387,
+      "mae_reduction_pct": -19.77,
+      "n_samples": 647,
+      "status": "EVALUATED"
+    },
+    "radar_cmht": {
+      "n_samples": 0,
+      "status": "NO_SUPPORT"
+    },
+    "rgb": {
+      "baseline_prior_mae": 0.0462,
+      "descriptor_mae": 0.0503,
+      "latent_cosine_sim": 0.8125,
+      "mae_reduction_pct": -8.86,
+      "n_samples": 647,
+      "status": "EVALUATED"
+    },
+    "thermal": {
+      "baseline_prior_mae": 0.0796,
+      "descriptor_mae": 0.0738,
+      "latent_cosine_sim": 0.8024,
+      "mae_reduction_pct": 7.29,
+      "n_samples": 647,
+      "status": "EVALUATED"
+    }
+  },
+  "relative_mae_reduction_pct": -2.86,
+  "status": "EVALUATED"
+}

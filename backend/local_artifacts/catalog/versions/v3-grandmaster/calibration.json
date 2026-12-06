@@ -1,0 +1,129 @@
+{
+  "abstain_uncertainty_threshold": 0.75,
+  "calibrated_calib": {
+    "brier": 0.3041,
+    "ece": 0.0503,
+    "nll": 0.5577
+  },
+  "calibration_n_samples": 835,
+  "calibration_split_used": "core3_split==calib",
+  "calibration_version": "calibration-v1",
+  "class_logit_bias": [
+    [
+      0.0,
+      0.0,
+      0.0
+    ],
+    [
+      0.0,
+      0.0,
+      0.0
+    ],
+    [
+      0.0,
+      0.0,
+      0.0
+    ],
+    [
+      0.0,
+      0.0,
+      0.0
+    ],
+    [
+      0.0,
+      0.0,
+      0.0
+    ],
+    [
+      0.0,
+      0.0,
+      0.0
+    ]
+  ],
+  "group_metrics": {
+    "all_core": {
+      "brier": 0.3041,
+      "ece": 0.0503,
+      "macro_f1_supported": 0.311,
+      "n_samples": 835,
+      "nll": 0.5577,
+      "status": "EVALUATED"
+    },
+    "exact_six": {
+      "brier": 0.1492,
+      "ece": 0.1304,
+      "macro_f1_supported": 0.6903,
+      "n_samples": 607,
+      "nll": 0.2994,
+      "split": "exact6_split==val",
+      "status": "EVALUATED"
+    },
+    "one_core_missing": {
+      "brier": 0.3071,
+      "ece": 0.0521,
+      "macro_f1_supported": 0.3107,
+      "n_samples": 2505,
+      "nll": 0.5603,
+      "status": "EVALUATED"
+    },
+    "two_core_missing": {
+      "brier": 0.3146,
+      "ece": 0.0683,
+      "macro_f1_supported": 0.3267,
+      "n_samples": 2505,
+      "nll": 0.5689,
+      "status": "EVALUATED"
+    }
+  },
+  "method": "temperature_scaling_plus_logit_bias",
+  "min_eligible_quality": 0.1,
+  "risk_coverage_curve": [
+    {
+      "coverage": 1.0,
+      "selective_bucket_acc": 0.7976,
+      "uncertainty_threshold": 0.55
+    },
+    {
+      "coverage": 1.0,
+      "selective_bucket_acc": 0.7976,
+      "uncertainty_threshold": 0.65
+    },
+    {
+      "coverage": 1.0,
+      "selective_bucket_acc": 0.7976,
+      "uncertainty_threshold": 0.75
+    },
+    {
+      "coverage": 1.0,
+      "selective_bucket_acc": 0.7976,
+      "uncertainty_threshold": 0.85
+    },
+    {
+      "coverage": 1.0,
+      "selective_bucket_acc": 0.7976,
+      "uncertainty_threshold": 0.9
+    },
+    {
+      "coverage": 1.0,
+      "selective_bucket_acc": 0.7976,
+      "uncertainty_threshold": 0.95
+    },
+    {
+      "coverage": 1.0,
+      "selective_bucket_acc": 0.7976,
+      "uncertainty_threshold": 1.0
+    }
+  ],
+  "support_groups": [
+    "all_core",
+    "one_core_missing",
+    "two_core_missing",
+    "exact_six"
+  ],
+  "temperature": 0.9582,
+  "uncalibrated_calib": {
+    "brier": 0.3046,
+    "ece": 0.0818,
+    "nll": 0.5571
+  }
+}

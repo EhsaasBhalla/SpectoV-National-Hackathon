@@ -1,0 +1,26 @@
+{
+  "clean_hf_p99": {
+    "rgb": 2.31,
+    "thermal": 3.29
+  },
+  "degraded_enter_quality": 0.45,
+  "degraded_enter_windows_N": 3,
+  "degraded_exit_quality": 0.6,
+  "healthy_validation_windows": 2,
+  "max_age_ms": {
+    "gps": 125.0,
+    "imu": 125.0,
+    "lidar": 125.0,
+    "radar_cmht": 125.0,
+    "rgb": 125.0,
+    "thermal": 125.0
+  },
+  "max_rgb_hf_mad": 20.0,
+  "max_thermal_hf_mad": 16.0,
+  "min_finite_fraction": 0.85,
+  "min_image_std": 2.0,
+  "min_laplacian_var": 8.0,
+  "min_point_count_ratio": 0.15,
+  "recovery_valid_samples_K": 5,
+  "schema_version": "health-v1"
+}

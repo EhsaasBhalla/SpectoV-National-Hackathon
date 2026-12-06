@@ -1,0 +1,8 @@
+mask_bits,mask_name,n_samples,macro_f1_supported,mean_bucket_acc,ece,abstain_rate,coverage,selective_bucket_acc_on_estimate,selective_macro_f1_on_estimate
+001000,lidar,647,0.4419,0.771,0.1069,0.0,1.0,0.771,0.4419
+010000,thermal,647,0.4212,0.746,0.0623,0.0,1.0,0.746,0.4212
+011000,thermal+lidar,647,0.3752,0.7653,0.0688,0.0,1.0,0.7653,0.3752
+100000,rgb,647,0.3427,0.7517,0.0703,0.0,1.0,0.7517,0.3427
+101000,rgb+lidar,647,0.321,0.7651,0.0833,0.0,1.0,0.7651,0.321
+110000,rgb+thermal,647,0.3404,0.7488,0.0501,0.0,1.0,0.7488,0.3404
+111000,rgb+thermal+lidar,647,0.3279,0.7612,0.0499,0.0,1.0,0.7612,0.3279

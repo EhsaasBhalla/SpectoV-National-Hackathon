@@ -1,0 +1,18 @@
+{
+  "contract_version": "infera-inference-v1",
+  "created_at_utc": "2026-12-06T10:17:48.165470+00:00",
+  "dataset_manifest_hash": "sha256:8fe6cbc545251296ce4847fc3d053a072be01651a44ed7d3b4c70850092b103c",
+  "files": {
+    "calibration.json": "sha256:3250639443ae52d6a22ac1a80c0cbd22fa50abad37b7ea389f7015e76eb0d19d",
+    "class_mapping.json": "sha256:a67973b7e78fa69081221d9076cb3f6b71ab39298abda73f3f821ccaf149bd4f",
+    "health_thresholds.json": "sha256:555db0d435ea0f5a53f5fbb551fb2784ac1a09cba868e39bd31cb4ed35a40ba7",
+    "metrics_summary.json": "sha256:67e216a7b58da8ad9ea81d7da547613fd0b821d330ff053362c812813d41313b",
+    "model_card.md": "sha256:5f57a6bd63a70acfc7566d241191fad4cd61dba6708e96be460a27099a8a9687",
+    "model_config.json": "sha256:ece319541e9bad309896433e3675e40b51a5096af47f2cf456af552e7bbdd345",
+    "model_contract.json": "sha256:8681a68a2be0ec3917ea757c019aaa38a5903af689c5d3bf852d765c8d62fca5",
+    "model_state.pt": "sha256:70b68ebcd78ce34d50d93250367b59357f7134f63a94482072d54dec1e39ad0d",
+    "normalization.json": "sha256:8e1be5f6980b4ef43e56d65d566a5793a3ea204d8af744c9d99173393ef7a687",
+    "sensor_schema.json": "sha256:ab19fc9c822688207e74a304f479947f276c7be452805110a03ba3f7bbaad093"
+  },
+  "split_manifest_hash": "sha256:732535973448dd508aa9315fd44c81ff0ed37d5aad8c9123caff2f899bd4e13d"
+}

@@ -1,0 +1,35 @@
+{
+  "configured_recovery_valid_samples_K": 5,
+  "false_alarm_rate": 0.0,
+  "fn": 0,
+  "fp": 0,
+  "measured_time_to_recover_steps": {
+    "degraded_thermal": 5,
+    "missing_rgb": 5
+  },
+  "n_clean_frames_tested": 6,
+  "per_fault_hits": {
+    "blur": 6,
+    "clean_false_alarms": 0,
+    "frozen_rgb": 6,
+    "gps_jump": 6,
+    "imu_frozen": 6,
+    "lidar_dropout": 6,
+    "stale_lidar": 6,
+    "thermal_noise": 6
+  },
+  "precision": 1.0,
+  "recall": 1.0,
+  "revalidation_summary": {
+    "degraded_thermal": {
+      "mean_reval_desc_mae": 0.0583,
+      "mean_reval_latent_cosine": 0.6947
+    },
+    "missing_rgb": {
+      "mean_reval_desc_mae": 0.0451,
+      "mean_reval_latent_cosine": 0.8603
+    }
+  },
+  "tn": 18,
+  "tp": 42
+}

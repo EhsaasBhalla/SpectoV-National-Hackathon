@@ -18,6 +18,7 @@ export function activateModel(payload, signal) {
     body: payload,
     admin: true,
     signal,
+    timeoutMs: 45000,
   });
 }
 
@@ -27,6 +28,7 @@ export function refreshModel(signal) {
     body: {},
     admin: true,
     signal,
+    timeoutMs: 45000,
   });
 }
 
@@ -36,6 +38,7 @@ export function rollbackModel(signal) {
     body: {},
     admin: true,
     signal,
+    timeoutMs: 45000,
   });
 }
 
@@ -44,5 +47,6 @@ export function compareModels(payload, signal) {
     method: "POST",
     body: payload,
     signal,
+    timeoutMs: 45000,
   });
 }

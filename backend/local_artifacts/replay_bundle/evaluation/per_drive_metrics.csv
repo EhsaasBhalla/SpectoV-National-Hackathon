@@ -1,0 +1,2 @@
+drive_id,n_samples,macro_f1_supported,mean_bucket_acc,ece,nll,abstain_rate,coverage
+drive_night_rain_2__downtown_sub1,647,0.3279,0.7612,0.0499,0.5699,0.0,1.0

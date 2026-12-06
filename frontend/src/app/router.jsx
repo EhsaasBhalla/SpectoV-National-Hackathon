@@ -1,4 +1,4 @@
-import { Navigate, createBrowserRouter } from "react-router-dom";
+import { Navigate, createBrowserRouter, useRouteError } from "react-router-dom";
 
 import { AppShell } from "../components/AppShell/AppShell.jsx";
 import { DiagnosticsPage } from "../pages/DiagnosticsPage/DiagnosticsPage.jsx";
@@ -13,11 +13,30 @@ import { ProvenancePage } from "../pages/ProvenancePage/ProvenancePage.jsx";
 import { RecoveryPage } from "../pages/RecoveryPage/RecoveryPage.jsx";
 import { SensorMonitorPage } from "../pages/SensorMonitorPage/SensorMonitorPage.jsx";
 
+function RouteErrorFallback() {
+  const err = useRouteError();
+  const message = err instanceof Error ? err.message : "An unexpected view error occurred.";
+  return (
+    <div style={{ padding: "32px", maxWidth: "680px", margin: "48px auto", fontFamily: "system-ui, sans-serif" }}>
+      <h2 style={{ marginBottom: "8px" }}>INFERA View Recovery</h2>
+      <p style={{ opacity: 0.85, marginBottom: "16px" }}>{message}</p>
+      <button
+        type="button"
+        onClick={() => window.location.reload()}
+        style={{ padding: "8px 14px", borderRadius: "6px", border: "1px solid currentColor", cursor: "pointer" }}
+      >
+        Reload Page
+      </button>
+    </div>
+  );
+}
+
 export const routesConfig = [
-  { path: "/", element: <LandingPage /> },
-  { path: "/login", element: <LoginPage /> },
+  { path: "/", element: <LandingPage />, errorElement: <RouteErrorFallback /> },
+  { path: "/login", element: <LoginPage />, errorElement: <RouteErrorFallback /> },
   {
     element: <AppShell />,
+    errorElement: <RouteErrorFallback />,
     children: [
       { path: "/overview", element: <OverviewPage /> },
       { path: "/sensor-monitor", element: <SensorMonitorPage /> },

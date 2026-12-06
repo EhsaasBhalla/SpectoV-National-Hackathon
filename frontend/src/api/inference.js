@@ -5,6 +5,7 @@ export function runSampleInference(sampleId, payload = {}, signal) {
     method: "POST",
     body: payload,
     signal,
+    timeoutMs: 45000,
   });
 }
 
@@ -35,5 +36,6 @@ export function explainIncidentAi({ runId = null, inference = null, preferLlm = 
       prefer_llm: preferLlm,
     },
     signal,
+    timeoutMs: 30000,
   });
 }

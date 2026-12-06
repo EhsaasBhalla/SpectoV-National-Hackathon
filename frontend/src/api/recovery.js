@@ -5,6 +5,7 @@ export function simulateRecovery(payload = {}, signal) {
     method: "POST",
     body: payload,
     signal,
+    timeoutMs: 45000,
   });
 }
 

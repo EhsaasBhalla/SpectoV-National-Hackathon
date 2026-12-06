@@ -1,0 +1,1159 @@
+{
+  "contract_version": "infera-inference-v1",
+  "image_dtype": "uint8_0_255",
+  "normalization_applied": false,
+  "samples": [
+    {
+      "anchor_timestamp": 0.0,
+      "drive_id": "drive_night_rain_2__downtown_sub1",
+      "file": "samples/drive_night_rain_2__downtown_sub1_00000000.npz",
+      "ground_truth": {
+        "Bus": "0",
+        "Car": "2+",
+        "LongVehicle": "0",
+        "Pedestrian": "0",
+        "Truck": "1",
+        "Van": "0"
+      },
+      "is_recovery_clip": true,
+      "sample_id": "drive_night_rain_2__downtown_sub1_00000000",
+      "sensor_sync": {
+        "gps": {
+          "delta_ms": 0.0,
+          "eligible": false,
+          "grade": "APPROXIMATE"
+        },
+        "imu": {
+          "delta_ms": 0.0,
+          "eligible": false,
+          "grade": "APPROXIMATE"
+        },
+        "lidar": {
+          "delta_ms": 0.0,
+          "eligible": true,
+          "grade": "EXACT"
+        },
+        "radar_cmht": {
+          "delta_ms": 0.0,
+          "eligible": false,
+          "grade": "APPROXIMATE"
+        },
+        "rgb": {
+          "delta_ms": 0.0,
+          "eligible": true,
+          "grade": "EXACT"
+        },
+        "thermal": {
+          "delta_ms": 0.0,
+          "eligible": true,
+          "grade": "EXACT"
+        }
+      },
+      "split": "test"
+    },
+    {
+      "anchor_timestamp": 0.1,
+      "drive_id": "drive_night_rain_2__downtown_sub1",
+      "file": "samples/drive_night_rain_2__downtown_sub1_00000001.npz",
+      "ground_truth": {
+        "Bus": "0",
+        "Car": "2+",
+        "LongVehicle": "0",
+        "Pedestrian": "0",
+        "Truck": "1",
+        "Van": "0"
+      },
+      "is_recovery_clip": true,
+      "sample_id": "drive_night_rain_2__downtown_sub1_00000001",
+      "sensor_sync": {
+        "gps": {
+          "delta_ms": 0.0,
+          "eligible": false,
+          "grade": "APPROXIMATE"
+        },
+        "imu": {
+          "delta_ms": 0.0,
+          "eligible": false,
+          "grade": "APPROXIMATE"
+        },
+        "lidar": {
+          "delta_ms": 0.0,
+          "eligible": true,
+          "grade": "EXACT"
+        },
+        "radar_cmht": {
+          "delta_ms": 0.0,
+          "eligible": false,
+          "grade": "APPROXIMATE"
+        },
+        "rgb": {
+          "delta_ms": 0.0,
+          "eligible": true,
+          "grade": "EXACT"
+        },
+        "thermal": {
+          "delta_ms": 0.0,
+          "eligible": true,
+          "grade": "EXACT"
+        }
+      },
+      "split": "test"
+    },
+    {
+      "anchor_timestamp": 0.2,
+      "drive_id": "drive_night_rain_2__downtown_sub1",
+      "file": "samples/drive_night_rain_2__downtown_sub1_00000002.npz",
+      "ground_truth": {
+        "Bus": "0",
+        "Car": "2+",
+        "LongVehicle": "0",
+        "Pedestrian": "0",
+        "Truck": "1",
+        "Van": "0"
+      },
+      "is_recovery_clip": true,
+      "sample_id": "drive_night_rain_2__downtown_sub1_00000002",
+      "sensor_sync": {
+        "gps": {
+          "delta_ms": 0.0,
+          "eligible": false,
+          "grade": "APPROXIMATE"
+        },
+        "imu": {
+          "delta_ms": 0.0,
+          "eligible": false,
+          "grade": "APPROXIMATE"
+        },
+        "lidar": {
+          "delta_ms": 0.0,
+          "eligible": true,
+          "grade": "EXACT"
+        },
+        "radar_cmht": {
+          "delta_ms": 0.0,
+          "eligible": false,
+          "grade": "APPROXIMATE"
+        },
+        "rgb": {
+          "delta_ms": 0.0,
+          "eligible": true,
+          "grade": "EXACT"
+        },
+        "thermal": {
+          "delta_ms": 0.0,
+          "eligible": true,
+          "grade": "EXACT"
+        }
+      },
+      "split": "test"
+    },
+    {
+      "anchor_timestamp": 0.3,
+      "drive_id": "drive_night_rain_2__downtown_sub1",
+      "file": "samples/drive_night_rain_2__downtown_sub1_00000003.npz",
+      "ground_truth": {
+        "Bus": "0",
+        "Car": "2+",
+        "LongVehicle": "0",
+        "Pedestrian": "0",
+        "Truck": "1",
+        "Van": "0"
+      },
+      "is_recovery_clip": true,
+      "sample_id": "drive_night_rain_2__downtown_sub1_00000003",
+      "sensor_sync": {
+        "gps": {
+          "delta_ms": 0.0,
+          "eligible": false,
+          "grade": "APPROXIMATE"
+        },
+        "imu": {
+          "delta_ms": 0.0,
+          "eligible": false,
+          "grade": "APPROXIMATE"
+        },
+        "lidar": {
+          "delta_ms": 0.0,
+          "eligible": true,
+          "grade": "EXACT"
+        },
+        "radar_cmht": {
+          "delta_ms": 0.0,
+          "eligible": false,
+          "grade": "APPROXIMATE"
+        },
+        "rgb": {
+          "delta_ms": 0.0,
+          "eligible": true,
+          "grade": "EXACT"
+        },
+        "thermal": {
+          "delta_ms": 0.0,
+          "eligible": true,
+          "grade": "EXACT"
+        }
+      },
+      "split": "test"
+    },
+    {
+      "anchor_timestamp": 0.4,
+      "drive_id": "drive_night_rain_2__downtown_sub1",
+      "file": "samples/drive_night_rain_2__downtown_sub1_00000004.npz",
+      "ground_truth": {
+        "Bus": "0",
+        "Car": "2+",
+        "LongVehicle": "0",
+        "Pedestrian": "0",
+        "Truck": "1",
+        "Van": "0"
+      },
+      "is_recovery_clip": true,
+      "sample_id": "drive_night_rain_2__downtown_sub1_00000004",
+      "sensor_sync": {
+        "gps": {
+          "delta_ms": 0.0,
+          "eligible": false,
+          "grade": "APPROXIMATE"
+        },
+        "imu": {
+          "delta_ms": 0.0,
+          "eligible": false,
+          "grade": "APPROXIMATE"
+        },
+        "lidar": {
+          "delta_ms": 0.0,
+          "eligible": true,
+          "grade": "EXACT"
+        },
+        "radar_cmht": {
+          "delta_ms": 0.0,
+          "eligible": false,
+          "grade": "APPROXIMATE"
+        },
+        "rgb": {
+          "delta_ms": 0.0,
+          "eligible": true,
+          "grade": "EXACT"
+        },
+        "thermal": {
+          "delta_ms": 0.0,
+          "eligible": true,
+          "grade": "EXACT"
+        }
+      },
+      "split": "test"
+    },
+    {
+      "anchor_timestamp": 0.5,
+      "drive_id": "drive_night_rain_2__downtown_sub1",
+      "file": "samples/drive_night_rain_2__downtown_sub1_00000005.npz",
+      "ground_truth": {
+        "Bus": "0",
+        "Car": "2+",
+        "LongVehicle": "0",
+        "Pedestrian": "0",
+        "Truck": "1",
+        "Van": "0"
+      },
+      "is_recovery_clip": true,
+      "sample_id": "drive_night_rain_2__downtown_sub1_00000005",
+      "sensor_sync": {
+        "gps": {
+          "delta_ms": 0.0,
+          "eligible": false,
+          "grade": "APPROXIMATE"
+        },
+        "imu": {
+          "delta_ms": 0.0,
+          "eligible": false,
+          "grade": "APPROXIMATE"
+        },
+        "lidar": {
+          "delta_ms": 0.0,
+          "eligible": true,
+          "grade": "EXACT"
+        },
+        "radar_cmht": {
+          "delta_ms": 0.0,
+          "eligible": false,
+          "grade": "APPROXIMATE"
+        },
+        "rgb": {
+          "delta_ms": 0.0,
+          "eligible": true,
+          "grade": "EXACT"
+        },
+        "thermal": {
+          "delta_ms": 0.0,
+          "eligible": true,
+          "grade": "EXACT"
+        }
+      },
+      "split": "test"
+    },
+    {
+      "anchor_timestamp": 0.6000000000000001,
+      "drive_id": "drive_night_rain_2__downtown_sub1",
+      "file": "samples/drive_night_rain_2__downtown_sub1_00000006.npz",
+      "ground_truth": {
+        "Bus": "0",
+        "Car": "2+",
+        "LongVehicle": "0",
+        "Pedestrian": "0",
+        "Truck": "1",
+        "Van": "0"
+      },
+      "is_recovery_clip": true,
+      "sample_id": "drive_night_rain_2__downtown_sub1_00000006",
+      "sensor_sync": {
+        "gps": {
+          "delta_ms": 0.0,
+          "eligible": false,
+          "grade": "APPROXIMATE"
+        },
+        "imu": {
+          "delta_ms": 0.0,
+          "eligible": false,
+          "grade": "APPROXIMATE"
+        },
+        "lidar": {
+          "delta_ms": 0.0,
+          "eligible": true,
+          "grade": "EXACT"
+        },
+        "radar_cmht": {
+          "delta_ms": 0.0,
+          "eligible": false,
+          "grade": "APPROXIMATE"
+        },
+        "rgb": {
+          "delta_ms": 0.0,
+          "eligible": true,
+          "grade": "EXACT"
+        },
+        "thermal": {
+          "delta_ms": 0.0,
+          "eligible": true,
+          "grade": "EXACT"
+        }
+      },
+      "split": "test"
+    },
+    {
+      "anchor_timestamp": 0.7000000000000001,
+      "drive_id": "drive_night_rain_2__downtown_sub1",
+      "file": "samples/drive_night_rain_2__downtown_sub1_00000007.npz",
+      "ground_truth": {
+        "Bus": "0",
+        "Car": "2+",
+        "LongVehicle": "0",
+        "Pedestrian": "0",
+        "Truck": "1",
+        "Van": "0"
+      },
+      "is_recovery_clip": true,
+      "sample_id": "drive_night_rain_2__downtown_sub1_00000007",
+      "sensor_sync": {
+        "gps": {
+          "delta_ms": 0.0,
+          "eligible": false,
+          "grade": "APPROXIMATE"
+        },
+        "imu": {
+          "delta_ms": 0.0,
+          "eligible": false,
+          "grade": "APPROXIMATE"
+        },
+        "lidar": {
+          "delta_ms": 0.0,
+          "eligible": true,
+          "grade": "EXACT"
+        },
+        "radar_cmht": {
+          "delta_ms": 0.0,
+          "eligible": false,
+          "grade": "APPROXIMATE"
+        },
+        "rgb": {
+          "delta_ms": 0.0,
+          "eligible": true,
+          "grade": "EXACT"
+        },
+        "thermal": {
+          "delta_ms": 0.0,
+          "eligible": true,
+          "grade": "EXACT"
+        }
+      },
+      "split": "test"
+    },
+    {
+      "anchor_timestamp": 0.8,
+      "drive_id": "drive_night_rain_2__downtown_sub1",
+      "file": "samples/drive_night_rain_2__downtown_sub1_00000008.npz",
+      "ground_truth": {
+        "Bus": "0",
+        "Car": "2+",
+        "LongVehicle": "0",
+        "Pedestrian": "0",
+        "Truck": "1",
+        "Van": "0"
+      },
+      "is_recovery_clip": true,
+      "sample_id": "drive_night_rain_2__downtown_sub1_00000008",
+      "sensor_sync": {
+        "gps": {
+          "delta_ms": 0.0,
+          "eligible": false,
+          "grade": "APPROXIMATE"
+        },
+        "imu": {
+          "delta_ms": 0.0,
+          "eligible": false,
+          "grade": "APPROXIMATE"
+        },
+        "lidar": {
+          "delta_ms": 0.0,
+          "eligible": true,
+          "grade": "EXACT"
+        },
+        "radar_cmht": {
+          "delta_ms": 0.0,
+          "eligible": false,
+          "grade": "APPROXIMATE"
+        },
+        "rgb": {
+          "delta_ms": 0.0,
+          "eligible": true,
+          "grade": "EXACT"
+        },
+        "thermal": {
+          "delta_ms": 0.0,
+          "eligible": true,
+          "grade": "EXACT"
+        }
+      },
+      "split": "test"
+    },
+    {
+      "anchor_timestamp": 0.9,
+      "drive_id": "drive_night_rain_2__downtown_sub1",
+      "file": "samples/drive_night_rain_2__downtown_sub1_00000009.npz",
+      "ground_truth": {
+        "Bus": "0",
+        "Car": "2+",
+        "LongVehicle": "0",
+        "Pedestrian": "0",
+        "Truck": "1",
+        "Van": "0"
+      },
+      "is_recovery_clip": true,
+      "sample_id": "drive_night_rain_2__downtown_sub1_00000009",
+      "sensor_sync": {
+        "gps": {
+          "delta_ms": 0.0,
+          "eligible": false,
+          "grade": "APPROXIMATE"
+        },
+        "imu": {
+          "delta_ms": 0.0,
+          "eligible": false,
+          "grade": "APPROXIMATE"
+        },
+        "lidar": {
+          "delta_ms": 0.0,
+          "eligible": true,
+          "grade": "EXACT"
+        },
+        "radar_cmht": {
+          "delta_ms": 0.0,
+          "eligible": false,
+          "grade": "APPROXIMATE"
+        },
+        "rgb": {
+          "delta_ms": 0.0,
+          "eligible": true,
+          "grade": "EXACT"
+        },
+        "thermal": {
+          "delta_ms": 0.0,
+          "eligible": true,
+          "grade": "EXACT"
+        }
+      },
+      "split": "test"
+    },
+    {
+      "anchor_timestamp": 1.0,
+      "drive_id": "drive_night_rain_2__downtown_sub1",
+      "file": "samples/drive_night_rain_2__downtown_sub1_00000010.npz",
+      "ground_truth": {
+        "Bus": "0",
+        "Car": "2+",
+        "LongVehicle": "0",
+        "Pedestrian": "0",
+        "Truck": "1",
+        "Van": "0"
+      },
+      "is_recovery_clip": true,
+      "sample_id": "drive_night_rain_2__downtown_sub1_00000010",
+      "sensor_sync": {
+        "gps": {
+          "delta_ms": 0.0,
+          "eligible": false,
+          "grade": "APPROXIMATE"
+        },
+        "imu": {
+          "delta_ms": 0.0,
+          "eligible": false,
+          "grade": "APPROXIMATE"
+        },
+        "lidar": {
+          "delta_ms": 0.0,
+          "eligible": true,
+          "grade": "EXACT"
+        },
+        "radar_cmht": {
+          "delta_ms": 0.0,
+          "eligible": false,
+          "grade": "APPROXIMATE"
+        },
+        "rgb": {
+          "delta_ms": 0.0,
+          "eligible": true,
+          "grade": "EXACT"
+        },
+        "thermal": {
+          "delta_ms": 0.0,
+          "eligible": true,
+          "grade": "EXACT"
+        }
+      },
+      "split": "test"
+    },
+    {
+      "anchor_timestamp": 1.1,
+      "drive_id": "drive_night_rain_2__downtown_sub1",
+      "file": "samples/drive_night_rain_2__downtown_sub1_00000011.npz",
+      "ground_truth": {
+        "Bus": "0",
+        "Car": "2+",
+        "LongVehicle": "0",
+        "Pedestrian": "0",
+        "Truck": "1",
+        "Van": "0"
+      },
+      "is_recovery_clip": true,
+      "sample_id": "drive_night_rain_2__downtown_sub1_00000011",
+      "sensor_sync": {
+        "gps": {
+          "delta_ms": 0.0,
+          "eligible": false,
+          "grade": "APPROXIMATE"
+        },
+        "imu": {
+          "delta_ms": 0.0,
+          "eligible": false,
+          "grade": "APPROXIMATE"
+        },
+        "lidar": {
+          "delta_ms": 0.0,
+          "eligible": true,
+          "grade": "EXACT"
+        },
+        "radar_cmht": {
+          "delta_ms": 0.0,
+          "eligible": false,
+          "grade": "APPROXIMATE"
+        },
+        "rgb": {
+          "delta_ms": 0.0,
+          "eligible": true,
+          "grade": "EXACT"
+        },
+        "thermal": {
+          "delta_ms": 0.0,
+          "eligible": true,
+          "grade": "EXACT"
+        }
+      },
+      "split": "test"
+    },
+    {
+      "anchor_timestamp": 1.2000000000000002,
+      "drive_id": "drive_night_rain_2__downtown_sub1",
+      "file": "samples/drive_night_rain_2__downtown_sub1_00000012.npz",
+      "ground_truth": {
+        "Bus": "0",
+        "Car": "2+",
+        "LongVehicle": "0",
+        "Pedestrian": "0",
+        "Truck": "1",
+        "Van": "0"
+      },
+      "is_recovery_clip": false,
+      "sample_id": "drive_night_rain_2__downtown_sub1_00000012",
+      "sensor_sync": {
+        "gps": {
+          "delta_ms": 0.0,
+          "eligible": false,
+          "grade": "APPROXIMATE"
+        },
+        "imu": {
+          "delta_ms": 0.0,
+          "eligible": false,
+          "grade": "APPROXIMATE"
+        },
+        "lidar": {
+          "delta_ms": 0.0,
+          "eligible": true,
+          "grade": "EXACT"
+        },
+        "radar_cmht": {
+          "delta_ms": 0.0,
+          "eligible": false,
+          "grade": "APPROXIMATE"
+        },
+        "rgb": {
+          "delta_ms": 0.0,
+          "eligible": true,
+          "grade": "EXACT"
+        },
+        "thermal": {
+          "delta_ms": 0.0,
+          "eligible": true,
+          "grade": "EXACT"
+        }
+      },
+      "split": "test"
+    },
+    {
+      "anchor_timestamp": 6.4,
+      "drive_id": "drive_night_rain_2__downtown_sub1",
+      "file": "samples/drive_night_rain_2__downtown_sub1_00000064.npz",
+      "ground_truth": {
+        "Bus": "0",
+        "Car": "2+",
+        "LongVehicle": "0",
+        "Pedestrian": "0",
+        "Truck": "0",
+        "Van": "0"
+      },
+      "is_recovery_clip": false,
+      "sample_id": "drive_night_rain_2__downtown_sub1_00000064",
+      "sensor_sync": {
+        "gps": {
+          "delta_ms": 0.0,
+          "eligible": false,
+          "grade": "APPROXIMATE"
+        },
+        "imu": {
+          "delta_ms": 0.0,
+          "eligible": false,
+          "grade": "APPROXIMATE"
+        },
+        "lidar": {
+          "delta_ms": 0.0,
+          "eligible": true,
+          "grade": "EXACT"
+        },
+        "radar_cmht": {
+          "delta_ms": 0.0,
+          "eligible": false,
+          "grade": "APPROXIMATE"
+        },
+        "rgb": {
+          "delta_ms": 0.0,
+          "eligible": true,
+          "grade": "EXACT"
+        },
+        "thermal": {
+          "delta_ms": 0.0,
+          "eligible": true,
+          "grade": "EXACT"
+        }
+      },
+      "split": "test"
+    },
+    {
+      "anchor_timestamp": 11.6,
+      "drive_id": "drive_night_rain_2__downtown_sub1",
+      "file": "samples/drive_night_rain_2__downtown_sub1_00000116.npz",
+      "ground_truth": {
+        "Bus": "0",
+        "Car": "2+",
+        "LongVehicle": "0",
+        "Pedestrian": "0",
+        "Truck": "0",
+        "Van": "0"
+      },
+      "is_recovery_clip": false,
+      "sample_id": "drive_night_rain_2__downtown_sub1_00000116",
+      "sensor_sync": {
+        "gps": {
+          "delta_ms": 0.0,
+          "eligible": false,
+          "grade": "APPROXIMATE"
+        },
+        "imu": {
+          "delta_ms": 0.0,
+          "eligible": false,
+          "grade": "APPROXIMATE"
+        },
+        "lidar": {
+          "delta_ms": 0.0,
+          "eligible": true,
+          "grade": "EXACT"
+        },
+        "radar_cmht": {
+          "delta_ms": 0.0,
+          "eligible": false,
+          "grade": "APPROXIMATE"
+        },
+        "rgb": {
+          "delta_ms": 0.0,
+          "eligible": true,
+          "grade": "EXACT"
+        },
+        "thermal": {
+          "delta_ms": 0.0,
+          "eligible": true,
+          "grade": "EXACT"
+        }
+      },
+      "split": "test"
+    },
+    {
+      "anchor_timestamp": 17.1,
+      "drive_id": "drive_night_rain_2__downtown_sub1",
+      "file": "samples/drive_night_rain_2__downtown_sub1_00000171.npz",
+      "ground_truth": {
+        "Bus": "0",
+        "Car": "1",
+        "LongVehicle": "0",
+        "Pedestrian": "0",
+        "Truck": "0",
+        "Van": "1"
+      },
+      "is_recovery_clip": false,
+      "sample_id": "drive_night_rain_2__downtown_sub1_00000171",
+      "sensor_sync": {
+        "gps": {
+          "delta_ms": 0.0,
+          "eligible": false,
+          "grade": "APPROXIMATE"
+        },
+        "imu": {
+          "delta_ms": 0.0,
+          "eligible": false,
+          "grade": "APPROXIMATE"
+        },
+        "lidar": {
+          "delta_ms": 0.0,
+          "eligible": true,
+          "grade": "EXACT"
+        },
+        "radar_cmht": {
+          "delta_ms": 0.0,
+          "eligible": false,
+          "grade": "APPROXIMATE"
+        },
+        "rgb": {
+          "delta_ms": 0.0,
+          "eligible": true,
+          "grade": "EXACT"
+        },
+        "thermal": {
+          "delta_ms": 0.0,
+          "eligible": true,
+          "grade": "EXACT"
+        }
+      },
+      "split": "test"
+    },
+    {
+      "anchor_timestamp": 22.3,
+      "drive_id": "drive_night_rain_2__downtown_sub1",
+      "file": "samples/drive_night_rain_2__downtown_sub1_00000223.npz",
+      "ground_truth": {
+        "Bus": "0",
+        "Car": "2+",
+        "LongVehicle": "0",
+        "Pedestrian": "0",
+        "Truck": "2+",
+        "Van": "1"
+      },
+      "is_recovery_clip": false,
+      "sample_id": "drive_night_rain_2__downtown_sub1_00000223",
+      "sensor_sync": {
+        "gps": {
+          "delta_ms": 0.0,
+          "eligible": false,
+          "grade": "APPROXIMATE"
+        },
+        "imu": {
+          "delta_ms": 0.0,
+          "eligible": false,
+          "grade": "APPROXIMATE"
+        },
+        "lidar": {
+          "delta_ms": 0.0,
+          "eligible": true,
+          "grade": "EXACT"
+        },
+        "radar_cmht": {
+          "delta_ms": 0.0,
+          "eligible": false,
+          "grade": "APPROXIMATE"
+        },
+        "rgb": {
+          "delta_ms": 0.0,
+          "eligible": true,
+          "grade": "EXACT"
+        },
+        "thermal": {
+          "delta_ms": 0.0,
+          "eligible": true,
+          "grade": "EXACT"
+        }
+      },
+      "split": "test"
+    },
+    {
+      "anchor_timestamp": 27.5,
+      "drive_id": "drive_night_rain_2__downtown_sub1",
+      "file": "samples/drive_night_rain_2__downtown_sub1_00000275.npz",
+      "ground_truth": {
+        "Bus": "0",
+        "Car": "2+",
+        "LongVehicle": "0",
+        "Pedestrian": "0",
+        "Truck": "1",
+        "Van": "1"
+      },
+      "is_recovery_clip": false,
+      "sample_id": "drive_night_rain_2__downtown_sub1_00000275",
+      "sensor_sync": {
+        "gps": {
+          "delta_ms": 0.0,
+          "eligible": false,
+          "grade": "APPROXIMATE"
+        },
+        "imu": {
+          "delta_ms": 0.0,
+          "eligible": false,
+          "grade": "APPROXIMATE"
+        },
+        "lidar": {
+          "delta_ms": 0.0,
+          "eligible": true,
+          "grade": "EXACT"
+        },
+        "radar_cmht": {
+          "delta_ms": 0.0,
+          "eligible": false,
+          "grade": "APPROXIMATE"
+        },
+        "rgb": {
+          "delta_ms": 0.0,
+          "eligible": true,
+          "grade": "EXACT"
+        },
+        "thermal": {
+          "delta_ms": 0.0,
+          "eligible": true,
+          "grade": "EXACT"
+        }
+      },
+      "split": "test"
+    },
+    {
+      "anchor_timestamp": 32.7,
+      "drive_id": "drive_night_rain_2__downtown_sub1",
+      "file": "samples/drive_night_rain_2__downtown_sub1_00000327.npz",
+      "ground_truth": {
+        "Bus": "0",
+        "Car": "1",
+        "LongVehicle": "0",
+        "Pedestrian": "0",
+        "Truck": "0",
+        "Van": "0"
+      },
+      "is_recovery_clip": false,
+      "sample_id": "drive_night_rain_2__downtown_sub1_00000327",
+      "sensor_sync": {
+        "gps": {
+          "delta_ms": 0.0,
+          "eligible": false,
+          "grade": "APPROXIMATE"
+        },
+        "imu": {
+          "delta_ms": 0.0,
+          "eligible": false,
+          "grade": "APPROXIMATE"
+        },
+        "lidar": {
+          "delta_ms": 0.0,
+          "eligible": true,
+          "grade": "EXACT"
+        },
+        "radar_cmht": {
+          "delta_ms": 0.0,
+          "eligible": false,
+          "grade": "APPROXIMATE"
+        },
+        "rgb": {
+          "delta_ms": 0.0,
+          "eligible": true,
+          "grade": "EXACT"
+        },
+        "thermal": {
+          "delta_ms": 0.0,
+          "eligible": true,
+          "grade": "EXACT"
+        }
+      },
+      "split": "test"
+    },
+    {
+      "anchor_timestamp": 37.9,
+      "drive_id": "drive_night_rain_2__downtown_sub1",
+      "file": "samples/drive_night_rain_2__downtown_sub1_00000379.npz",
+      "ground_truth": {
+        "Bus": "0",
+        "Car": "2+",
+        "LongVehicle": "0",
+        "Pedestrian": "0",
+        "Truck": "0",
+        "Van": "0"
+      },
+      "is_recovery_clip": false,
+      "sample_id": "drive_night_rain_2__downtown_sub1_00000379",
+      "sensor_sync": {
+        "gps": {
+          "delta_ms": 0.0,
+          "eligible": false,
+          "grade": "APPROXIMATE"
+        },
+        "imu": {
+          "delta_ms": 0.0,
+          "eligible": false,
+          "grade": "APPROXIMATE"
+        },
+        "lidar": {
+          "delta_ms": 0.0,
+          "eligible": true,
+          "grade": "EXACT"
+        },
+        "radar_cmht": {
+          "delta_ms": 0.0,
+          "eligible": false,
+          "grade": "APPROXIMATE"
+        },
+        "rgb": {
+          "delta_ms": 0.0,
+          "eligible": true,
+          "grade": "EXACT"
+        },
+        "thermal": {
+          "delta_ms": 0.0,
+          "eligible": true,
+          "grade": "EXACT"
+        }
+      },
+      "split": "test"
+    },
+    {
+      "anchor_timestamp": 43.1,
+      "drive_id": "drive_night_rain_2__downtown_sub1",
+      "file": "samples/drive_night_rain_2__downtown_sub1_00000431.npz",
+      "ground_truth": {
+        "Bus": "0",
+        "Car": "2+",
+        "LongVehicle": "0",
+        "Pedestrian": "0",
+        "Truck": "0",
+        "Van": "1"
+      },
+      "is_recovery_clip": false,
+      "sample_id": "drive_night_rain_2__downtown_sub1_00000431",
+      "sensor_sync": {
+        "gps": {
+          "delta_ms": 0.0,
+          "eligible": false,
+          "grade": "APPROXIMATE"
+        },
+        "imu": {
+          "delta_ms": 0.0,
+          "eligible": false,
+          "grade": "APPROXIMATE"
+        },
+        "lidar": {
+          "delta_ms": 0.0,
+          "eligible": true,
+          "grade": "EXACT"
+        },
+        "radar_cmht": {
+          "delta_ms": 0.0,
+          "eligible": false,
+          "grade": "APPROXIMATE"
+        },
+        "rgb": {
+          "delta_ms": 0.0,
+          "eligible": true,
+          "grade": "EXACT"
+        },
+        "thermal": {
+          "delta_ms": 0.0,
+          "eligible": true,
+          "grade": "EXACT"
+        }
+      },
+      "split": "test"
+    },
+    {
+      "anchor_timestamp": 48.3,
+      "drive_id": "drive_night_rain_2__downtown_sub1",
+      "file": "samples/drive_night_rain_2__downtown_sub1_00000483.npz",
+      "ground_truth": {
+        "Bus": "0",
+        "Car": "1",
+        "LongVehicle": "0",
+        "Pedestrian": "0",
+        "Truck": "0",
+        "Van": "0"
+      },
+      "is_recovery_clip": false,
+      "sample_id": "drive_night_rain_2__downtown_sub1_00000483",
+      "sensor_sync": {
+        "gps": {
+          "delta_ms": 0.0,
+          "eligible": false,
+          "grade": "APPROXIMATE"
+        },
+        "imu": {
+          "delta_ms": 0.0,
+          "eligible": false,
+          "grade": "APPROXIMATE"
+        },
+        "lidar": {
+          "delta_ms": 0.0,
+          "eligible": true,
+          "grade": "EXACT"
+        },
+        "radar_cmht": {
+          "delta_ms": 0.0,
+          "eligible": false,
+          "grade": "APPROXIMATE"
+        },
+        "rgb": {
+          "delta_ms": 0.0,
+          "eligible": true,
+          "grade": "EXACT"
+        },
+        "thermal": {
+          "delta_ms": 0.0,
+          "eligible": true,
+          "grade": "EXACT"
+        }
+      },
+      "split": "test"
+    },
+    {
+      "anchor_timestamp": 55.400000000000006,
+      "drive_id": "drive_night_rain_2__downtown_sub1",
+      "file": "samples/drive_night_rain_2__downtown_sub1_00000554.npz",
+      "ground_truth": {
+        "Bus": "0",
+        "Car": "1",
+        "LongVehicle": "0",
+        "Pedestrian": "0",
+        "Truck": "0",
+        "Van": "0"
+      },
+      "is_recovery_clip": false,
+      "sample_id": "drive_night_rain_2__downtown_sub1_00000554",
+      "sensor_sync": {
+        "gps": {
+          "delta_ms": 0.0,
+          "eligible": false,
+          "grade": "APPROXIMATE"
+        },
+        "imu": {
+          "delta_ms": 0.0,
+          "eligible": false,
+          "grade": "APPROXIMATE"
+        },
+        "lidar": {
+          "delta_ms": 0.0,
+          "eligible": true,
+          "grade": "EXACT"
+        },
+        "radar_cmht": {
+          "delta_ms": 0.0,
+          "eligible": false,
+          "grade": "APPROXIMATE"
+        },
+        "rgb": {
+          "delta_ms": 0.0,
+          "eligible": true,
+          "grade": "EXACT"
+        },
+        "thermal": {
+          "delta_ms": 0.0,
+          "eligible": true,
+          "grade": "EXACT"
+        }
+      },
+      "split": "test"
+    },
+    {
+      "anchor_timestamp": 60.6,
+      "drive_id": "drive_night_rain_2__downtown_sub1",
+      "file": "samples/drive_night_rain_2__downtown_sub1_00000606.npz",
+      "ground_truth": {
+        "Bus": "0",
+        "Car": "1",
+        "LongVehicle": "0",
+        "Pedestrian": "0",
+        "Truck": "1",
+        "Van": "1"
+      },
+      "is_recovery_clip": false,
+      "sample_id": "drive_night_rain_2__downtown_sub1_00000606",
+      "sensor_sync": {
+        "gps": {
+          "delta_ms": 0.0,
+          "eligible": false,
+          "grade": "APPROXIMATE"
+        },
+        "imu": {
+          "delta_ms": 0.0,
+          "eligible": false,
+          "grade": "APPROXIMATE"
+        },
+        "lidar": {
+          "delta_ms": 0.0,
+          "eligible": true,
+          "grade": "EXACT"
+        },
+        "radar_cmht": {
+          "delta_ms": 0.0,
+          "eligible": false,
+          "grade": "APPROXIMATE"
+        },
+        "rgb": {
+          "delta_ms": 0.0,
+          "eligible": true,
+          "grade": "EXACT"
+        },
+        "thermal": {
+          "delta_ms": 0.0,
+          "eligible": true,
+          "grade": "EXACT"
+        }
+      },
+      "split": "test"
+    }
+  ]
+}

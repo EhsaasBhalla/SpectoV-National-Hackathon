@@ -1,0 +1,13 @@
+{
+  "architecture": "InferaMultiModalNet",
+  "embedding_dim": 128,
+  "enable_latent_reconstruction": true,
+  "fusion_mode": "attention",
+  "image_size": 224,
+  "lidar_points": 1024,
+  "num_buckets": 3,
+  "num_classes": 6,
+  "radar_points": 1024,
+  "rgb_backbone": "resnet18",
+  "thermal_backbone": "compact_cnn"
+}

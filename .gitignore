@@ -13,17 +13,24 @@ env/
 .env
 .env.*
 !.env.example
+!backend/.env
 *.pem
 *.key
 
 # Runtime caches, SQLite local DB, & generated binary bundles
 backend/model_cache/
-backend/local_artifacts/
+backend/local_artifacts/*
+!backend/local_artifacts/catalog/
+backend/local_artifacts/catalog/versions/*
+!backend/local_artifacts/catalog/versions/v3-grandmaster/
+!backend/local_artifacts/catalog/versions/v2-masked-latent/
+!backend/local_artifacts/replay_bundle/
 model_cache/
 wandb/
 infera_work/
 checkpoints/
 *.db
+!backend/local_artifacts/infera_state.db
 *.sqlite
 *.sqlite3
 

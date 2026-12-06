@@ -1,0 +1,349 @@
+{
+  "downtown_e_to_w_bag": {
+    "format": "ros2_bag_db3",
+    "path": "/kaggle/working/infera_v3/cmht_union/downtown_e_to_w_bag",
+    "status": "AUDIT_ONLY_UNLABELED_BAG"
+  },
+  "drive_dusk_1": {
+    "gps": {
+      "count": 4929,
+      "dir": "/kaggle/working/infera_v3/cmht_union/drive_dusk_1/Gps_Imu/data",
+      "ext": ".txt",
+      "folder": "gps_imu/data",
+      "format": "cmht_gps_imu_txt_dir",
+      "timestamp_file": "/kaggle/working/infera_v3/cmht_union/drive_dusk_1/Gps_Imu/data/timestamp.txt"
+    },
+    "imu": {
+      "count": 4929,
+      "dir": "/kaggle/working/infera_v3/cmht_union/drive_dusk_1/Gps_Imu/data",
+      "ext": ".txt",
+      "folder": "gps_imu/data",
+      "format": "cmht_gps_imu_txt_dir",
+      "timestamp_file": "/kaggle/working/infera_v3/cmht_union/drive_dusk_1/Gps_Imu/data/timestamp.txt"
+    },
+    "labels": {
+      "count": 3377,
+      "dir": "/kaggle/working/infera_v3/cmht_union/drive_dusk_1/label",
+      "ext": ".json",
+      "folder": "label"
+    },
+    "lidar": {
+      "count": 4929,
+      "dir": "/kaggle/working/infera_v3/cmht_union/drive_dusk_1/lidar",
+      "folder": "lidar",
+      "schema": {
+        "count": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "data": "binary",
+        "fields": [
+          "x",
+          "y",
+          "z",
+          "intensity"
+        ],
+        "points": 53650,
+        "size": [
+          8,
+          8,
+          8,
+          8
+        ],
+        "type": [
+          "F",
+          "F",
+          "F",
+          "F"
+        ]
+      },
+      "timestamp_file": "/kaggle/working/infera_v3/cmht_union/drive_dusk_1/lidar/timestamp.txt"
+    },
+    "radar_cmht": {
+      "count": 4929,
+      "dir": "/kaggle/working/infera_v3/cmht_union/drive_dusk_1/radar",
+      "folder": "radar",
+      "schema": {
+        "count": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "data": "binary",
+        "fields": [
+          "x",
+          "y",
+          "z",
+          "vr"
+        ],
+        "points": 356,
+        "size": [
+          8,
+          8,
+          8,
+          8
+        ],
+        "type": [
+          "F",
+          "F",
+          "F",
+          "F"
+        ]
+      },
+      "timestamp_file": "/kaggle/working/infera_v3/cmht_union/drive_dusk_1/radar/timestamp.txt"
+    },
+    "rgb": {
+      "count": 4929,
+      "dir": "/kaggle/working/infera_v3/cmht_union/drive_dusk_1/camera/front",
+      "folder": "camera/front",
+      "mode": "RGB",
+      "size": [
+        1280,
+        720
+      ],
+      "timestamp_file": "/kaggle/working/infera_v3/cmht_union/drive_dusk_1/camera/front/timestamp.txt"
+    },
+    "thermal": {
+      "count": 4929,
+      "dir": "/kaggle/working/infera_v3/cmht_union/drive_dusk_1/camera/ir",
+      "folder": "camera/ir",
+      "mode": "L",
+      "size": [
+        640,
+        512
+      ],
+      "timestamp_file": "/kaggle/working/infera_v3/cmht_union/drive_dusk_1/camera/ir/timestamp.txt"
+    }
+  },
+  "drive_night_rain_1__downtown_sub0": {
+    "gps": {
+      "count": 2078,
+      "dir": "/kaggle/working/infera_v3/cmht_union/drive_night_rain_1/downtown_sub0/Gps_Imu/data",
+      "ext": ".txt",
+      "folder": "gps_imu/data",
+      "format": "cmht_gps_imu_txt_dir",
+      "timestamp_file": null
+    },
+    "imu": {
+      "count": 2078,
+      "dir": "/kaggle/working/infera_v3/cmht_union/drive_night_rain_1/downtown_sub0/Gps_Imu/data",
+      "ext": ".txt",
+      "folder": "gps_imu/data",
+      "format": "cmht_gps_imu_txt_dir",
+      "timestamp_file": null
+    },
+    "labels": {
+      "count": 1868,
+      "dir": "/kaggle/working/infera_v3/cmht_union/drive_night_rain_1/downtown_sub0/label",
+      "ext": ".json",
+      "folder": "label"
+    },
+    "lidar": {
+      "count": 2083,
+      "dir": "/kaggle/working/infera_v3/cmht_union/drive_night_rain_1/downtown_sub0/lidar",
+      "folder": "lidar",
+      "schema": {
+        "count": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "data": "binary",
+        "fields": [
+          "x",
+          "y",
+          "z",
+          "intensity"
+        ],
+        "points": 57561,
+        "size": [
+          8,
+          8,
+          8,
+          8
+        ],
+        "type": [
+          "F",
+          "F",
+          "F",
+          "F"
+        ]
+      },
+      "timestamp_file": null
+    },
+    "radar_cmht": {
+      "count": 2078,
+      "dir": "/kaggle/working/infera_v3/cmht_union/drive_night_rain_1/downtown_sub0/radar",
+      "folder": "radar",
+      "schema": {
+        "count": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "data": "binary",
+        "fields": [
+          "x",
+          "y",
+          "z",
+          "vr"
+        ],
+        "points": 405,
+        "size": [
+          8,
+          8,
+          8,
+          8
+        ],
+        "type": [
+          "F",
+          "F",
+          "F",
+          "F"
+        ]
+      },
+      "timestamp_file": null
+    },
+    "rgb": {
+      "count": 2072,
+      "dir": "/kaggle/working/infera_v3/cmht_union/drive_night_rain_1/downtown_sub0/camera/front",
+      "folder": "camera/front",
+      "mode": "RGB",
+      "size": [
+        1280,
+        720
+      ],
+      "timestamp_file": null
+    },
+    "thermal": {
+      "count": 2068,
+      "dir": "/kaggle/working/infera_v3/cmht_union/drive_night_rain_1/downtown_sub0/camera/ir",
+      "folder": "camera/ir",
+      "mode": "L",
+      "size": [
+        640,
+        512
+      ],
+      "timestamp_file": null
+    }
+  },
+  "drive_night_rain_2__downtown_sub1": {
+    "gps": {
+      "count": 671,
+      "dir": "/kaggle/working/infera_v3/cmht_union/drive_night_rain_2/downtown_sub1/Gps_Imu/data",
+      "ext": ".txt",
+      "folder": "gps_imu/data",
+      "format": "cmht_gps_imu_txt_dir",
+      "timestamp_file": null
+    },
+    "imu": {
+      "count": 671,
+      "dir": "/kaggle/working/infera_v3/cmht_union/drive_night_rain_2/downtown_sub1/Gps_Imu/data",
+      "ext": ".txt",
+      "folder": "gps_imu/data",
+      "format": "cmht_gps_imu_txt_dir",
+      "timestamp_file": null
+    },
+    "labels": {
+      "count": 647,
+      "dir": "/kaggle/working/infera_v3/cmht_union/drive_night_rain_2/downtown_sub1/label",
+      "ext": ".json",
+      "folder": "label"
+    },
+    "lidar": {
+      "count": 672,
+      "dir": "/kaggle/working/infera_v3/cmht_union/drive_night_rain_2/downtown_sub1/lidar",
+      "folder": "lidar",
+      "schema": {
+        "count": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "data": "binary",
+        "fields": [
+          "x",
+          "y",
+          "z",
+          "intensity"
+        ],
+        "points": 52717,
+        "size": [
+          8,
+          8,
+          8,
+          8
+        ],
+        "type": [
+          "F",
+          "F",
+          "F",
+          "F"
+        ]
+      },
+      "timestamp_file": null
+    },
+    "radar_cmht": {
+      "count": 671,
+      "dir": "/kaggle/working/infera_v3/cmht_union/drive_night_rain_2/downtown_sub1/radar",
+      "folder": "radar",
+      "schema": {
+        "count": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "data": "binary",
+        "fields": [
+          "x",
+          "y",
+          "z",
+          "vr"
+        ],
+        "points": 1101,
+        "size": [
+          8,
+          8,
+          8,
+          8
+        ],
+        "type": [
+          "F",
+          "F",
+          "F",
+          "F"
+        ]
+      },
+      "timestamp_file": null
+    },
+    "rgb": {
+      "count": 669,
+      "dir": "/kaggle/working/infera_v3/cmht_union/drive_night_rain_2/downtown_sub1/camera/front",
+      "folder": "camera/front",
+      "mode": "RGB",
+      "size": [
+        1280,
+        720
+      ],
+      "timestamp_file": null
+    },
+    "thermal": {
+      "count": 669,
+      "dir": "/kaggle/working/infera_v3/cmht_union/drive_night_rain_2/downtown_sub1/camera/ir",
+      "folder": "camera/ir",
+      "mode": "L",
+      "size": [
+        640,
+        512
+      ],
+      "timestamp_file": null
+    }
+  }
+}

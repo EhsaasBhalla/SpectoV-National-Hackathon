@@ -1,0 +1,8 @@
+{
+  "best-validation": "v3-grandmaster",
+  "candidate": "v3-grandmaster",
+  "production": "v3-grandmaster",
+  "staging": "v2-masked-latent",
+  "v2-masked-latent": "v2-masked-latent",
+  "v3-grandmaster": "v3-grandmaster"
+}

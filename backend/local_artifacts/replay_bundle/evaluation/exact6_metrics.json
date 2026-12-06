@@ -1,0 +1,61 @@
+{
+  "abstain_rate": 0.0,
+  "brier": 0.15,
+  "coverage": 1.0,
+  "ece": 0.1511,
+  "eval_split_used": "exact6_split==test",
+  "macro_f1_all6": 0.165,
+  "macro_f1_supported_classes": 0.9902,
+  "mean_bucket_acc": 0.9337,
+  "n_samples": 724,
+  "nll": 0.3028,
+  "per_class": {
+    "Bus": {
+      "bucket_acc": 1.0,
+      "precision": null,
+      "presence_f1": null,
+      "recall": null,
+      "support": 0
+    },
+    "Car": {
+      "bucket_acc": 0.7072,
+      "precision": 0.9807,
+      "presence_f1": 0.9902,
+      "recall": 1.0,
+      "support": 710
+    },
+    "LongVehicle": {
+      "bucket_acc": 1.0,
+      "precision": null,
+      "presence_f1": null,
+      "recall": null,
+      "support": 0
+    },
+    "Pedestrian": {
+      "bucket_acc": 1.0,
+      "precision": null,
+      "presence_f1": null,
+      "recall": null,
+      "support": 0
+    },
+    "Truck": {
+      "bucket_acc": 0.895,
+      "precision": null,
+      "presence_f1": null,
+      "recall": null,
+      "support": 0
+    },
+    "Van": {
+      "bucket_acc": 1.0,
+      "precision": null,
+      "presence_f1": null,
+      "recall": null,
+      "support": 0
+    }
+  },
+  "selective_bucket_acc_on_estimate": 0.9337,
+  "selective_macro_f1_on_estimate": 0.9902,
+  "split_protocol": "within_drive_temporal_holdout",
+  "status": "EVALUATED",
+  "temperature": 0.9582
+}

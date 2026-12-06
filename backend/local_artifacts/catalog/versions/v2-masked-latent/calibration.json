@@ -1,0 +1,97 @@
+{
+  "abstain_uncertainty_threshold": 0.75,
+  "calibrated_calib": {
+    "brier": 0.3102,
+    "ece": 0.0481,
+    "nll": 0.5459
+  },
+  "calibration_n_samples": 835,
+  "calibration_split_used": "core3_split==calib",
+  "calibration_version": "calibration-v1",
+  "group_metrics": {
+    "all_core": {
+      "brier": 0.3102,
+      "ece": 0.0481,
+      "macro_f1_supported": 0.3798,
+      "n_samples": 835,
+      "nll": 0.5459,
+      "status": "EVALUATED"
+    },
+    "exact_six": {
+      "brier": 0.1948,
+      "ece": 0.1157,
+      "macro_f1_supported": 0.5496,
+      "n_samples": 607,
+      "nll": 0.3654,
+      "split": "exact6_split==val",
+      "status": "EVALUATED"
+    },
+    "one_core_missing": {
+      "brier": 0.3364,
+      "ece": 0.0462,
+      "macro_f1_supported": 0.3748,
+      "n_samples": 2505,
+      "nll": 0.5888,
+      "status": "EVALUATED"
+    },
+    "two_core_missing": {
+      "brier": 0.3435,
+      "ece": 0.0592,
+      "macro_f1_supported": 0.3664,
+      "n_samples": 2505,
+      "nll": 0.6074,
+      "status": "EVALUATED"
+    }
+  },
+  "method": "temperature_scaling",
+  "min_eligible_quality": 0.1,
+  "risk_coverage_curve": [
+    {
+      "coverage": 0.9605,
+      "selective_bucket_acc": 0.7616,
+      "uncertainty_threshold": 0.55
+    },
+    {
+      "coverage": 1.0,
+      "selective_bucket_acc": 0.7595,
+      "uncertainty_threshold": 0.65
+    },
+    {
+      "coverage": 1.0,
+      "selective_bucket_acc": 0.7595,
+      "uncertainty_threshold": 0.75
+    },
+    {
+      "coverage": 1.0,
+      "selective_bucket_acc": 0.7595,
+      "uncertainty_threshold": 0.85
+    },
+    {
+      "coverage": 1.0,
+      "selective_bucket_acc": 0.7595,
+      "uncertainty_threshold": 0.9
+    },
+    {
+      "coverage": 1.0,
+      "selective_bucket_acc": 0.7595,
+      "uncertainty_threshold": 0.95
+    },
+    {
+      "coverage": 1.0,
+      "selective_bucket_acc": 0.7595,
+      "uncertainty_threshold": 1.0
+    }
+  ],
+  "support_groups": [
+    "all_core",
+    "one_core_missing",
+    "two_core_missing",
+    "exact_six"
+  ],
+  "temperature": 1.4733,
+  "uncalibrated_calib": {
+    "brier": 0.3249,
+    "ece": 0.0907,
+    "nll": 0.5886
+  }
+}

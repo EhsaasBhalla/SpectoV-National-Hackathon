@@ -1,0 +1,27 @@
+{
+  "lidar_scale": [
+    50.0,
+    50.0,
+    5.0,
+    255.0
+  ],
+  "preprocess_version": "preprocess-v1",
+  "radar_scale": [
+    50.0,
+    50.0,
+    5.0,
+    30.0
+  ],
+  "rgb_mean": [
+    0.2919,
+    0.294185,
+    0.28057
+  ],
+  "rgb_std": [
+    0.230059,
+    0.240048,
+    0.242208
+  ],
+  "thermal_mean": 0.538307,
+  "thermal_std": 0.23311
+}

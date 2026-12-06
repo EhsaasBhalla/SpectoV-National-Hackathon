@@ -1,0 +1,13 @@
+eval_split,class_idx,class_name,f1,bucket_f1,acc,support_pos
+core3_test,0,Car,0.9243557772236076,0.29893494934971815,0.4234930448222566,556
+core3_test,1,Truck,0.05947955390334572,0.27349280800500314,0.60741885625966,251
+core3_test,2,Van,0.0,0.23272971160295106,0.5363214837712519,300
+core3_test,3,Pedestrian,,,1.0,0
+core3_test,4,Bus,,,1.0,0
+core3_test,5,LongVehicle,,,1.0,0
+exact6_test,0,Car,0.9902370990237099,0.47580042357044977,0.7071823204419889,710
+exact6_test,1,Truck,,,0.8950276243093923,0
+exact6_test,2,Van,,,1.0,0
+exact6_test,3,Pedestrian,,,1.0,0
+exact6_test,4,Bus,,,1.0,0
+exact6_test,5,LongVehicle,,,1.0,0

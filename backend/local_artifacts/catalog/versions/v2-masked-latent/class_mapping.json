@@ -1,0 +1,15 @@
+{
+  "idx_to_bucket": [
+    "0",
+    "1",
+    "2+"
+  ],
+  "idx_to_class": [
+    "Car",
+    "Truck",
+    "Van",
+    "Pedestrian",
+    "Bus",
+    "LongVehicle"
+  ]
+}

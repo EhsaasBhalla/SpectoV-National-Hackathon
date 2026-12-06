@@ -1,0 +1,39 @@
+{
+  "architecture": "InferaEnsembleWrapper",
+  "enable_latent_reconstruction": true,
+  "ensemble_strategy": "diverse_top_k_ensemble",
+  "image_size": 224,
+  "lidar_points": 1024,
+  "members": [
+    {
+      "embedding_dim": 128,
+      "enable_latent_reconstruction": true,
+      "fusion_mode": "transformer",
+      "name": "xformer_densenet121_bev",
+      "rgb_backbone": "densenet121",
+      "thermal_backbone": "densenet121_avgconv",
+      "weight": 0.456812
+    },
+    {
+      "embedding_dim": 128,
+      "enable_latent_reconstruction": true,
+      "fusion_mode": "transformer",
+      "name": "xformer_efficientnet_b0_bev",
+      "rgb_backbone": "efficientnet_b0",
+      "thermal_backbone": "efficientnet_b0_avgconv",
+      "weight": 0.295102
+    },
+    {
+      "embedding_dim": 128,
+      "enable_latent_reconstruction": true,
+      "fusion_mode": "gated",
+      "name": "gated_resnet18_bev",
+      "rgb_backbone": "resnet18",
+      "thermal_backbone": "resnet18_avgconv",
+      "weight": 0.248085
+    }
+  ],
+  "num_buckets": 3,
+  "num_classes": 6,
+  "radar_points": 1024
+}

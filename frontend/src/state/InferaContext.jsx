@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
 import {
@@ -15,8 +15,8 @@ import { fetchModels } from "../api/models.js";
 import { simulateRecovery } from "../api/recovery.js";
 import { fetchDrives, fetchSamples, fetchSampleSensorStatus } from "../api/samples.js";
 import { CMHT_RESOLVED_CONFIG, resolveDomainConfig } from "../domain/domainConfig.js";
+import { InferaContext } from "./inferaContextRef.js";
 
-const InferaContext = createContext(null);
 const THEME_STORAGE_KEY = "infera_theme";
 const AUTH_HINT_STORAGE_KEY = "infera_auth_hint";
 

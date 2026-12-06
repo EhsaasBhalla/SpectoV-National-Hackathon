@@ -370,7 +370,7 @@ class AiExplainerService:
         if not api_key:
             raise RuntimeError("GEMINI_API_KEY is not configured on backend server.")
 
-        model = self.llm.gemini_model or "gemini-2.5-flash"
+        model = self.llm.gemini_model or "gemini-3.5-flash-lite"
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
         prompt_text = (
             "TELEMETRY_FACT_JSON:\n"
@@ -448,7 +448,7 @@ class AiExplainerService:
                     "fact_snapshot": snapshot,
                 }
             except (urllib.error.URLError, TimeoutError, ValueError, KeyError, json.JSONDecodeError) as exc:
-                fallback_reason = re.sub(r"AIza[0-9A-Za-z_-]+", "[REDACTED_KEY]", str(exc))
+                fallback_reason = re.sub(r"(?:AIza|AQ\.Ab)[0-9A-Za-z_-]+", "[REDACTED_KEY]", str(exc))
 
         explanation = build_deterministic_explanation(snapshot)
         return {

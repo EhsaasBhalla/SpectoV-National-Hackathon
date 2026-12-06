@@ -1,0 +1,35 @@
+{
+  "calibration_version": "calibration-v1",
+  "challenge": "SenseFusion \u2014 SNH-AI-04",
+  "class_names": [
+    "Car",
+    "Truck",
+    "Van",
+    "Pedestrian",
+    "Bus",
+    "LongVehicle"
+  ],
+  "contract_version": "infera-inference-v1",
+  "count_buckets": [
+    "0",
+    "1",
+    "2+"
+  ],
+  "dataset_profiles": [
+    "cmht-core3",
+    "cmht-exact6"
+  ],
+  "input_schema_version": "cmht-schema-v1",
+  "preprocess_version": "preprocess-v1",
+  "presence_derivation": "1 - P(bucket == '0')",
+  "project": "infera",
+  "sensor_order": [
+    "rgb",
+    "thermal",
+    "lidar",
+    "radar_cmht",
+    "imu",
+    "gps"
+  ],
+  "task": "scene_state_count_bucket"
+}
