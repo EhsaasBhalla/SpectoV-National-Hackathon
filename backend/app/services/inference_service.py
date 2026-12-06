@@ -127,6 +127,21 @@ def execute_model_pass(
         )
         for s, b_log in branch_logits_np.items()
     }
+    member_cal_probs_np = None
+    member_weights_np = None
+    if member_probs_np is not None and member_probs_np.ndim == 3:
+        member_logits = np.log(np.clip(member_probs_np, 1e-7, 1.0))
+        ev_members = np.full(member_probs_np.shape[0], has_evidence, dtype=bool)
+        member_cal_probs_np = apply_temperature(
+            member_logits,
+            temperature,
+            class_logit_bias=class_logit_bias,
+            has_evidence=ev_members,
+        )
+        raw_w = getattr(bundle.model, "weights", None)
+        if raw_w is not None:
+            member_weights_np = raw_w.detach().cpu().numpy()
+
     scene_uncertainty = float(compute_scene_uncertainty(cal_probs[None])[0])
     branch_disagreements, uncertainty_decomposition = compute_uncertainty_decomposition(
         cal_probs=cal_probs,
@@ -134,8 +149,9 @@ def execute_model_pass(
         alphas=alphas_np,
         sensor_health=health_info,
         has_evidence=has_evidence,
-        member_probs=member_probs_np,
+        member_probs=member_cal_probs_np,
         sensor_order=sensor_order,
+        member_weights=member_weights_np,
     )
 
     descriptors = extract_sensor_descriptors(

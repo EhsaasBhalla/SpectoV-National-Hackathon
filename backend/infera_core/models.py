@@ -851,10 +851,11 @@ def compute_uncertainty_decomposition(
     has_evidence: bool,
     member_probs: Optional[np.ndarray] = None,
     sensor_order: Sequence[str] = SENSOR_ORDER,
+    member_weights: Optional[np.ndarray] = None,
 ) -> tuple[Dict[str, Optional[float]], Dict[str, Any]]:
     """
-    Compute per-sensor branch disagreement against the fused posterior plus honest
-    ensemble epistemic/aleatoric decomposition (returning null when single-model).
+    Compute per-sensor branch disagreement against the fused posterior plus calibrated
+    ensemble epistemic/aleatoric BALD decomposition (returning null when single-model).
     """
     total_h = float(compute_scene_uncertainty(cal_probs[None])[0])
     active_sensors = [s for s in sensor_order if bool(sensor_health.get(s, {}).get("available", False))]
@@ -890,10 +891,18 @@ def compute_uncertainty_decomposition(
             aleatoric = round(total_h, 4)
             epistemic = 0.0
         else:
+            if member_weights is not None and len(member_weights) == n_members:
+                w = np.clip(np.asarray(member_weights, dtype=np.float64), 0.0, None)
+                w_sum = float(w.sum())
+                w = w / w_sum if w_sum > 1e-8 else np.full(n_members, 1.0 / n_members)
+            else:
+                w = np.full(n_members, 1.0 / n_members, dtype=np.float64)
             member_entropies = compute_scene_uncertainty(member_probs)
-            aleatoric_raw = float(member_entropies.mean())
-            epistemic_raw = max(0.0, total_h - aleatoric_raw)
-            aleatoric = round(aleatoric_raw, 4)
+            aleatoric_raw = float(np.sum(w * member_entropies))
+            ens_mix = np.tensordot(w, np.asarray(member_probs, dtype=np.float64), axes=(0, 0))
+            mix_h = float(compute_scene_uncertainty(ens_mix[None])[0])
+            epistemic_raw = max(0.0, mix_h - aleatoric_raw)
+            aleatoric = round(min(total_h, aleatoric_raw), 4)
             epistemic = round(epistemic_raw, 4)
 
     decomposition: Dict[str, Any] = {

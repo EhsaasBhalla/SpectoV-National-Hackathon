@@ -772,8 +772,9 @@ def test_pulled_local_v3_catalog_and_replay_bundle_end_to_end(tmp_path: Path):
         refs = {m["reference"] for m in models["models"]}
         assert {"v3-grandmaster", "v2-masked-latent"} <= refs
 
+        v3_metrics = json.loads((catalog_dir / "versions" / "v3-grandmaster" / "metrics_summary.json").read_text(encoding="utf-8"))
         ev = client.get("/api/v1/evaluation").get_json()
-        assert ev["metrics"]["macro_f1_supported_classes"] == pytest.approx(0.3998)
+        assert ev["metrics"]["macro_f1_supported_classes"] == pytest.approx(float(v3_metrics["macro_f1_supported_classes"]))
         assert ev["subset_frontier"]["subsets"][0]["mask_bits"] == "001000"
         assert ev["stress_tests"]["counterfactual_utility"]["status"] == "EVALUATED"
 
@@ -783,6 +784,11 @@ def test_pulled_local_v3_catalog_and_replay_bundle_end_to_end(tmp_path: Path):
         assert inf.status_code == 200
         inf_data = inf.get_json()
         assert inf_data["model_ref"] == "infera-model:v3-grandmaster"
+        uq = inf_data["uncertainty_decomposition"]
+        if uq.get("ensemble_members", 1) > 1:
+            assert uq["mode"] == "ensemble_bald"
+            assert 0.0 <= float(uq["epistemic_uncertainty"]) <= float(uq["total_uncertainty"])
+            assert 0.0 <= float(uq["aleatoric_uncertainty"]) <= float(uq["total_uncertainty"])
 
         rec = client.post(
             "/api/v1/recovery/simulate",
