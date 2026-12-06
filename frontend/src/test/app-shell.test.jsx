@@ -1897,7 +1897,7 @@ describe("INFERA frontend observatory, Sensor Monitor, Profiles & API integratio
     await waitFor(() => {
       expect(screen.getByRole("button", { name: /2\. Disconnect Camera \(RGB\)/i })).toBeEnabled();
       expect(screen.getByRole("button", { name: /Why 3 Sensors Are UNSYNCED\?/i })).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: /Plain-Language Term Guide/i })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /Telemetry Glossary/i })).toBeInTheDocument();
     });
 
     // Trigger inference run so telemetry-backed AI briefing and reconstruction evidence activate
@@ -1908,8 +1908,8 @@ describe("INFERA frontend observatory, Sensor Monitor, Profiles & API integratio
     });
 
     // Collapsed by default
-    expect(screen.queryByText(/Reading Technical Terms Without ML Background/i)).not.toBeInTheDocument();
-    expect(screen.queryByText(/AI Plain-Language Incident Briefing/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Operator Telemetry Glossary/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/AI Incident Briefing/i)).not.toBeInTheDocument();
 
     // Non-spatial GPS card uses Shared 2x2 Scene Context Proxy while optical RGB uses Reconstructed 2x2 Spatial Activity
     expect(screen.getByText(/Shared 2×2 Scene Context Proxy/i)).toBeInTheDocument();
@@ -1919,14 +1919,15 @@ describe("INFERA frontend observatory, Sensor Monitor, Profiles & API integratio
     fireEvent.click(screen.getByRole("button", { name: /Why 3 Sensors Are UNSYNCED\?/i }));
     expect(screen.getByText(/INFERA intentionally isolates them as/i)).toBeInTheDocument();
 
-    // Toggle plain-language term guide
-    fireEvent.click(screen.getByRole("button", { name: /Plain-Language Term Guide/i }));
-    expect(screen.getByText(/Reading Technical Terms Without ML Background/i)).toBeInTheDocument();
+    // Toggle telemetry glossary
+    fireEvent.click(screen.getByRole("button", { name: /Telemetry Glossary/i }));
+    expect(screen.getByText(/Operator Telemetry Glossary/i)).toBeInTheDocument();
 
     // Request grounded AI briefing
     fireEvent.click(screen.getByRole("button", { name: /Generate AI Explanation/i }));
     await waitFor(() => {
-      expect(screen.getByText(/AI Plain-Language Incident Briefing/i)).toBeInTheDocument();
+      expect(screen.getByText(/AI Incident Briefing/i)).toBeInTheDocument();
+      expect(screen.getByText(/Deterministic System Brief/i)).toBeInTheDocument();
       expect(screen.getByText(/Safe ESTIMATE active on surviving Thermal \+ LiDAR while RGB is offline\./i)).toBeInTheDocument();
       expect(screen.getByText("Certainty 64%")).toBeInTheDocument();
     });

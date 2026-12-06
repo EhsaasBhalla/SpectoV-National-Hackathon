@@ -208,7 +208,7 @@ export function EvaluationPage() {
     <div className={`${styles.root} sf-animate-enter`}>
       <div className={styles.header}>
         <div>
-          <span className="sf-eyebrow">Frozen Test Suite &amp; Honest Calibration</span>
+          <span className="sf-eyebrow">Held-Out Test Suite &amp; Temperature Calibration</span>
           <h1 className={styles.title}>Evaluation, Calibration &amp; Slice Benchmarks</h1>
           <p className={styles.subtitle}>
             Inspect Core-3 and within-drive Exact-6 held-out metrics, temperature scaling ECE gains, risk–coverage

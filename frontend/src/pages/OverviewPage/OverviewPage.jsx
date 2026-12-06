@@ -141,7 +141,7 @@ export function OverviewPage() {
           <span className="sf-eyebrow">Live AI Situation &amp; Missing-Sensor Reconstruction</span>
           <h1 className={styles.title}>Multimodal Scene State &amp; Sensor Resilience</h1>
           <p className={styles.subtitle}>
-            Understand the environment in plain language even when sensors fail: INFERA detects degraded feeds,
+            Maintain clear operational situational awareness even when sensors fail: INFERA detects degraded feeds,
             reconstructs missing evidence from surviving streams and history, quantifies uncertainty, and revalidates
             upon sensor recovery.
           </p>

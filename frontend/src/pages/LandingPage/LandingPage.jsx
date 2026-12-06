@@ -321,7 +321,7 @@ export function LandingPage() {
             })}
           </div>
           <p className={styles.appNote}>
-            Every scenario above can be inspected live on real multi-sensor shards inside Fault Stress Lab and Recovery
+            Every scenario above can be inspected live on recorded multi-sensor frames inside Fault Stress Lab and Recovery
             Timeline.
           </p>
         </section>

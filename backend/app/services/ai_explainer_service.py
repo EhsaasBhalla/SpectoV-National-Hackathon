@@ -353,7 +353,7 @@ def build_deterministic_explanation(snapshot: Dict[str, Any]) -> Dict[str, Any]:
 
 
 class AiExplainerService:
-    """Produces schema-verified plain-language incident explanations via Gemini REST or grounded fallback."""
+    """Produces schema-verified incident explanations via Gemini REST or deterministic fallback."""
 
     def __init__(
         self,
@@ -375,7 +375,7 @@ class AiExplainerService:
         prompt_text = (
             "TELEMETRY_FACT_JSON:\n"
             + json.dumps(snapshot, indent=2)
-            + "\n\nProduce the plain-language incident briefing JSON now."
+            + "\n\nProduce the operational incident briefing JSON now."
         )
         req_body = {
             "system_instruction": {"parts": [{"text": _SYSTEM_PROMPT}]},

@@ -50,7 +50,7 @@ export function ExplainAssistantPanel({ inference, sensorStatusMap }) {
       });
       setAiResult(res);
     } catch (err) {
-      setAiError(err?.message || "Failed generating AI plain-language briefing.");
+      setAiError(err?.message || "Unable to generate AI incident briefing.");
     } finally {
       setAiLoading(false);
     }
@@ -58,8 +58,8 @@ export function ExplainAssistantPanel({ inference, sensorStatusMap }) {
 
   return (
     <div className={styles.wrap}>
-      {/* Clean, Noticeable Interactive Action & Guidance Bar (collapsed drawers by default) */}
-      <div className={styles.actionBar} role="region" aria-label="Plain-language explanations and AI assistant">
+      {/* Interactive Action & Telemetry Reference Bar (drawers collapsed by default) */}
+      <div className={styles.actionBar} role="region" aria-label="Incident briefing and telemetry glossary">
         {hasTelemetry ? (
           <button
             type="button"
@@ -102,7 +102,7 @@ export function ExplainAssistantPanel({ inference, sensorStatusMap }) {
           onClick={() => setShowTermGuide((prev) => !prev)}
         >
           <BookOpen size={14} aria-hidden="true" />
-          <span>{showTermGuide ? "Close Term Guide" : "Plain-Language Term Guide"}</span>
+          <span>{showTermGuide ? "Hide Telemetry Glossary" : "Telemetry Glossary"}</span>
         </button>
       </div>
 
@@ -120,7 +120,7 @@ export function ExplainAssistantPanel({ inference, sensorStatusMap }) {
             <div className={styles.drawerTitle}>
               <AlertCircle size={15} className={styles.brassIcon} aria-hidden="true" />
               <strong>
-                Why {unsynced.map((u) => u.label).join(", ")} Show UNSYNCED (Expected Dataset Safety Guard)
+                Why {unsynced.map((u) => u.label).join(", ")} Show UNSYNCED (Capture Synchronization Policy)
               </strong>
             </div>
             <button
@@ -142,18 +142,18 @@ export function ExplainAssistantPanel({ inference, sensorStatusMap }) {
         </section>
       ) : null}
 
-      {/* Expandable 2: Non-ML Terminology Translator */}
+      {/* Expandable 2: Operator Telemetry Glossary */}
       {showTermGuide ? (
-        <section className={styles.guideDrawer} aria-label="Plain-language terminology guide">
+        <section className={styles.guideDrawer} aria-label="Operator telemetry glossary">
           <div className={styles.drawerHead}>
             <div className={styles.drawerTitle}>
               <BookOpen size={15} className={styles.tealIcon} aria-hidden="true" />
-              <strong>Operator Guide — Reading Technical Terms Without ML Background</strong>
+              <strong>Operator Telemetry Glossary</strong>
             </div>
             <button
               type="button"
               className={styles.closeBtn}
-              aria-label="Close Term Guide"
+              aria-label="Close Telemetry Glossary"
               onClick={() => setShowTermGuide(false)}
             >
               <X size={14} aria-hidden="true" />
@@ -179,8 +179,8 @@ export function ExplainAssistantPanel({ inference, sensorStatusMap }) {
             <div className={styles.termCard}>
               <strong>2×2 &amp; Range Grid on GPS / IMU Cards</strong>
               <p>
-                When Radar, IMU, or GPS lack hardware lock, INFERA shows a shared scene activity estimate built from
-                working LiDAR/Thermal—it is scene context, not raw GPS coordinates.
+                When Radar, IMU, or GPS lack hardware lock, INFERA displays a shared scene activity estimate built from
+                surviving synchronized streams—representing scene context rather than raw GPS coordinates.
               </p>
             </div>
             <div className={styles.termCard}>
@@ -194,15 +194,15 @@ export function ExplainAssistantPanel({ inference, sensorStatusMap }) {
         </section>
       ) : null}
 
-      {/* Expandable 3: AI Incident Briefing (Gemini 2.5 Flash or Grounded Fallback) */}
+      {/* Expandable 3: AI Incident Briefing (Gemini or Deterministic System Brief) */}
       {aiResult?.explanation ? (
-        <section className={styles.aiCard} aria-label="AI generated plain-language incident explanation">
+        <section className={styles.aiCard} aria-label="AI Incident Briefing">
           <div className={styles.drawerHead}>
             <div className={styles.drawerTitle}>
               <Sparkles size={15} className={styles.tealIcon} aria-hidden="true" />
-              <strong>AI Plain-Language Incident Briefing</strong>
+              <strong>AI Incident Briefing</strong>
               <span className={styles.enginePill} data-mode={aiResult.mode}>
-                {aiResult.mode === "gemini_llm" ? `Gemini (${aiResult.model})` : "Grounded Local Summary"}
+                {aiResult.mode === "gemini_llm" ? `Gemini · ${aiResult.model}` : "Deterministic System Brief"}
               </span>
             </div>
             <button
@@ -219,11 +219,11 @@ export function ExplainAssistantPanel({ inference, sensorStatusMap }) {
 
           <div className={styles.aiGrid}>
             <div className={styles.aiCell}>
-              <span className="sf-data-label">Why Sensors Look This Way</span>
+              <span className="sf-data-label">Sensor Availability &amp; Isolation</span>
               <p>{aiResult.explanation.sensor_story}</p>
             </div>
             <div className={styles.aiCell}>
-              <span className="sf-data-label">What Reconstruction Actually Means</span>
+              <span className="sf-data-label">Cross-Modal Reconstruction Scope</span>
               <p>{aiResult.explanation.reconstruction_explained}</p>
             </div>
           </div>
