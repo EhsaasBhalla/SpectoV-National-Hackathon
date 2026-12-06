@@ -46,3 +46,9 @@
   text-transform: uppercase;
   white-space: nowrap;
 }
+
+@media (max-width: 480px) {
+  .subtitle {
+    display: none;
+  }
+}

@@ -429,8 +429,8 @@ export function InferaProvider({ children }) {
     setAuthHint(Boolean(res?.user));
     setCurrentUser(res?.user || null);
     setSessionNotice(
-      res?.previous_session_logged_out
-        ? "Previous active session was expired and logged out for your new JWT session."
+      res?.previous_session_logged_out && !res?.user?.is_demo
+        ? "Signed in on this browser — prior operator session logged out."
         : "",
     );
     setAuthChecked(true);
@@ -443,8 +443,8 @@ export function InferaProvider({ children }) {
     setAuthHint(Boolean(res?.user));
     setCurrentUser(res?.user || null);
     setSessionNotice(
-      res?.previous_session_logged_out
-        ? "Previous active session was expired and logged out for your new JWT session."
+      res?.previous_session_logged_out && !res?.user?.is_demo
+        ? "Signed in on this browser — prior operator session logged out."
         : "",
     );
     setAuthChecked(true);

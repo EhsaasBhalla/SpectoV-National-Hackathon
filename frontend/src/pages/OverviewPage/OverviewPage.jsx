@@ -92,6 +92,9 @@ export function OverviewPage() {
   const isRgbOffline = Boolean(
     frameInference && (!activeSensorMap.rgb?.available || activeScenario === "rgb_off" || activeScenario === "blur_rgb"),
   );
+  const isThermalOffline = Boolean(
+    activeScenario === "blackout" || (frameInference && !activeSensorMap.thermal?.available),
+  );
   const rgbUrl = selectedSampleId
     ? getSamplePreviewUrl(
         selectedSampleId,
@@ -436,12 +439,17 @@ export function OverviewPage() {
 
               <figure className={styles.mediaBox}>
                 <figcaption className={styles.mediaCaption}>
-                  <span>Thermal IR (Pseudo-Colormap)</span>
+                  <span>Thermal IR {isThermalOffline ? "(Offline / Impaired)" : "(Pseudo-Colormap)"}</span>
                   <span className="sf-badge" data-tone={_tone(activeSensorMap.thermal?.state)}>
                     {activeSensorMap.thermal?.state || "LOADING"}
                   </span>
                 </figcaption>
-                {thermalUrl && !thermalFailed ? (
+                {activeScenario === "blackout" || (frameInference && !activeSensorMap.thermal?.available) ? (
+                  <div className={styles.emptyMedia}>
+                    <CameraOff size={20} style={{ opacity: 0.65 }} aria-hidden="true" />
+                    <span>Thermal IR offline — stream unavailable for current frame scenario.</span>
+                  </div>
+                ) : thermalUrl && !thermalFailed ? (
                   <img
                     className={styles.streamImg}
                     src={thermalUrl}

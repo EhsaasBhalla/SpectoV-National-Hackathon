@@ -227,7 +227,11 @@ def load_settings(backend_root: Path | None = None, load_env_file: bool = True) 
         if env_path.exists():
             load_dotenv(dotenv_path=env_path, override=False)
 
-    raw_profile = (os.getenv("INFERA_DEPLOY_PROFILE") or DeployProfile.STANDARD.value).strip().lower()
+    raw_profile = (
+        os.getenv("INFERA_DEPLOY_PROFILE")
+        or os.getenv("SERVE_PROFILE")
+        or DeployProfile.STANDARD.value
+    ).strip().lower()
     try:
         profile = DeployProfile(raw_profile)
     except ValueError as exc:

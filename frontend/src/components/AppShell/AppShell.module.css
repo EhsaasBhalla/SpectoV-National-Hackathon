@@ -477,10 +477,11 @@
 }
 
 .tooltipGroup {
-  color: var(--sf-muted);
+  color: var(--sf-teal);
   font-size: 0.6rem;
-  font-weight: 600;
-  letter-spacing: 0.03em;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 .tooltipLabel {
@@ -562,32 +563,36 @@
 }
 
 .headerSelect {
-  height: 1.6rem;
-  max-width: clamp(8.5rem, 11vw, 11.5rem);
-  padding: 0.15rem 0.5rem;
+  height: 1.65rem;
+  max-width: clamp(8.5rem, 12vw, 12rem);
+  padding: 0.15rem 0.45rem;
   border: 0;
   border-radius: 999px;
   background: var(--sf-raised);
   color: var(--sf-ink);
   font-family: var(--font-mono);
-  font-size: 0.66rem;
+  font-size: 0.65rem;
   line-height: 1.25;
-  text-overflow: ellipsis;
   cursor: pointer;
 }
 
 .modelChip {
   display: inline-flex;
   align-items: center;
-  gap: 0.38rem;
-  padding: 0.28rem 0.72rem;
+  gap: 0.36rem;
+  padding: 0.26rem 0.65rem;
   border-radius: 999px;
   background: var(--sf-surface);
   border: 1px solid color-mix(in oklab, var(--sf-line) 65%, transparent);
   color: var(--sf-ink-soft);
   font-family: var(--font-mono);
-  font-size: 0.66rem;
-  max-width: 18rem;
+  font-size: 0.65rem;
+  max-width: 19rem;
+  min-width: 0;
+}
+
+.modelChip span {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -602,13 +607,13 @@
   display: flex;
   flex: 0 0 auto;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.42rem;
 }
 
 .topbarBtn {
-  min-height: 2.15rem;
-  padding: 0.4rem 0.9rem;
-  font-size: 0.75rem;
+  min-height: 2.05rem;
+  padding: 0.34rem 0.72rem;
+  font-size: 0.73rem;
   white-space: nowrap;
   flex-shrink: 0;
 }

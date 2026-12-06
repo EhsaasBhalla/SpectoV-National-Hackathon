@@ -36,6 +36,16 @@ function readInitialSidebarCollapsed() {
   }
 }
 
+function _compactSelectLabel(raw, maxLen = 22) {
+  const txt = String(raw || "");
+  if (txt.length <= maxLen) return txt;
+  const trimmed = txt.replace(/^drive_/, "");
+  if (trimmed.length <= maxLen) return trimmed;
+  const tailLen = Math.min(13, Math.floor(maxLen / 2));
+  const headLen = maxLen - tailLen - 1;
+  return `${trimmed.slice(0, headLen)}…${trimmed.slice(-tailLen)}`;
+}
+
 const NAV_GROUPS = [
   {
     section: "Live Perception",
@@ -67,6 +77,14 @@ export function AppShell() {
   const [discordTooltip, setDiscordTooltip] = useState(null);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   const location = useLocation();
+
+  useEffect(() => {
+    try {
+      window.scrollTo({ top: 0, behavior: "auto" });
+    } catch {
+      // jsdom test environments ignore window.scrollTo
+    }
+  }, [location.pathname]);
   const {
     health,
     domainConfig,
@@ -349,7 +367,7 @@ export function AppShell() {
         <header className={styles.topbar}>
           <div className={styles.topbarGroup}>
             <div className={styles.contextPickers}>
-              <label className={styles.pickerItem}>
+              <label className={styles.pickerItem} title={selectedDriveId || ""}>
                 <span className={styles.pickerLabel}>{seqLabel}</span>
                 <select
                   className={styles.headerSelect}
@@ -360,13 +378,13 @@ export function AppShell() {
                   {drives.length === 0 && <option value="">No {seqLabel.toLowerCase()}</option>}
                   {drives.map((d) => (
                     <option key={d.drive_id} value={d.drive_id}>
-                      {d.drive_id}
+                      {_compactSelectLabel(d.drive_id, 20)}
                     </option>
                   ))}
                 </select>
               </label>
 
-              <label className={styles.pickerItem}>
+              <label className={styles.pickerItem} title={selectedSampleId || ""}>
                 <span className={styles.pickerLabel}>{sampleLabel}</span>
                 <select
                   className={styles.headerSelect}
@@ -377,7 +395,7 @@ export function AppShell() {
                   {samples.length === 0 && <option value="">No {sampleLabel.toLowerCase()}</option>}
                   {samples.map((s) => (
                     <option key={s.sample_id} value={s.sample_id}>
-                      {s.sample_id}
+                      {_compactSelectLabel(s.sample_id, 19)}
                     </option>
                   ))}
                 </select>

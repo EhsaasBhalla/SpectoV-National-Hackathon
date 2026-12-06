@@ -199,6 +199,10 @@ textarea:focus-visible {
   font-size: 0.78rem;
 }
 
+.sf-select {
+  padding-right: 1.5rem;
+}
+
 .sf-badge {
   display: inline-flex;
   align-items: center;

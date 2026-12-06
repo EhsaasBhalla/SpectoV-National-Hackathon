@@ -17,6 +17,10 @@ if (typeof globalThis.Request === "function") {
   };
 }
 
+if (typeof window !== "undefined") {
+  window.scrollTo = () => {};
+}
+
 afterEach(() => {
   cleanup();
 });

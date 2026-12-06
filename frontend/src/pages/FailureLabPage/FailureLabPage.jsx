@@ -693,7 +693,7 @@ export function FailureLabPage() {
                           </>
                         ) : null}
                         <span className={styles.modTag}>
-                          {modCls.count_bucket || "ABSTAINED"} ({modPct != null ? `${modPct}%` : "ABSTAINED"})
+                          {modPct != null ? `${modCls.count_bucket} (${modPct}%)` : modCls.count_bucket || "ABSTAINED"}
                         </span>
                         {pctShift != null ? (
                           <span className={styles.shiftVal}>

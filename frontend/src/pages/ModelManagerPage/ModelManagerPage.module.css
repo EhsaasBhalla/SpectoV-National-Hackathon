@@ -173,12 +173,15 @@
 .compareSide {
   display: grid;
   gap: 0.25rem;
+  min-width: 0;
   padding: 0.75rem;
   border: 1px solid var(--sf-line);
   border-radius: 0.45rem;
   background: var(--sf-surface-muted);
   font-size: 0.72rem;
   color: var(--sf-ink-soft);
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .gateChipRow {

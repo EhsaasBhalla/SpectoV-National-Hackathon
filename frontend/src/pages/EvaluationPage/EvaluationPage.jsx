@@ -18,18 +18,25 @@ function _fmtPct(val) {
   return Number.isFinite(n) ? `${Math.round(n * 100)}%` : String(val);
 }
 
-function _riskCurvePoints(curve, metricKey, w = 460, h = 180, padX = 34, padTop = 30, padBottom = 34) {
-  if (!Array.isArray(curve) || curve.length === 0) return { pts: "", circles: [] };
+function _riskCurvePoints(curve, metricKey, w = 460, h = 180, padX = 38, padTop = 30, padBottom = 34) {
+  if (!Array.isArray(curve) || curve.length === 0) return { pts: "", circles: [], yMin: 0, yMax: 1 };
   const iw = w - padX * 2;
   const ih = h - padTop - padBottom;
   const sorted = [...curve].sort((a, b) => Number(a.coverage ?? 0) - Number(b.coverage ?? 0));
-  const rawPoints = sorted.map((pt) => {
+  const accValues = sorted.map((pt) =>
+    Math.max(0, Math.min(1, Number(pt[metricKey] ?? pt.selective_macro_f1_on_estimate ?? pt.selective_bucket_acc ?? 0))),
+  );
+  const rawMin = Math.min(...accValues);
+  const yMin = rawMin > 0.35 ? Math.max(0, Math.floor(rawMin * 10) / 10 - 0.15) : 0;
+  const yMax = 1.0;
+  const ySpan = Math.max(0.15, yMax - yMin);
+
+  const rawPoints = sorted.map((pt, i) => {
     const cov = Math.max(0, Math.min(1, Number(pt.coverage ?? 0)));
-    const accRaw = pt[metricKey] ?? pt.selective_macro_f1_on_estimate ?? pt.selective_bucket_acc ?? 0;
-    const acc = Math.max(0, Math.min(1, Number(accRaw)));
+    const acc = accValues[i];
     return {
       x: padX + cov * iw,
-      y: padTop + (1 - acc) * ih,
+      y: padTop + ((yMax - acc) / ySpan) * ih,
       cov,
       acc,
       thresh: pt.uncertainty_threshold,
@@ -80,6 +87,8 @@ function _riskCurvePoints(curve, metricKey, w = 460, h = 180, padX = 34, padTop 
   return {
     pts: rawCircles.map((c) => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(" "),
     circles: rawCircles,
+    yMin,
+    yMax,
   };
 }
 
@@ -315,8 +324,8 @@ export function EvaluationPage() {
                 <div>
                   <h2 className={styles.cardTitle}>Temperature Scaling Calibration</h2>
                   <p className={styles.cardNote}>
-                    Method: {calib.method || "temperature_scaling"} · T = {_fmtNum(calib.temperature, 3)} · τ ={" "}
-                    {_fmtNum(calib.abstain_uncertainty_threshold, 2)}
+                    Calib Split · Method: {calib.method || "temperature_scaling"} · T = {_fmtNum(calib.temperature, 3)} · τ ={" "}
+                    {_fmtNum(calib.abstain_uncertainty_threshold, 2)} (vs. Test ECE {_fmtNum(metrics.ece, 3)} above)
                   </p>
                 </div>
               </div>
@@ -375,8 +384,14 @@ export function EvaluationPage() {
                     role="img"
                     aria-label="Risk coverage curve comparing coverage against selective accuracy"
                   >
-                    <line x1="34" y1="146" x2="426" y2="146" className={styles.axisLine} />
-                    <line x1="34" y1="30" x2="34" y2="146" className={styles.axisLine} />
+                    <line x1="38" y1="146" x2="426" y2="146" className={styles.axisLine} />
+                    <line x1="38" y1="30" x2="38" y2="146" className={styles.axisLine} />
+                    <text x="33" y="34" textAnchor="end" className={styles.svgAxisLabel}>
+                      100%
+                    </text>
+                    <text x="33" y="148" textAnchor="end" className={styles.svgAxisLabel}>
+                      {Math.round((curveSvg.yMin || 0) * 100)}%
+                    </text>
                     {curveSvg.pts ? (
                       <polyline fill="none" stroke="var(--sf-teal)" strokeWidth="2.4" points={curveSvg.pts} />
                     ) : null}

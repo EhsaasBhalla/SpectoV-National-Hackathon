@@ -154,9 +154,11 @@ def build_situation_summary(
         )
     elif unavailable or degraded:
         surviving = _format_sensor_list(operational + recovering, display_names)
-        faulted = _format_sensor_list(unavailable + degraded, display_names)
+        impaired_list = unavailable + degraded
+        faulted = _format_sensor_list(impaired_list, display_names)
+        verb = "are" if len(impaired_list) > 1 else "is"
         env_situation = (
-            f"{faulted} is degraded or offline, so missing information is temporarily estimated from "
+            f"{faulted} {verb} degraded or offline, so missing information is temporarily estimated from "
             f"{surviving}. Active scene understanding indicates: {scene_entities} (inferred at {conf_pct}% nominal confidence)."
         )
     else:

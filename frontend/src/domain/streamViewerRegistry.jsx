@@ -203,10 +203,12 @@ export function VectorTelemetryStreamCard({ spec, data, loading = false, error =
 export const STREAM_VIEWER_REGISTRY = {
   image_2d: GenericImageStreamCard,
   point_cloud_4d: BevPointViewer,
+  point_cloud_bev: BevPointViewer,
   timeseries_1d: Timeseries1DStreamCard,
   vector_telemetry: VectorTelemetryStreamCard,
   scalar_vector: VectorTelemetryStreamCard,
   aux_imu_gps: ImuGpsPanel,
+  imu_gps_aux: ImuGpsPanel,
 };
 
 export function getStreamViewer(viewerType) {

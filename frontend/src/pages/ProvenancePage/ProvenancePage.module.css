@@ -69,6 +69,13 @@
   display: grid;
   gap: 0.35rem;
   flex: 1 1 20rem;
+  min-width: 0;
+}
+
+.selectCol select {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .runMetaGrid {

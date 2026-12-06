@@ -17,6 +17,14 @@ function _tone(val) {
   return String(val || "unknown").toLowerCase();
 }
 
+function _formatFaultLabel(val) {
+  return String(val || "")
+    .split(/[_\s]+/)
+    .filter(Boolean)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(" ");
+}
+
 export function SensorMonitorPage() {
   const {
     health,
@@ -36,7 +44,9 @@ export function SensorMonitorPage() {
 
   const sensorIds = domainConfig.sensorOrder;
   const imageSpecs = domainConfig.sensors.filter((s) => s.viewer_type === "image_2d");
-  const pcSpecs = domainConfig.sensors.filter((s) => s.viewer_type === "point_cloud_4d");
+  const pcSpecs = domainConfig.sensors.filter(
+    (s) => s.viewer_type === "point_cloud_4d" || s.viewer_type === "point_cloud_bev",
+  );
   const dynamicNonImgSpecs = domainConfig.sensors.filter((s) => s.viewer_type !== "image_2d");
 
   const [sampleDetail, setSampleDetail] = useState(null);
@@ -278,7 +288,7 @@ export function SensorMonitorPage() {
                 <option value="none">Clean RGB</option>
                 {rgbFaultPresets.map((preset) => (
                   <option key={preset} value={preset}>
-                    {preset}
+                    {_formatFaultLabel(preset)}
                   </option>
                 ))}
               </select>
@@ -297,7 +307,7 @@ export function SensorMonitorPage() {
                 <option value="none">Clean Thermal</option>
                 {thermalFaultPresets.map((preset) => (
                   <option key={preset} value={preset}>
-                    {preset}
+                    {_formatFaultLabel(preset)}
                   </option>
                 ))}
               </select>

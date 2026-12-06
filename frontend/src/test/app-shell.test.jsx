@@ -614,8 +614,8 @@ describe("INFERA frontend observatory, Sensor Monitor, Profiles & API integratio
     expect(screen.getByText("Heading: 30°")).toBeInTheDocument();
     expect(screen.getByLabelText("RGB Fault Preview")).toBeInTheDocument();
     expect(screen.getByLabelText("Thermal Fault Preview")).toBeInTheDocument();
-    expect(screen.getByRole("option", { name: "contrast_loss" })).toBeInTheDocument();
-    expect(screen.getByRole("option", { name: "occlusion" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Contrast Loss" })).toHaveValue("contrast_loss");
+    expect(screen.getByRole("option", { name: "Occlusion" })).toHaveValue("occlusion");
 
     const prevBtn = screen.getByRole("button", { name: /Previous Frame/i });
     const nextBtn = screen.getByRole("button", { name: /Next Frame/i });

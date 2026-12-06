@@ -89,7 +89,12 @@
 .fieldNum {
   display: grid;
   gap: 0.35rem;
-  flex: 0 1 6.5rem;
+  flex: 0 1 8.5rem;
+  min-width: 7.5rem;
+}
+
+.fieldNum :global(.sf-data-label) {
+  white-space: nowrap;
 }
 
 .submitWrap {

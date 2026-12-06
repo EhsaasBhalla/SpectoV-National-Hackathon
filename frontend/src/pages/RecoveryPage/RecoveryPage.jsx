@@ -242,15 +242,20 @@ export function RecoveryPage() {
           <select
             id="recovery-clip-select"
             className="sf-select"
+            title={clipDriveId || ""}
             value={clipDriveId}
             onChange={(e) => setClipDriveId(e.target.value)}
           >
             {selectableDrives.length === 0 && <option value="">Default recovery clip</option>}
-            {selectableDrives.map((d) => (
-              <option key={d.drive_id} value={d.drive_id}>
-                {d.drive_id} ({d.sample_count} frames{d.has_recovery_clip ? " · recovery clip" : ""})
-              </option>
-            ))}
+            {selectableDrives.map((d) => {
+              const id = String(d.drive_id || "").replace(/^drive_/, "");
+              const shortDrive = id.length > 22 ? `${id.slice(0, 12)}…${id.slice(-8)}` : id;
+              return (
+                <option key={d.drive_id} value={d.drive_id}>
+                  {shortDrive} ({d.sample_count}f{d.has_recovery_clip ? " · clip" : ""})
+                </option>
+              );
+            })}
           </select>
         </div>
 
