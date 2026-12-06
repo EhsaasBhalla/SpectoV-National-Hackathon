@@ -47,6 +47,7 @@ def get_health():
             "budget": c.settings.budget.to_public_dict(),
             "database": db_health,
             "wandb": c.settings.wandb.to_public_dict(),
+            "ai_explainer": c.settings.llm.to_public_dict(),
             "auth": c.settings.auth.to_public_dict(),
             "permissions": {
                 "auth_mode": c.settings.auth.mode,

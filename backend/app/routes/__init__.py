@@ -13,12 +13,14 @@ from app.providers.base import ArtifactRefRejectedError, ArtifactResolutionError
 from app.routes.auth_routes import auth_bp
 from app.routes.dataset_routes import dataset_bp
 from app.routes.evaluation_routes import evaluation_bp
+from app.routes.explain_routes import explain_bp
 from app.routes.health_routes import health_bp, root_probe_bp
 from app.routes.inference_routes import inference_bp
 from app.routes.model_routes import model_bp
 from app.routes.recovery_routes import recovery_bp
 from app.routes.report_routes import report_bp
 from app.routes.sample_routes import sample_bp
+from app.services.ai_explainer_service import InvalidExplainRequestError
 from app.services.artifact_verifier import ArtifactVerificationError
 from app.services.auth_service import AuthConflictError, AuthUnauthorizedError, AuthValidationError
 from app.services.contract_validator import ContractValidationError
@@ -39,6 +41,7 @@ _ERROR_TABLE: Tuple[Tuple[Type[Exception], int, str], ...] = (
     (AuthConflictError, 409, "account_exists"),
     (InvalidInferenceRequestError, 400, "invalid_request"),
     (InvalidRecoveryRequestError, 400, "invalid_request"),
+    (InvalidExplainRequestError, 400, "invalid_request"),
     (ConfigurationError, 400, "configuration_error"),
     (ArtifactRefRejectedError, 400, "artifact_ref_rejected"),
     (ArtifactVerificationError, 422, "artifact_verification_failed"),
@@ -63,6 +66,7 @@ def register_blueprints(app: Flask) -> None:
         recovery_bp,
         model_bp,
         evaluation_bp,
+        explain_bp,
         report_bp,
     ):
         app.register_blueprint(bp)

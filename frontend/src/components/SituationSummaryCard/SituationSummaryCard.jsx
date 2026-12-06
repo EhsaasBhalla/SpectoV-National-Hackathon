@@ -2,6 +2,7 @@ import { AlertTriangle, BrainCircuit, CheckCircle2, Eye, Layers, ShieldAlert, Sp
 
 import { useDomainConfig } from "../../state/InferaContext.jsx";
 import { EvidenceBadge } from "../EvidenceBadge/EvidenceBadge.jsx";
+import { ExplainAssistantPanel } from "../ExplainAssistantPanel/ExplainAssistantPanel.jsx";
 import styles from "./SituationSummaryCard.module.css";
 
 function _normalizeOverall(inference, sensorStatusMap, domain) {
@@ -168,6 +169,8 @@ export function SituationSummaryCard({ inference, sensorStatusMap, sampleId }) {
           {vm.revalidation ? <p className={styles.subNote}>{vm.revalidation}</p> : null}
         </div>
       </div>
+
+      <ExplainAssistantPanel inference={inference} sensorStatusMap={sensorStatusMap} />
     </section>
   );
 }

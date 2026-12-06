@@ -25,3 +25,15 @@ export function fetchRunDetail(runId, signal) {
 export function fetchRunProvenance(runId, signal) {
   return requestApiJson(`/api/v1/provenance/${encodeURIComponent(runId)}`, { signal });
 }
+
+export function explainIncidentAi({ runId = null, inference = null, preferLlm = true } = {}, signal) {
+  return requestApiJson("/api/v1/explain/ai", {
+    method: "POST",
+    body: {
+      ...(runId ? { run_id: runId } : {}),
+      ...(inference ? { inference } : {}),
+      prefer_llm: preferLlm,
+    },
+    signal,
+  });
+}

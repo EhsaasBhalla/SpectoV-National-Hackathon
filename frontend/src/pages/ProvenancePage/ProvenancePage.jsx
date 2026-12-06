@@ -4,6 +4,7 @@ import { AlertTriangle, ArrowUpRight, Download, FileSearch, RefreshCw, X } from 
 
 import { fetchRunProvenance } from "../../api/inference.js";
 import { EvidenceBadge, evidenceKind } from "../../components/EvidenceBadge/EvidenceBadge.jsx";
+import { ExplainAssistantPanel } from "../../components/ExplainAssistantPanel/ExplainAssistantPanel.jsx";
 import { GateAllocationPanel } from "../../components/GateAllocationPanel/GateAllocationPanel.jsx";
 import { ProvenanceTable } from "../../components/ProvenanceTable/ProvenanceTable.jsx";
 import { ReconstructionEvidencePanel } from "../../components/ReconstructionEvidencePanel/ReconstructionEvidencePanel.jsx";
@@ -285,6 +286,10 @@ export function ProvenancePage() {
                 );
               })()}
             </div>
+          ) : null}
+
+          {provenanceData ? (
+            <ExplainAssistantPanel inference={provenanceData} sensorStatusMap={sensorStatus} />
           ) : null}
 
           <ReconstructionEvidencePanel inference={provenanceData} />

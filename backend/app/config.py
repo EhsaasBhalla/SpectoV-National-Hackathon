@@ -206,12 +206,26 @@ class ReplaySettings:
 
 
 @dataclass(frozen=True)
+class LlmSettings:
+    gemini_api_key: str | None = field(default=None, repr=False)
+    gemini_model: str = "gemini-2.5-flash"
+
+    def to_public_dict(self) -> dict:
+        return {
+            "configured": bool(self.gemini_api_key),
+            "model": self.gemini_model,
+            "provider": "gemini" if self.gemini_api_key else "local_grounded",
+        }
+
+
+@dataclass(frozen=True)
 class AppSettings:
     wandb: WandbSettings
     auth: AuthSettings
     replay: ReplaySettings
     database: DatabaseSettings
     budget: ProfileBudget
+    llm: LlmSettings = field(default_factory=LlmSettings)
 
     def validate(self) -> None:
         self.wandb.validate()
@@ -295,6 +309,11 @@ def load_settings(backend_root: Path | None = None, load_env_file: bool = True) 
         ),
     )
 
-    settings = AppSettings(wandb=wandb_cfg, auth=auth_cfg, replay=replay_cfg, database=db_cfg, budget=budget)
+    llm_cfg = LlmSettings(
+        gemini_api_key=(os.getenv("GEMINI_API_KEY") or "").strip() or None,
+        gemini_model=(os.getenv("GEMINI_MODEL") or "gemini-2.5-flash").strip() or "gemini-2.5-flash",
+    )
+
+    settings = AppSettings(wandb=wandb_cfg, auth=auth_cfg, replay=replay_cfg, database=db_cfg, budget=budget, llm=llm_cfg)
     settings.validate()
     return settings

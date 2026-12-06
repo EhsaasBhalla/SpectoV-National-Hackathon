@@ -546,9 +546,11 @@
 .pickerItem {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.36rem;
   min-height: 2.05rem;
-  padding: 0.18rem 0.28rem 0.18rem 0.68rem;
+  max-width: clamp(10.5rem, 14.5vw, 14.5rem);
+  overflow: hidden;
+  padding: 0.18rem 0.28rem 0.18rem 0.65rem;
   border-radius: 999px;
   background: var(--sf-surface);
   border: 1px solid color-mix(in oklab, var(--sf-line) 65%, transparent);
@@ -556,6 +558,7 @@
 }
 
 .pickerLabel {
+  flex: 0 0 auto;
   color: var(--sf-muted);
   font-size: 0.66rem;
   font-weight: 600;
@@ -563,16 +566,22 @@
 }
 
 .headerSelect {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
   height: 1.65rem;
-  max-width: clamp(8.5rem, 12vw, 12rem);
-  padding: 0.15rem 0.45rem;
+  padding: 0.15rem 0.4rem;
   border: 0;
   border-radius: 999px;
   background: var(--sf-raised);
   color: var(--sf-ink);
   font-family: var(--font-mono);
-  font-size: 0.65rem;
+  font-size: 0.64rem;
   line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   cursor: pointer;
 }
 

@@ -576,3 +576,122 @@ def test_http_uncertainty_decomposition_model_compare_and_policy_preview(
         assert len(pdf_resp.data) > 20000
     finally:
         ens_app.extensions["infera"].db_manager.dispose()
+
+
+def test_http_ai_explainer_schema_gemini_and_fallback(tmp_path: Path, dev_bundle_dirs, monkeypatch):
+    import json
+    from app.config import LlmSettings
+
+    base_cfg = _make_app_settings(
+        tmp_path / "ai_exp", dev_bundle_dirs["export_dir"], dev_bundle_dirs["replay_dir"]
+    )
+    app_no_key = create_app(settings=base_cfg)
+    c1 = app_no_key.test_client()
+    try:
+        h1 = c1.get("/api/v1/health").get_json()
+        assert h1["ai_explainer"]["configured"] is False
+        assert h1["ai_explainer"]["provider"] == "local_grounded"
+
+        # 1) Reject empty / malformed explain requests cleanly with HTTP 400
+        assert c1.post("/api/v1/explain/ai", json={}).status_code == 400
+        assert c1.post("/api/v1/explain/ai", json={"run_id": "nonexistent_run"}).status_code == 400
+
+        # 2) Run RGB failure inference -> invoke /explain/ai in deterministic grounded mode
+        sid = "drive_dusk_clear_0_test_0000"
+        inf_res = c1.post(f"/api/v1/inference/{sid}", json={"availability_mask": {"rgb": False}}).get_json()
+        exp1 = c1.post("/api/v1/explain/ai", json={"inference": inf_res})
+        assert exp1.status_code == 200
+        b1 = exp1.get_json()
+        assert b1["mode"] == "deterministic_grounded"
+        assert b1["llm_configured"] is False
+        for k in ("headline", "sensor_story", "reconstruction_explained", "safety_recommendation", "cited_metrics"):
+            assert b1["explanation"].get(k)
+        assert "RGB Camera" in b1["fact_snapshot"]["reconstructed_streams"][0]["sensor"]
+    finally:
+        app_no_key.extensions["infera"].db_manager.dispose()
+
+    # 3) Test configured Gemini key with strict request header + JSON schema validation + malformed fallback
+    llm_cfg = _make_app_settings(
+        tmp_path / "ai_exp_llm", dev_bundle_dirs["export_dir"], dev_bundle_dirs["replay_dir"]
+    )
+    import dataclasses
+
+    llm_cfg = dataclasses.replace(
+        llm_cfg,
+        llm=LlmSettings(gemini_api_key="AIzaDummySecretValueNeverLeak12345", gemini_model="gemini-2.5-flash"),
+    )
+    app_llm = create_app(settings=llm_cfg)
+    c2 = app_llm.test_client()
+    try:
+        h2 = c2.get("/api/v1/health").get_json()
+        assert h2["ai_explainer"]["configured"] is True
+        assert h2["ai_explainer"]["provider"] == "gemini"
+        assert "AIzaDummySecret" not in json.dumps(h2)
+
+        sid = "drive_dusk_clear_0_test_0000"
+        run_res = c2.post(f"/api/v1/inference/{sid}", json={"availability_mask": {"rgb": False}}).get_json()
+
+        valid_gemini_body = {
+            "candidates": [
+                {
+                    "content": {
+                        "parts": [
+                            {
+                                "text": json.dumps(
+                                    {
+                                        "headline": "Continuity preserved using Thermal and LiDAR.",
+                                        "sensor_story": "RGB camera dropped offline cleanly; surviving streams active.",
+                                        "reconstruction_explained": "Shared 2x2 grid inferred from surviving LiDAR and Thermal.",
+                                        "safety_recommendation": "Proceed with caution while RGB recovers.",
+                                        "cited_metrics": ["H=0.5500", "Thermal IR"],
+                                    }
+                                )
+                            }
+                        ]
+                    }
+                }
+            ]
+        }
+
+        captured_reqs = []
+
+        class _FakeResp:
+            def __init__(self, payload: dict):
+                self._raw = json.dumps(payload).encode("utf-8")
+
+            def read(self) -> bytes:
+                return self._raw
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+        def _fake_urlopen(req, timeout=18):
+            captured_reqs.append(req)
+            return _FakeResp(valid_gemini_body)
+
+        monkeypatch.setattr("urllib.request.urlopen", _fake_urlopen)
+        ok_resp = c2.post("/api/v1/explain/ai", json={"run_id": run_res["run_id"]})
+        assert ok_resp.status_code == 200
+        ok_json = ok_resp.get_json()
+        assert ok_json["mode"] == "gemini_llm"
+        assert ok_json["llm_configured"] is True
+        assert ok_json["explanation"]["headline"] == "Continuity preserved using Thermal and LiDAR."
+        assert "AIza" not in captured_reqs[0].full_url
+        assert captured_reqs[0].headers.get("X-goog-api-key") == "AIzaDummySecretValueNeverLeak12345"
+        sent_payload = json.loads(captured_reqs[0].data.decode("utf-8"))
+        assert sent_payload["generationConfig"]["responseMimeType"] == "application/json"
+        assert "responseSchema" in sent_payload["generationConfig"]
+
+        # Invalid schema from LLM should fall back safely & redact any key string
+        bad_gemini = {"candidates": [{"content": {"parts": [{"text": json.dumps({"headline": "Partial"})}]}}]}
+        monkeypatch.setattr("urllib.request.urlopen", lambda req, timeout=18: _FakeResp(bad_gemini))
+        fb_resp = c2.post("/api/v1/explain/ai", json={"run_id": run_res["run_id"]})
+        assert fb_resp.status_code == 200
+        fb_json = fb_resp.get_json()
+        assert fb_json["mode"] == "deterministic_fallback"
+        assert fb_json["explanation"]["cited_metrics"]
+    finally:
+        app_llm.extensions["infera"].db_manager.dispose()

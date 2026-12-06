@@ -129,7 +129,13 @@ export function ReconstructionEvidencePanel({ inference }) {
                 {rep ? (
                   <div className={styles.proxyBox}>
                     <div>
-                      <span className="sf-data-label">Reconstructed 2×2 Spatial Activity</span>
+                      <span className="sf-data-label">
+                        {["vector_telemetry", "timeseries_1d", "aux_imu_gps", "imu_gps_aux"].includes(
+                          domain.sensorViewers[item.sensor_id],
+                        )
+                          ? "Shared 2×2 Scene Context Proxy"
+                          : "Reconstructed 2×2 Spatial Activity"}
+                      </span>
                       <div className={styles.quadGrid}>
                         {(rep.quad_labels || ["NW", "NE", "SW", "SE"]).map((lbl, qi) => {
                           const val = Number(rep.spatial_map_2x2?.[qi] ?? 0);

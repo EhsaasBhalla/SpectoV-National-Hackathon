@@ -1,0 +1,255 @@
+.wrap {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.actionBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding-top: 0.2rem;
+}
+
+.aiTriggerBtn,
+.unsyncedBtn,
+.guideBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2rem;
+  padding: 0.34rem 0.8rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 150ms ease, border-color 150ms ease, background-color 150ms ease;
+}
+
+.aiTriggerBtn {
+  border: 1px solid color-mix(in oklab, var(--sf-teal) 60%, transparent);
+  background: color-mix(in oklab, var(--sf-teal) 14%, var(--sf-raised));
+  color: var(--sf-teal);
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--sf-teal) 15%, transparent);
+}
+
+.aiTriggerBtn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  background: color-mix(in oklab, var(--sf-teal) 22%, var(--sf-raised));
+}
+
+.aiTriggerBtn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.unsyncedBtn {
+  border: 1px solid color-mix(in oklab, var(--sf-brass) 55%, var(--sf-line));
+  background: color-mix(in oklab, var(--sf-brass) 12%, var(--sf-surface-muted));
+  color: var(--sf-brass);
+}
+
+.unsyncedBtn:hover,
+.unsyncedBtn[data-open="true"] {
+  background: color-mix(in oklab, var(--sf-brass) 20%, var(--sf-surface-muted));
+}
+
+.guideBtn {
+  border: 1px solid color-mix(in oklab, var(--sf-blue) 45%, var(--sf-line));
+  background: color-mix(in oklab, var(--sf-blue) 9%, var(--sf-surface-muted));
+  color: var(--sf-ink);
+}
+
+.guideBtn:hover,
+.guideBtn[data-open="true"] {
+  border-color: var(--sf-blue);
+  background: color-mix(in oklab, var(--sf-blue) 16%, var(--sf-surface-muted));
+}
+
+.noticeDrawer,
+.guideDrawer,
+.aiCard {
+  display: grid;
+  gap: 0.65rem;
+  padding: 0.85rem 1rem;
+  border-radius: 0.55rem;
+  border: 1px solid var(--sf-line);
+  background: var(--sf-surface-muted);
+}
+
+.noticeDrawer {
+  border-color: color-mix(in oklab, var(--sf-brass) 45%, var(--sf-line));
+  background: color-mix(in oklab, var(--sf-brass) 7%, var(--sf-surface-muted));
+}
+
+.guideDrawer {
+  border-color: color-mix(in oklab, var(--sf-blue) 40%, var(--sf-line));
+}
+
+.aiCard {
+  border-color: color-mix(in oklab, var(--sf-teal) 50%, var(--sf-line));
+  background:
+    radial-gradient(500px 140px at 0% 0%, color-mix(in oklab, var(--sf-teal) 10%, transparent), transparent 70%),
+    var(--sf-surface-muted);
+}
+
+.drawerHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.drawerTitle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--sf-ink);
+  font-size: 0.8rem;
+}
+
+.brassIcon {
+  color: var(--sf-brass);
+  flex: 0 0 auto;
+}
+
+.tealIcon {
+  color: var(--sf-teal);
+  flex: 0 0 auto;
+}
+
+.closeBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.65rem;
+  height: 1.65rem;
+  border: 1px solid var(--sf-line);
+  border-radius: 999px;
+  background: var(--sf-raised);
+  color: var(--sf-muted);
+  cursor: pointer;
+}
+
+.closeBtn:hover {
+  color: var(--sf-ink);
+}
+
+.drawerBody {
+  margin: 0;
+  color: var(--sf-ink-soft);
+  font-size: 0.78rem;
+  line-height: 1.55;
+}
+
+.drawerBody code {
+  padding: 0.08rem 0.35rem;
+  border-radius: 0.25rem;
+  background: var(--sf-raised);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+}
+
+.termGrid,
+.aiGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
+}
+
+.termCard,
+.aiCell {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.62rem 0.75rem;
+  border: 1px solid var(--sf-line);
+  border-radius: 0.42rem;
+  background: var(--sf-surface);
+}
+
+.termCard strong {
+  color: var(--sf-ink);
+  font-size: 0.74rem;
+}
+
+.termCard p,
+.aiCell p {
+  margin: 0;
+  color: var(--sf-ink-soft);
+  font-size: 0.75rem;
+  line-height: 1.48;
+}
+
+.enginePill {
+  padding: 0.14rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in oklab, var(--sf-teal) 40%, var(--sf-line));
+  background: color-mix(in oklab, var(--sf-teal) 10%, var(--sf-surface));
+  color: var(--sf-teal);
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  font-weight: 600;
+}
+
+.aiHeadline {
+  margin: 0;
+  color: var(--sf-ink);
+  font-size: 0.88rem;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.safetyBox {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.58rem 0.78rem;
+  border-radius: 0.42rem;
+  border: 1px solid color-mix(in oklab, var(--sf-teal) 38%, var(--sf-line));
+  background: color-mix(in oklab, var(--sf-teal) 10%, var(--sf-surface));
+  color: var(--sf-ink);
+  font-size: 0.77rem;
+  font-weight: 500;
+}
+
+.safetyBox svg {
+  color: var(--sf-teal);
+  flex: 0 0 auto;
+}
+
+.citedRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.factChip {
+  padding: 0.16rem 0.48rem;
+  border: 1px solid var(--sf-line);
+  border-radius: 0.3rem;
+  background: var(--sf-surface);
+  color: var(--sf-ink-soft);
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+}
+
+.errorBox {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.58rem 0.75rem;
+  border-radius: 0.42rem;
+  border: 1px solid color-mix(in oklab, var(--sf-coral) 45%, var(--sf-line));
+  background: color-mix(in oklab, var(--sf-coral) 10%, var(--sf-surface-muted));
+  color: var(--sf-coral);
+  font-size: 0.74rem;
+}
+
+@media (max-width: 760px) {
+  .termGrid,
+  .aiGrid {
+    grid-template-columns: 1fr;
+  }
+}

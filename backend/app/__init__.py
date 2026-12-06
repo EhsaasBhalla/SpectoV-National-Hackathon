@@ -17,6 +17,7 @@ from app.providers.base import ModelArtifactProvider
 from app.providers.local_provider import LocalArtifactProvider
 from app.providers.wandb_provider import WandbArtifactProvider
 from app.routes import register_blueprints
+from app.services.ai_explainer_service import AiExplainerService
 from app.services.auth_service import AuthService
 from app.services.evaluation_service import EvaluationService
 from app.services.inference_service import InferenceService
@@ -177,6 +178,11 @@ def create_app(
         secret_file_path=cfg.database.fallback_sqlite_path.parent / ".jwt_secret",
     )
     auth_service.ensure_demo_user()
+    ai_explainer_service = AiExplainerService(
+        llm_settings=cfg.llm,
+        inference_service=inference_service,
+        domain_registry=domain_registry,
+    )
 
     app.extensions["infera"] = ServiceContainer(
         settings=cfg,
@@ -192,6 +198,7 @@ def create_app(
         report_service=report_service,
         rate_limiter=rate_limiter,
         auth_service=auth_service,
+        ai_explainer_service=ai_explainer_service,
         domain_registry=domain_registry,
         modality_registry=modality_registry,
     )

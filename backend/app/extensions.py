@@ -10,6 +10,7 @@ from app.config import AppSettings
 from app.db.engine import DatabaseEngineManager
 from app.db.repository import RunStore
 from app.middleware.auth import AdminRateLimiter
+from app.services.ai_explainer_service import AiExplainerService
 from app.services.auth_service import AuthService
 from app.services.evaluation_service import EvaluationService
 from app.services.inference_service import InferenceService
@@ -38,6 +39,7 @@ class ServiceContainer:
     report_service: ProjectReportService
     rate_limiter: AdminRateLimiter
     auth_service: AuthService
+    ai_explainer_service: AiExplainerService | None = None
     domain_registry: DomainPackRegistry = field(default_factory=get_default_domain_registry)
     modality_registry: ModalityHandlerRegistry = field(default_factory=get_default_modality_registry)
 

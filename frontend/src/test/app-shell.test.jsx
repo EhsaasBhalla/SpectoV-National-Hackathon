@@ -1799,4 +1799,138 @@ describe("INFERA frontend observatory, Sensor Monitor, Profiles & API integratio
     });
     expect(screen.queryByText(/\[object Object\]/)).not.toBeInTheDocument();
   });
+
+  it("keeps ExplainAssistantPanel collapsed until clicked, toggles UNSYNCED/Term guides, fetches POST /api/v1/explain/ai, and labels non-spatial 2x2 proxies", async () => {
+    const explainPayloads = [];
+    const okSensor = { state: "HEALTHY", available: true, synchrony_grade: "EXACT", delta_ms: 4.0, quality: 1.0, telemetry_status: "OBSERVED", information_state: "OBSERVED", gate_weight: 0.34 };
+    const unsyncedSensor = { state: "UNSYNCED", available: false, sync_grade: "APPROXIMATE", synchrony_grade: "APPROXIMATE", delta_ms: 0.0, quality: 0.0, telemetry_status: "UNAVAILABLE", information_state: "UNCERTAIN", gate_weight: 0.0 };
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url, init) => {
+        const target = String(url);
+        const method = String(init?.method || "GET").toUpperCase();
+        const jsonOk = (data) => new Response(JSON.stringify(data), { status: 200, headers: { "Content-Type": "application/json" } });
+
+        if (target.endsWith("/api/v1/health")) {
+          return jsonOk({ status: "ok", api_ready: true, model_ready: true, database: { mode: "sqlite", connected: true }, ai_explainer: { configured: false, provider: "local_grounded", model: "gemini-2.5-flash" } });
+        }
+        if (target.endsWith("/api/v1/datasets")) return jsonOk({ dataset_profiles: ["cmht-core3"] });
+        if (target.endsWith("/api/v1/presets")) return jsonOk({ corruption_presets: {} });
+        if (target.endsWith("/api/v1/drives")) return jsonOk({ drives: [{ drive_id: "drive_night_rain_2__downtown_sub1", sample_count: 1 }] });
+        if (target.endsWith("/api/v1/models")) return jsonOk({ models: [] });
+        if (target.endsWith("/api/v1/runs?limit=15")) return jsonOk({ runs: [] });
+        if (target.startsWith("/api/v1/samples?")) return jsonOk({ total: 1, samples: [{ sample_id: "drive_night_rain_2__downtown_sub1_test_0000" }] });
+        if (target.includes("/sensor-status")) {
+          return jsonOk({
+            support_tier: "core3_only",
+            sensor_status: { rgb: okSensor, thermal: okSensor, lidar: okSensor, radar_cmht: unsyncedSensor, imu: unsyncedSensor, gps: unsyncedSensor },
+          });
+        }
+        if (target.includes("/api/v1/inference/") && method === "POST") {
+          return jsonOk({
+            run_id: "run_ai_test_1",
+            sample_id: "drive_night_rain_2__downtown_sub1_test_0000",
+            decision: "ESTIMATE",
+            support_tier: "partial_core",
+            uncertainty_score: 0.36,
+            latency_ms: 9.2,
+            sensor_status: { rgb: { state: "MISSING", available: false, quality: 0, gate_weight: 0, telemetry_status: "UNAVAILABLE", information_state: "INFERRED" }, thermal: okSensor, lidar: okSensor, radar_cmht: unsyncedSensor, imu: unsyncedSensor, gps: unsyncedSensor },
+            scene_state: { Car: { count_bucket: "1", presence_prob: 0.85, status: "INFERRED", information_state: "INFERRED", bucket_probs: { 0: 0.15, 1: 0.75, "2+": 0.1 } } },
+            reconstruction: {
+              has_reconstruction: true,
+              history_frames_available: 0,
+              reconstructed_modalities: {
+                rgb: {
+                  sensor_id: "rgb",
+                  sensor_label: "RGB Camera",
+                  failure_state: "MISSING",
+                  information_state: "INFERRED",
+                  reconstructable: true,
+                  what_was_lost: "Color textures and lane lines",
+                  why_inferred: "Estimated from Thermal IR (52%) + LiDAR 3D (48%).",
+                  contributor_weights: { thermal: 0.52, lidar: 0.48 },
+                  reconstructed_representation: { quad_labels: ["NW", "NE", "SW", "SE"], spatial_map_2x2: [0.6, 0.4, 0.7, 0.5], range_labels: ["Near", "Mid", "Far"], range_profile_3: [0.5, 0.3, 0.2], activity_scalar: 0.55, presence_prior: 0.85 },
+                  reconstruction_confidence: 0.78,
+                  limitations: "Surface paint colors are unobserved.",
+                },
+                gps: {
+                  sensor_id: "gps",
+                  sensor_label: "GPS / GNSS",
+                  failure_state: "UNSYNCED",
+                  information_state: "UNCERTAIN",
+                  reconstructable: false,
+                  what_was_lost: "Global planar displacement and heading lock",
+                  why_inferred: "Isolated due to APPROXIMATE capture timestamps; showing shared scene proxy.",
+                  contributor_weights: { thermal: 0.52, lidar: 0.48 },
+                  reconstructed_representation: { quad_labels: ["NW", "NE", "SW", "SE"], spatial_map_2x2: [0.6, 0.4, 0.7, 0.5], range_labels: ["Near", "Mid", "Far"], range_profile_3: [0.5, 0.3, 0.2], activity_scalar: 0.55, presence_prior: 0.85 },
+                  reconstruction_confidence: 0.32,
+                  limitations: "Absolute geo coordinates cannot be locked without GPS.",
+                },
+              },
+            },
+            revalidation: { has_revalidation: false, sensors: {} },
+          });
+        }
+        if (target.endsWith("/api/v1/explain/ai") && method === "POST") {
+          explainPayloads.push(JSON.parse(init.body || "{}"));
+          return jsonOk({
+            mode: "deterministic_grounded",
+            llm_configured: false,
+            model: "gemini-2.5-flash",
+            explanation: {
+              headline: "Safe ESTIMATE active on surviving Thermal + LiDAR while RGB is offline.",
+              sensor_story: "RGB dropped; Radar, IMU, and GPS are UNSYNCED due to APPROXIMATE timestamps.",
+              reconstruction_explained: "2x2 proxy reflects shared scene activity, while GPS absolute coordinates stay unobserved.",
+              safety_recommendation: "Keep monitoring at 64% certainty and prepare operator handoff if uncertainty exceeds 0.75.",
+              cited_metrics: ["Decision ESTIMATE", "Certainty 64%", "3 UNSYNCED dataset buses"],
+            },
+          });
+        }
+        return jsonOk({});
+      }),
+    );
+
+    const router = createMemoryRouter(routesConfig, { initialEntries: ["/overview"] });
+    render(<App router={router} />);
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /2\. Disconnect Camera \(RGB\)/i })).toBeEnabled();
+      expect(screen.getByRole("button", { name: /Why 3 Sensors Are UNSYNCED\?/i })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /Plain-Language Term Guide/i })).toBeInTheDocument();
+    });
+
+    // Trigger inference run so telemetry-backed AI briefing and reconstruction evidence activate
+    fireEvent.click(screen.getByRole("button", { name: /2\. Disconnect Camera \(RGB\)/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /Generate AI Explanation/i })).toBeInTheDocument();
+    });
+
+    // Collapsed by default
+    expect(screen.queryByText(/Reading Technical Terms Without ML Background/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/AI Plain-Language Incident Briefing/i)).not.toBeInTheDocument();
+
+    // Non-spatial GPS card uses Shared 2x2 Scene Context Proxy while optical RGB uses Reconstructed 2x2 Spatial Activity
+    expect(screen.getByText(/Shared 2×2 Scene Context Proxy/i)).toBeInTheDocument();
+    expect(screen.getByText(/Reconstructed 2×2 Spatial Activity/i)).toBeInTheDocument();
+
+    // Toggle UNSYNCED guide
+    fireEvent.click(screen.getByRole("button", { name: /Why 3 Sensors Are UNSYNCED\?/i }));
+    expect(screen.getByText(/INFERA intentionally isolates them as/i)).toBeInTheDocument();
+
+    // Toggle plain-language term guide
+    fireEvent.click(screen.getByRole("button", { name: /Plain-Language Term Guide/i }));
+    expect(screen.getByText(/Reading Technical Terms Without ML Background/i)).toBeInTheDocument();
+
+    // Request grounded AI briefing
+    fireEvent.click(screen.getByRole("button", { name: /Generate AI Explanation/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/AI Plain-Language Incident Briefing/i)).toBeInTheDocument();
+      expect(screen.getByText(/Safe ESTIMATE active on surviving Thermal \+ LiDAR while RGB is offline\./i)).toBeInTheDocument();
+      expect(screen.getByText("Certainty 64%")).toBeInTheDocument();
+    });
+    expect(explainPayloads).toHaveLength(1);
+    expect(explainPayloads[0].run_id).toBe("run_ai_test_1");
+  });
 });

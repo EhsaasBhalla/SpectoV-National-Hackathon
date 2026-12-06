@@ -36,13 +36,13 @@ function readInitialSidebarCollapsed() {
   }
 }
 
-function _compactSelectLabel(raw, maxLen = 22) {
+function _compactSelectLabel(raw, maxLen = 17) {
   const txt = String(raw || "");
   if (txt.length <= maxLen) return txt;
   const trimmed = txt.replace(/^drive_/, "");
   if (trimmed.length <= maxLen) return trimmed;
-  const tailLen = Math.min(13, Math.floor(maxLen / 2));
-  const headLen = maxLen - tailLen - 1;
+  const tailLen = Math.min(10, Math.floor(maxLen / 2));
+  const headLen = Math.max(3, maxLen - tailLen - 1);
   return `${trimmed.slice(0, headLen)}…${trimmed.slice(-tailLen)}`;
 }
 
@@ -378,7 +378,7 @@ export function AppShell() {
                   {drives.length === 0 && <option value="">No {seqLabel.toLowerCase()}</option>}
                   {drives.map((d) => (
                     <option key={d.drive_id} value={d.drive_id}>
-                      {_compactSelectLabel(d.drive_id, 20)}
+                      {_compactSelectLabel(d.drive_id, 16)}
                     </option>
                   ))}
                 </select>
@@ -395,7 +395,7 @@ export function AppShell() {
                   {samples.length === 0 && <option value="">No {sampleLabel.toLowerCase()}</option>}
                   {samples.map((s) => (
                     <option key={s.sample_id} value={s.sample_id}>
-                      {_compactSelectLabel(s.sample_id, 19)}
+                      {_compactSelectLabel(s.sample_id, 15)}
                     </option>
                   ))}
                 </select>
