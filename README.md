@@ -9,11 +9,11 @@ INFERA detects sensor degradation and synchronization failures (`HEALTHY`, `MISS
 
 ## Included Testing Configuration & Artifacts (`.env` + Git LFS)
 
-- **`.env` included for project testing:** `backend/.env` has been intentionally pushed to this GitHub repository so evaluators and judges can clone and run the application immediately with zero extra setup.
-- **Bundled runtime & W&B-sourced artifacts (via Git LFS):** All model weights and replay/evaluation assets pulled from W&B and required under `backend/local_artifacts/` are included in the repository so every model, replay drive, benchmark, and database view works out-of-the-box right after cloning:
-  - `backend/local_artifacts/catalog/` — `v3-grandmaster` (3-member calibrated multimodal ensemble, ~184 MB checkpoint tracked via Git LFS), `v2-masked-latent` (baseline comparison checkpoint, ~45.5 MB tracked via Git LFS), and `aliases.json`.
-  - `backend/local_artifacts/replay_bundle/` — Held-out replay `.npz` multi-sensor frame shards, `replay_index.json`, and frozen `evaluation/` benchmark files & plots.
-  - `backend/local_artifacts/infera_state.db` — Pre-seeded local SQLite database used automatically whenever cloud PostgreSQL (`DATABASE_URL`) is unreachable (`DB_FALLBACK_TO_SQLITE=true`).
+- **`.env` included for project testing:** `backend/.env` has been intentionally pushed to this GitHub repository so evaluators and judges can clone and run the application immediately with zero extra setup. Even though `.gitignore` excludes general `.env` files, it includes the explicit `!backend/.env` exception and `backend/.env` is committed directly to `main`, so `git clone` always downloads and checks it out automatically. No `frontend/.env` file is required for local runs (Vite automatically proxies `/api/*` to Flask on `:5000`).
+- **Bundled runtime & Kaggle/W&B-trained artifacts (via Git LFS):** All trained model weights and held-out replay/evaluation assets required under `backend/local_artifacts/` (~248 MB across 27 LFS objects) are pushed in Git LFS so every model, replay drive, benchmark, and database view works out-of-the-box right after cloning without downloading raw multi-GB Kaggle training datasets or pulling from W&B:
+  - `backend/local_artifacts/catalog/` — `v3-grandmaster` (3-member calibrated multimodal ensemble, ~184 MiB / 193 MB checkpoint tracked via Git LFS), `v2-masked-latent` (baseline comparison checkpoint, ~45.5 MiB / 48 MB tracked via Git LFS), and `aliases.json`.
+  - `backend/local_artifacts/replay_bundle/` — Held-out replay `.npz` multi-sensor frame shards (`24` frames), `replay_index.json`, and frozen `evaluation/` benchmark files & plots.
+  - `backend/local_artifacts/infera_state.db` — Pre-seeded local SQLite database (`1.5 MB`) used automatically whenever cloud PostgreSQL (`DATABASE_URL`) is unreachable (`DB_FALLBACK_TO_SQLITE=true`).
 - **Plug-and-play cloud + offline resilience:** `backend/.env` connects to Neon PostgreSQL when online (with automatic SQLite fallback), resolves all model weights locally from `./local_artifacts/catalog` (`WANDB_ENABLED=false`), and configures Gemini (`GEMINI_MODEL=gemini-3.5-flash-lite`) for live AI incident explanations (with deterministic grounded fallback if offline).
 
 ---
