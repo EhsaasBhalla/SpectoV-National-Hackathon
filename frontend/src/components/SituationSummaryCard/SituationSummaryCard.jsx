@@ -19,11 +19,11 @@ function _normalizeOverall(inference, sensorStatusMap, domain) {
         ? "Live Stream Impairment Detected — Ready for Reconstructed Inference"
         : "Physical Streams Ready — Trigger Normal, Fault, or Recovery Workflow",
       environmental: anyFault
-        ? `One or more streams in this ${unitTerm} capture are already missing or unsynchronized. Run inference or use the 1-click fault demo below to inspect how INFERA reconstructs missing information and quantifies uncertainty.`
-        : "All synchronized modalities are standing by for live inspection. Use the interactive scenario controls below to run baseline observation, disconnect a sensor, inspect reconstruction, and restore it for revalidation.",
+        ? `One or more streams in this ${unitTerm} capture are already missing or unsynchronized. Run calibrated inference or trigger any 1-click fault scenario above to inspect how INFERA reconstructs missing information and quantifies uncertainty.`
+        : "All synchronized modalities are standing by for live inspection. Use the interactive scenario controls above to run a baseline observation, disconnect a sensor, inspect reconstruction, and restore it for revalidation.",
       availability: sensorIds.map((id) => `${domain.getSensorShortLabel(id)}: ${sensorStatusMap?.[id]?.state || "PENDING"}`).join(" · "),
       lostInfo: anyFault
-        ? "Impaired or unavailable streams are highlighted below; surviving streams remain isolated cleanly."
+        ? "Impaired or unavailable streams are isolated cleanly in Sensor Integrity while surviving streams remain active."
         : "No stream disconnected in baseline selection yet.",
       reconstruction:
         `Run any fault preset (e.g., Disconnect ${domain.getSensorShortLabel(sensorIds[0] || "primary")} or Drop Sensor) to generate temporary cross-modal spatial & scene reconstructions with temporal history.`,

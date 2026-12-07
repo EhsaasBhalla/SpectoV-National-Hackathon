@@ -251,7 +251,7 @@ export function LandingPage() {
           <div className={`${styles.demoBox} sf-animate-stagger-2`}>
             <div className={styles.panelTopline}>
               <span>MULTIMODAL NETWORK / INTERACTIVE</span>
-              <span className={styles.demoTag}>LOCAL DEMONSTRATION</span>
+              <span className={styles.demoTag}>INTERACTIVE TELEMETRY PREVIEW</span>
             </div>
             <SensorConstellation
               sensors={demoSensors}

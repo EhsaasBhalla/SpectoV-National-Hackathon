@@ -18,6 +18,46 @@ function _fmtPct(val) {
   return Number.isFinite(n) ? `${Math.round(n * 100)}%` : String(val);
 }
 
+const EVAL_SPLIT_LABELS = {
+  "exact6_split==test": "Within-Drive Test Split",
+  test: "Held-Out Night-Rain Test Split",
+  calib: "Held-Out Calibration Split",
+};
+
+const CALIB_METHOD_LABELS = {
+  temperature_scaling_plus_logit_bias: "Temperature Scaling + Logit Bias",
+  temperature_scaling: "Temperature Scaling",
+};
+
+const SUPPORT_GROUP_LABELS = {
+  all_core: "Full Core-3 Sensors",
+  exact_six: "All 6 Synchronized Sensors",
+  one_core_missing: "1 Core Sensor Missing",
+  two_core_missing: "2 Core Sensors Missing",
+  rgb_only: "RGB Camera Only",
+  thermal_only: "Thermal IR Only",
+  lidar_only: "LiDAR Only",
+};
+
+const STRESS_CHECK_LABELS = {
+  all_faults_detected: "All Faults Detected",
+  corruption_sweeps_count: "Corruption Sweeps Count",
+  exact6_masked_latent_cosine: "Exact-6 Latent Cosine",
+  exhaustive_63_masks_count: "Exhaustive 63-Mask Frontier",
+  masked_latent_cosine: "Core-3 Latent Cosine",
+  recovery_k_hysteresis_pass: "Recovery K=5 Hysteresis Pass",
+  zero_false_alarms_pass: "Zero False Alarms Pass",
+};
+
+function _humanizeKey(raw, mapObj = null) {
+  const s = String(raw || "");
+  if (mapObj && mapObj[s]) return mapObj[s];
+  return s
+    .replace(/==/g, " · ")
+    .replace(/_/g, " ")
+    .replace(/\b\w/g, (ch) => ch.toUpperCase());
+}
+
 function _riskCurvePoints(curve, metricKey, w = 460, h = 180, padX = 38, padTop = 30, padBottom = 34) {
   if (!Array.isArray(curve) || curve.length === 0) return { pts: "", circles: [], yMin: 0, yMax: 1 };
   const iw = w - padX * 2;
@@ -312,7 +352,8 @@ export function EvaluationPage() {
                   : exact6.status || "UNAVAILABLE"}
               </div>
               <div className={styles.kpiSub}>
-                {exact6.within_drive_warning || exact6.eval_split_used || "Evaluated strictly within-drive"}
+                {exact6.within_drive_warning ||
+                  (exact6.eval_split_used ? _humanizeKey(exact6.eval_split_used, EVAL_SPLIT_LABELS) : "Evaluated strictly within-drive")}
               </div>
             </article>
           </section>
@@ -324,8 +365,9 @@ export function EvaluationPage() {
                 <div>
                   <h2 className={styles.cardTitle}>Temperature Scaling Calibration</h2>
                   <p className={styles.cardNote}>
-                    Calib Split · Method: {calib.method || "temperature_scaling"} · T = {_fmtNum(calib.temperature, 3)} · τ ={" "}
-                    {_fmtNum(calib.abstain_uncertainty_threshold, 2)} (vs. Test ECE {_fmtNum(metrics.ece, 3)} above)
+                    Calib Split · Method: {_humanizeKey(calib.method || "temperature_scaling", CALIB_METHOD_LABELS)} · T ={" "}
+                    {_fmtNum(calib.temperature, 3)} · τ = {_fmtNum(calib.abstain_uncertainty_threshold, 2)} (vs. Test ECE{" "}
+                    {_fmtNum(metrics.ece, 3)} above)
                   </p>
                 </div>
               </div>
@@ -432,7 +474,7 @@ export function EvaluationPage() {
                     return (
                       <div key={gname} className={styles.groupItem}>
                         <div className={styles.groupHead}>
-                          <strong className="sf-mono">{gname}</strong>
+                          <strong>{_humanizeKey(gname, SUPPORT_GROUP_LABELS)}</strong>
                           <span className="sf-mono">
                             {f1 != null ? `F1 ${_fmtNum(f1, 3)} · ECE ${_fmtNum(g.ece, 3)}` : g?.status || "SKIPPED"} (n=
                             {g?.n_samples ?? 0})
@@ -599,7 +641,7 @@ export function EvaluationPage() {
                     const tone = v === false ? "abstained" : "healthy";
                     return (
                       <div key={k} className={styles.stressItem}>
-                        <span className="sf-data-label">{k.replace(/_/g, " ")}</span>
+                        <span className="sf-data-label">{_humanizeKey(k, STRESS_CHECK_LABELS)}</span>
                         <span className="sf-badge" data-tone={tone}>
                           {displayVal}
                         </span>

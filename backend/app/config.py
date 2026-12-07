@@ -208,7 +208,7 @@ class ReplaySettings:
 @dataclass(frozen=True)
 class LlmSettings:
     gemini_api_key: str | None = field(default=None, repr=False)
-    gemini_model: str = "gemini-3.5-flash-lite"
+    gemini_model: str = "gemini-flash-lite-latest"
 
     def to_public_dict(self) -> dict:
         return {
@@ -311,7 +311,7 @@ def load_settings(backend_root: Path | None = None, load_env_file: bool = True) 
 
     llm_cfg = LlmSettings(
         gemini_api_key=(os.getenv("GEMINI_API_KEY") or "").strip() or None,
-        gemini_model=(os.getenv("GEMINI_MODEL") or "gemini-3.5-flash-lite").strip() or "gemini-3.5-flash-lite",
+        gemini_model=(os.getenv("GEMINI_MODEL") or "gemini-flash-lite-latest").strip() or "gemini-flash-lite-latest",
     )
 
     settings = AppSettings(wandb=wandb_cfg, auth=auth_cfg, replay=replay_cfg, database=db_cfg, budget=budget, llm=llm_cfg)

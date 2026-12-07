@@ -273,7 +273,7 @@ export function FailureLabPage() {
 
       {/* 1-Click Incident Scenarios */}
       <section className={styles.incidentStrip} aria-label="1-Click edge fault scenarios">
-        <span className="sf-data-label">1-Click Incident Demos</span>
+        <span className="sf-data-label">1-Click Incident Scenarios</span>
         <div className={styles.chipRow}>
           {domainConfig.isDefaultCmht ? (
             <>

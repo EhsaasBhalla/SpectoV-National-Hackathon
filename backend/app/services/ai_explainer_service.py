@@ -370,8 +370,12 @@ class AiExplainerService:
         if not api_key:
             raise RuntimeError("GEMINI_API_KEY is not configured on backend server.")
 
-        model = self.llm.gemini_model or "gemini-3.5-flash-lite"
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+        primary_model = self.llm.gemini_model or "gemini-flash-lite-latest"
+        candidate_models = [primary_model]
+        for backup in ("gemini-flash-lite-latest", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"):
+            if backup not in candidate_models:
+                candidate_models.append(backup)
+
         prompt_text = (
             "TELEMETRY_FACT_JSON:\n"
             + json.dumps(snapshot, indent=2)
@@ -387,26 +391,45 @@ class AiExplainerService:
                 "responseSchema": _GEMINI_RESPONSE_SCHEMA,
             },
         }
-        req = urllib.request.Request(
-            url,
-            data=json.dumps(req_body).encode("utf-8"),
-            headers={
-                "Content-Type": "application/json",
-                "x-goog-api-key": api_key,
-            },
-            method="POST",
-        )
-        with urllib.request.urlopen(req, timeout=18) as resp:
-            raw = json.loads(resp.read().decode("utf-8"))
+        payload_bytes = json.dumps(req_body).encode("utf-8")
 
-        candidates = raw.get("candidates") or []
-        if not candidates:
-            raise ValueError("Gemini returned empty candidates list.")
-        parts = ((candidates[0].get("content") or {}).get("parts")) or []
-        if not parts or "text" not in parts[0]:
-            raise ValueError("Gemini candidate contained no text part.")
-        parsed = json.loads(parts[0]["text"])
-        return _validate_structured_explanation(parsed), model
+        last_transient_exc: Optional[Exception] = None
+        for idx, model in enumerate(candidate_models):
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+            req = urllib.request.Request(
+                url,
+                data=payload_bytes,
+                headers={
+                    "Content-Type": "application/json",
+                    "x-goog-api-key": api_key,
+                },
+                method="POST",
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=18) as resp:
+                    raw = json.loads(resp.read().decode("utf-8"))
+                candidates = raw.get("candidates") or []
+                if not candidates:
+                    raise ValueError("Gemini returned empty candidates list.")
+                parts = ((candidates[0].get("content") or {}).get("parts")) or []
+                if not parts or "text" not in parts[0]:
+                    raise ValueError("Gemini candidate contained no text part.")
+                parsed = json.loads(parts[0]["text"])
+                return _validate_structured_explanation(parsed), model
+            except urllib.error.HTTPError as exc:
+                if exc.code in (404, 429, 500, 502, 503, 504) and idx < len(candidate_models) - 1:
+                    last_transient_exc = exc
+                    continue
+                raise
+            except (TimeoutError, urllib.error.URLError) as exc:
+                if idx < len(candidate_models) - 1:
+                    last_transient_exc = exc
+                    continue
+                raise
+
+        if last_transient_exc is not None:
+            raise last_transient_exc
+        raise RuntimeError("No Gemini candidate models available.")
 
     def explain(
         self,
