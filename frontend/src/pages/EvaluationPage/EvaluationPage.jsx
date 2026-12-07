@@ -133,13 +133,15 @@ function _riskCurvePoints(curve, metricKey, w = 460, h = 180, padX = 38, padTop 
 }
 
 export function EvaluationPage() {
-  const { domainConfig, selectedSampleId, selectedRunId, latestInference, latestRecovery } = useInfera();
+  const { domainConfig, policyTau: ctxPolicyTau, setPolicyTau: setCtxPolicyTau } = useInfera();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [loadError, setLoadError] = useState(null);
   const [sliceFilter, setSliceFilter] = useState("");
-  const [policyTau, setPolicyTau] = useState(0.92);
+  const [localTau, setLocalTau] = useState(0.92);
+  const policyTau = ctxPolicyTau ?? localTau;
+  const setPolicyTau = setCtxPolicyTau || setLocalTau;
   const [policyPreview, setPolicyPreview] = useState(null);
   const [editedUnitCosts, setEditedUnitCosts] = useState({});
 
@@ -281,9 +283,7 @@ export function EvaluationPage() {
               setDownloadingPdf(true);
               try {
                 await downloadProjectReportPdf({
-                  sampleId: selectedSampleId,
-                  runId: latestInference?.run_id || selectedRunId,
-                  simId: latestRecovery?.sim_id,
+                  scope: "policy",
                   policyTau,
                 });
               } catch (err) {

@@ -268,28 +268,37 @@ class RecoveryService:
 
         return sim_payload
 
+    def _hydrate_simulation(self, sim: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+        if sim is None:
+            return None
+        steps = sim.get("steps") or []
+        revals = [s.get("revalidation") for s in steps if isinstance(s.get("revalidation"), dict)]
+        agreements = [float(r["pattern_agreement"]) for r in revals if r.get("pattern_agreement") is not None]
+        maes = [float(r["reconstruction_mae"]) for r in revals if r.get("reconstruction_mae") is not None]
+        gains = [float(r["applied_recalibration_gain"]) for r in revals if r.get("applied_recalibration_gain") is not None]
+        sim.setdefault(
+            "revalidation_summary",
+            {
+                "revalidated": len(revals) > 0,
+                "comparisons_count": len(revals),
+                "mean_agreement": round(sum(agreements) / len(agreements), 4) if agreements else None,
+                "mean_mae": round(sum(maes) / len(maes), 4) if maes else None,
+                "final_recalibration_gain": gains[-1] if gains else 1.0,
+            },
+        )
+        if "situation_summary" not in sim:
+            did = sim.get("domain_id")
+            pack = self.domain_registry.get(did) if did and self.domain_registry.has(did) else None
+            sim["situation_summary"] = build_recovery_situation_summary(sim, domain_pack=pack)
+        return sim
+
     def get_simulation(self, sim_id: str) -> Optional[Dict[str, Any]]:
         if self.run_store is None:
             return None
-        sim = self.run_store.get_recovery_simulation(sim_id)
-        if sim is not None:
-            steps = sim.get("steps") or []
-            revals = [s.get("revalidation") for s in steps if isinstance(s.get("revalidation"), dict)]
-            agreements = [float(r["pattern_agreement"]) for r in revals if r.get("pattern_agreement") is not None]
-            maes = [float(r["reconstruction_mae"]) for r in revals if r.get("reconstruction_mae") is not None]
-            gains = [float(r["applied_recalibration_gain"]) for r in revals if r.get("applied_recalibration_gain") is not None]
-            sim.setdefault(
-                "revalidation_summary",
-                {
-                    "revalidated": len(revals) > 0,
-                    "comparisons_count": len(revals),
-                    "mean_agreement": round(sum(agreements) / len(agreements), 4) if agreements else None,
-                    "mean_mae": round(sum(maes) / len(maes), 4) if maes else None,
-                    "final_recalibration_gain": gains[-1] if gains else 1.0,
-                },
-            )
-            if "situation_summary" not in sim:
-                did = sim.get("domain_id")
-                pack = self.domain_registry.get(did) if did and self.domain_registry.has(did) else None
-                sim["situation_summary"] = build_recovery_situation_summary(sim, domain_pack=pack)
-        return sim
+        return self._hydrate_simulation(self.run_store.get_recovery_simulation(sim_id))
+
+    def get_latest_simulation(self) -> Optional[Dict[str, Any]]:
+        if self.run_store is None or not hasattr(self.run_store, "list_recovery_simulations"):
+            return None
+        rows = self.run_store.list_recovery_simulations(limit=1)
+        return self._hydrate_simulation(rows[0]) if rows else None

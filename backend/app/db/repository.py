@@ -206,26 +206,34 @@ class RunStore:
             sess.add(rec)
         return sim_payload
 
+    @staticmethod
+    def _serialize_recovery_record(row: RecoverySimulationRecord) -> Dict[str, Any]:
+        return {
+            "sim_id": row.sim_id,
+            "domain_id": getattr(row, "domain_id", "cmht"),
+            "clip_drive_id": row.clip_drive_id,
+            "faulty_sensor": row.faulty_sensor.value if isinstance(row.faulty_sensor, Enum) else str(row.faulty_sensor),
+            "fault_mode": row.fault_mode,
+            "outage_start": row.outage_start,
+            "outage_end": row.outage_end,
+            "n_steps": row.n_steps,
+            "recovered_steps": row.recovered_steps,
+            "model_ref": row.model_ref,
+            "total_latency_ms": row.latency_ms,
+            "steps": row.steps_json,
+            "created_at": row.created_at.isoformat(),
+        }
+
     def get_recovery_simulation(self, sim_id: str) -> Optional[Dict[str, Any]]:
         with self.db.session() as sess:
             row = sess.scalar(select(RecoverySimulationRecord).where(RecoverySimulationRecord.sim_id == sim_id))
-            if row is None:
-                return None
-            return {
-                "sim_id": row.sim_id,
-                "domain_id": getattr(row, "domain_id", "cmht"),
-                "clip_drive_id": row.clip_drive_id,
-                "faulty_sensor": row.faulty_sensor.value if isinstance(row.faulty_sensor, Enum) else str(row.faulty_sensor),
-                "fault_mode": row.fault_mode,
-                "outage_start": row.outage_start,
-                "outage_end": row.outage_end,
-                "n_steps": row.n_steps,
-                "recovered_steps": row.recovered_steps,
-                "model_ref": row.model_ref,
-                "total_latency_ms": row.latency_ms,
-                "steps": row.steps_json,
-                "created_at": row.created_at.isoformat(),
-            }
+            return self._serialize_recovery_record(row) if row is not None else None
+
+    def list_recovery_simulations(self, limit: int = 10) -> List[Dict[str, Any]]:
+        stmt = select(RecoverySimulationRecord).order_by(desc(RecoverySimulationRecord.created_at)).limit(min(limit, 100))
+        with self.db.session() as sess:
+            rows = sess.scalars(stmt).all()
+            return [self._serialize_recovery_record(r) for r in rows]
 
     def record_model_audit(self, event: Dict[str, Any]) -> None:
         raw_action = str(event.get("action", AuditAction.ACTIVATE.value))

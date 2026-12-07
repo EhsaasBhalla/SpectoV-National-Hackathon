@@ -574,6 +574,62 @@ def test_http_uncertainty_decomposition_model_compare_and_policy_preview(
         assert pdf_resp.mimetype == "application/pdf"
         assert pdf_resp.data[:5] == b"%PDF-"
         assert len(pdf_resp.data) > 20000
+
+        import base64
+        import re
+        import zlib
+
+        def _extract_pdf_streams(raw_pdf: bytes) -> str:
+            parts = []
+            for m in re.finditer(rb"stream\r?\n(.*?)endstream", raw_pdf, flags=re.DOTALL):
+                chunk = m.group(1).strip()
+                if chunk.endswith(b"~>"):
+                    chunk = chunk[:-2]
+                decoded = None
+                try:
+                    decoded = zlib.decompress(base64.a85decode(chunk, adobe=False))
+                except Exception:
+                    try:
+                        decoded = zlib.decompress(chunk)
+                    except Exception:
+                        decoded = chunk
+                if decoded:
+                    parts.append(decoded.decode("latin1", errors="ignore"))
+            raw_ops = "\n".join(parts)
+            # Collect PDF string literals across Tj/TJ operators so text matching stays layout-independent
+            tokens = [tok.replace(r"\(", "(").replace(r"\)", ")").replace(r"\\", "\\") for tok in re.findall(r"\(([^()]*)\)", raw_ops)]
+            return " ".join(tokens) + "\n" + raw_ops
+
+        # Screen-scoped PDFs: Dataset Contracts & Policy, Recovery Timeline, and Model Registry
+        policy_pdf = ens_client.get("/api/v1/report/pdf?scope=policy&tau=0.78")
+        assert policy_pdf.status_code == 200
+        assert policy_pdf.mimetype == "application/pdf"
+        assert policy_pdf.data[:5] == b"%PDF-"
+        assert "INFERA_Policy_And_Dataset_Audit_Report.pdf" in policy_pdf.headers.get("Content-Disposition", "")
+        assert len(policy_pdf.data) > 5000
+        policy_text = _extract_pdf_streams(policy_pdf.data)
+        assert "Dataset Contracts" in policy_text
+        assert "0.78" in policy_text
+        assert "Fault Stress Impact" not in policy_text
+        assert "Sensor Recovery Hysteresis" not in policy_text
+
+        rec_pdf = ens_client.get(f"/api/v1/report/pdf?scope=recovery&sim_id={sim_body['sim_id']}")
+        assert rec_pdf.status_code == 200
+        assert rec_pdf.data[:5] == b"%PDF-"
+        assert "INFERA_Recovery_Hysteresis_Audit_Report.pdf" in rec_pdf.headers.get("Content-Disposition", "")
+        assert len(rec_pdf.data) > 5000
+        rec_text = _extract_pdf_streams(rec_pdf.data)
+        assert sim_body["sim_id"] in rec_text
+        assert "Sensor Recovery Hysteresis" in rec_text
+
+        mdl_pdf = ens_client.get("/api/v1/report/pdf?scope=models&tau=0.78")
+        assert mdl_pdf.status_code == 200
+        assert mdl_pdf.data[:5] == b"%PDF-"
+        assert "INFERA_Model_Registry_Governance_Report.pdf" in mdl_pdf.headers.get("Content-Disposition", "")
+        assert len(mdl_pdf.data) > 2500
+        mdl_text = _extract_pdf_streams(mdl_pdf.data)
+        assert "Model Registry" in mdl_text
+        assert "Approved Model Artifact Catalog" in mdl_text
     finally:
         ens_app.extensions["infera"].db_manager.dispose()
 

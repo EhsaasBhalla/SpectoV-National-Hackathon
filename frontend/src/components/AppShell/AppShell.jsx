@@ -95,7 +95,9 @@ export function AppShell() {
     selectedSampleId,
     setSelectedSampleId,
     selectedRunId,
+    latestInference,
     latestRecovery,
+    policyTau,
     connected,
     loading,
     currentUser,
@@ -143,14 +145,64 @@ export function AppShell() {
 
   const hideRailTip = () => setDiscordTooltip(null);
 
+  const _resolveRouteReportRequest = () => {
+    const path = location.pathname || "/";
+    if (path.startsWith("/evaluation") || path.startsWith("/profiles")) {
+      return {
+        params: { scope: "policy", policyTau },
+        title: "Download Dataset Contracts & Abstention Policy Report (PDF)",
+      };
+    }
+    if (path.startsWith("/recovery")) {
+      return {
+        params: { scope: "recovery", sampleId: selectedSampleId, simId: latestRecovery?.sim_id },
+        title: "Download Recovery Hysteresis & Revalidation Report (PDF)",
+      };
+    }
+    if (path.startsWith("/models") || path.startsWith("/diagnostics")) {
+      return {
+        params: { scope: "models", policyTau },
+        title: "Download Model Registry & SHA-256 Governance Report (PDF)",
+      };
+    }
+    if (path.startsWith("/sensor-monitor")) {
+      const frameRunId = latestInference?.sample_id === selectedSampleId ? latestInference.run_id : undefined;
+      return {
+        params: { scope: "incident", sampleId: selectedSampleId, runId: frameRunId },
+        title: "Download Synchronized Frame Telemetry Audit Report (PDF)",
+      };
+    }
+    if (path.startsWith("/failure-lab")) {
+      const labRunId = (latestInference?.sample_id === selectedSampleId ? latestInference.run_id : null) || selectedRunId;
+      return {
+        params: { scope: "incident", sampleId: selectedSampleId, runId: labRunId },
+        title: "Download Fault Stress & Counterfactual Report (PDF)",
+      };
+    }
+    if (path.startsWith("/provenance")) {
+      return {
+        params: { scope: "incident", sampleId: selectedSampleId, runId: selectedRunId || latestInference?.run_id },
+        title: "Download Provenance & Epistemic Boundary Report (PDF)",
+      };
+    }
+    const overviewRunId = (latestInference?.sample_id === selectedSampleId ? latestInference.run_id : null) || selectedRunId;
+    return {
+      params: {
+        scope: "incident",
+        sampleId: selectedSampleId,
+        runId: overviewRunId,
+        simId: latestRecovery?.sim_id,
+      },
+      title: "Download Operational Sensor Incident & Epistemic Audit Report (PDF)",
+    };
+  };
+
+  const reportRequestSpec = _resolveRouteReportRequest();
+
   const handleDownloadReport = async () => {
     setDownloadingPdf(true);
     try {
-      await downloadProjectReportPdf({
-        sampleId: selectedSampleId,
-        runId: selectedRunId,
-        simId: latestRecovery?.sim_id,
-      });
+      await downloadProjectReportPdf(reportRequestSpec.params);
     } catch {
       // Handled gracefully cleanly via browser/UI without crashing nav
     } finally {
@@ -414,7 +466,7 @@ export function AppShell() {
               className={`sf-btn-ghost ${styles.topbarBtn}`}
               onClick={() => void handleDownloadReport()}
               disabled={!connected || downloadingPdf}
-              title="Download operational sensor incident and epistemic audit report (PDF)"
+              title={reportRequestSpec.title}
             >
               <Download size={14} aria-hidden="true" />
               <span>{downloadingPdf ? "Generating PDF..." : "Download Audit Report (PDF)"}</span>

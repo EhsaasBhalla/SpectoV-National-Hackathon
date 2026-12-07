@@ -79,6 +79,7 @@ export function InferaProvider({ children }) {
   const [latestInference, setLatestInference] = useState(null);
   const [latestProvenance, setLatestProvenance] = useState(null);
   const [latestRecovery, setLatestRecovery] = useState(null);
+  const [policyTau, setPolicyTau] = useState(0.92);
 
   const [loading, setLoading] = useState(true);
   const [inferring, setInferring] = useState(false);
@@ -497,6 +498,8 @@ export function InferaProvider({ children }) {
     latestInference,
     latestProvenance,
     latestRecovery,
+    policyTau,
+    setPolicyTau,
     loading,
     inferring,
     simulatingRecovery,

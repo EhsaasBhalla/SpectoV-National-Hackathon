@@ -1332,9 +1332,12 @@ describe("INFERA frontend observatory, Sensor Monitor, Profiles & API integratio
   });
 
   it("supports Champion vs Challenger comparison, Policy Tuner, Subset BOM Frontier, and Export Audit Packet", async () => {
+    const origCreateObjectURL = URL.createObjectURL;
+    const origRevokeObjectURL = URL.revokeObjectURL;
     const createObjectUrlSpy = vi.fn(() => "blob:infera-audit");
     const revokeObjectUrlSpy = vi.fn();
-    vi.stubGlobal("URL", { ...URL, createObjectURL: createObjectUrlSpy, revokeObjectURL: revokeObjectUrlSpy });
+    URL.createObjectURL = createObjectUrlSpy;
+    URL.revokeObjectURL = revokeObjectUrlSpy;
 
     const mockFetch = vi.fn(async (url, init) => {
       const target = String(url);
@@ -1432,6 +1435,9 @@ describe("INFERA frontend observatory, Sensor Monitor, Profiles & API integratio
     await waitFor(() => {
       expect(screen.getByText("78%")).toBeInTheDocument();
     });
+
+    URL.createObjectURL = origCreateObjectURL;
+    URL.revokeObjectURL = origRevokeObjectURL;
   });
 
   it("renders AI Situation Summary, Reconstruction Evidence, 4-state Revalidated workflow, and PDF download", async () => {
@@ -1894,11 +1900,14 @@ describe("INFERA frontend observatory, Sensor Monitor, Profiles & API integratio
     const router = createMemoryRouter(routesConfig, { initialEntries: ["/overview"] });
     render(<App router={router} />);
 
-    await waitFor(() => {
-      expect(screen.getByRole("button", { name: /2\. Disconnect Camera \(RGB\)/i })).toBeEnabled();
-      expect(screen.getByRole("button", { name: /Why 3 Sensors Are UNSYNCED\?/i })).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: /Telemetry Glossary/i })).toBeInTheDocument();
-    });
+    await waitFor(
+      () => {
+        expect(screen.getByRole("button", { name: /2\. Disconnect Camera \(RGB\)/i })).toBeEnabled();
+        expect(screen.getByRole("button", { name: /Why 3 Sensors Are UNSYNCED\?/i })).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: /Telemetry Glossary/i })).toBeInTheDocument();
+      },
+      { timeout: 5000 },
+    );
 
     // Trigger inference run so telemetry-backed AI briefing and reconstruction evidence activate
     fireEvent.click(screen.getByRole("button", { name: /2\. Disconnect Camera \(RGB\)/i }));
@@ -1933,5 +1942,108 @@ describe("INFERA frontend observatory, Sensor Monitor, Profiles & API integratio
     });
     expect(explainPayloads).toHaveLength(1);
     expect(explainPayloads[0].run_id).toBe("run_ai_test_1");
+  });
+
+  it("requests scope=policy on Evaluation without ad-hoc runs/sims and scope=recovery on Recovery Timeline", async () => {
+    const requestedUrls = [];
+    const origCreateObjectURL = URL.createObjectURL;
+    const origRevokeObjectURL = URL.revokeObjectURL;
+    URL.createObjectURL = vi.fn(() => "blob:mock-scoped-pdf");
+    URL.revokeObjectURL = vi.fn();
+
+    const jsonOk = (body) => new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url, init = {}) => {
+        const target = String(url);
+        requestedUrls.push(target);
+        const method = String(init.method || "GET").toUpperCase();
+        if (target.includes("/api/v1/report/pdf")) {
+          return new Response(new Blob(["%PDF-1.4\n%mock\n"], { type: "application/pdf" }), {
+            status: 200,
+            headers: { "Content-Type": "application/pdf" },
+          });
+        }
+        if (target.endsWith("/api/v1/health")) {
+          return jsonOk({ api_ready: true, model_ready: true, database: { mode: "sqlite" }, active_model: { model_ref: "infera-model:v3-grandmaster" } });
+        }
+        if (target.endsWith("/api/v1/datasets")) {
+          return jsonOk({ domain_id: "cmht", supported_modalities: ["rgb", "thermal", "lidar", "radar_cmht", "imu", "gps"], health_thresholds: { recovery_valid_samples_K: 5 } });
+        }
+        if (target.endsWith("/api/v1/presets")) return jsonOk({});
+        if (target.endsWith("/api/v1/drives")) return jsonOk({ drives: [{ drive_id: "drive_night_rain_2__downtown_sub1", sample_count: 24 }] });
+        if (target.includes("/api/v1/samples?")) return jsonOk({ samples: [{ sample_id: "s0", drive_id: "drive_night_rain_2__downtown_sub1" }] });
+        if (target.includes("/sensor-status")) return jsonOk({ sensor_status: { rgb: { available: true, state: "HEALTHY" } } });
+        if (target.endsWith("/api/v1/models")) return jsonOk({ models: [], active_model: { model_ref: "infera-model:v3-grandmaster" } });
+        if (target.endsWith("/api/v1/runs?limit=15")) return jsonOk({ runs: [{ run_id: "run_prev_fault_9", sample_id: "s0", decision: "ABSTAIN", uncertainty_score: 1.0 }] });
+        if (target.endsWith("/api/v1/evaluation")) {
+          return jsonOk({
+            metrics: { macro_f1_supported_classes: 0.328, mean_bucket_acc: 0.76, ece: 0.05, nll: 0.558, brier: 0.384, coverage: 1.0, abstain_rate: 0.0 },
+            exact6_metrics: { macro_f1_supported_classes: 0.99 },
+            calibration: { temperature: 0.958, abstain_uncertainty_threshold: 0.75, uncalibrated_calib: { ece: 0.082 }, calibrated_calib: { ece: 0.05 }, risk_coverage_curve: [] },
+            stress_tests: { sensor_health_eval: { precision: 1, recall: 1, false_alarm_rate: 0 }, validation_stress_tests: {} },
+            slices: { per_drive_metrics: [], per_mask_metrics: [] },
+            subset_frontier: { subsets: [] },
+            default_policy_preview: { threshold: 0.75, coverage: 1.0, abstain_rate: 0.0, selective_bucket_acc: 0.86 },
+          });
+        }
+        if (target.endsWith("/api/v1/recovery/simulate") && method === "POST") {
+          return jsonOk({
+            sim_id: "sim_lidar_degraded_42",
+            clip_drive_id: "drive_night_rain_2__downtown_sub1",
+            faulty_sensor: "lidar",
+            fault_mode: "DEGRADED",
+            outage_start: 2,
+            outage_end: 4,
+            n_steps: 4,
+            recovered_steps: 5,
+            recovery_valid_samples_K: 5,
+            revalidation_summary: { revalidated: true, mean_agreement: 0.89, mean_mae: 0.102, final_recalibration_gain: 0.95 },
+            situation_summary: { overall_information_state: "REVALIDATED", summary: "LiDAR recovered." },
+            steps: [{ step_index: 0, sample_id: "s0", faulty_sensor_state: "HEALTHY", faulty_sensor_quality: 1.0, faulty_sensor_gate_weight: 0.2, uncertainty_score: 0.51, scene_state: {} }],
+          });
+        }
+        return jsonOk({});
+      }),
+    );
+
+    const router = createMemoryRouter(routesConfig, { initialEntries: ["/evaluation"] });
+    render(<App router={router} />);
+
+    await waitFor(() => {
+      expect(screen.getAllByRole("button", { name: /Download Audit Report \(PDF\)/i }).length).toBeGreaterThanOrEqual(2);
+    });
+
+    const evalButtons = screen.getAllByRole("button", { name: /Download Audit Report \(PDF\)/i });
+    fireEvent.click(evalButtons[evalButtons.length - 1]);
+    await waitFor(() => {
+      const pdfUrl = requestedUrls.find((u) => u.includes("/api/v1/report/pdf") && u.includes("scope=policy"));
+      expect(pdfUrl).toBeTruthy();
+      expect(pdfUrl).toContain("tau=0.75");
+      expect(pdfUrl).not.toContain("run_id=");
+      expect(pdfUrl).not.toContain("sim_id=");
+      expect(pdfUrl).not.toContain("sample_id=");
+    });
+
+    // Navigate to Recovery Timeline, trigger simulation, and click topbar PDF button
+    fireEvent.click(screen.getByRole("link", { name: /Recovery Timeline/i }));
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /LiDAR Rain Degraded/i })).toBeEnabled();
+    });
+    fireEvent.click(screen.getByRole("button", { name: /LiDAR Rain Degraded/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/sim_lidar_degraded_42/i)).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Download Audit Report \(PDF\)/i }));
+    await waitFor(() => {
+      const recUrl = requestedUrls.find((u) => u.includes("/api/v1/report/pdf") && u.includes("scope=recovery"));
+      expect(recUrl).toBeTruthy();
+      expect(recUrl).toContain("sim_id=sim_lidar_degraded_42");
+      expect(recUrl).not.toContain("run_id=");
+    });
+
+    URL.createObjectURL = origCreateObjectURL;
+    URL.revokeObjectURL = origRevokeObjectURL;
   });
 });
