@@ -15,6 +15,7 @@ INFERA detects sensor degradation and synchronization failures (`HEALTHY`, `MISS
   - `backend/local_artifacts/replay_bundle/` — Held-out replay `.npz` multi-sensor frame shards (`24` frames), `replay_index.json`, and frozen `evaluation/` benchmark files & plots.
   - `backend/local_artifacts/infera_state.db` — Pre-seeded local SQLite database (`1.5 MB`) used automatically whenever cloud PostgreSQL (`DATABASE_URL`) is unreachable (`DB_FALLBACK_TO_SQLITE=true`).
 - **Plug-and-play cloud + offline resilience:** `backend/.env` connects to Neon PostgreSQL when online (with automatic SQLite fallback) and resolves all trained PyTorch multimodal fusion & reconstruction weights locally from `./local_artifacts/catalog` (`WANDB_ENABLED=false`). All core perception, missing-modality reconstruction, uncertainty calibration, and fail-safe abstention run locally on the bundled `v3-grandmaster` ensemble checkpoints.
+- **Gemini AI Explanation key (`GEMINI_API_KEY`):** `GEMINI_API_KEY` is intentionally left **blank** in the pushed `backend/.env` because Google automatically revokes API keys committed to public GitHub repositories. Clicking **Generate AI Explanation** works out of the box using INFERA's built-in **Deterministic System Brief** (`grounded_template_v1`). To enable optional live Gemini wording locally, paste your own free Google AI Studio key from [https://aistudio.google.com/apikey](https://aistudio.google.com/apikey) into `backend/.env` (`GEMINI_API_KEY=your-key`) after cloning—never commit that key back to GitHub.
 
 ---
 
@@ -153,6 +154,8 @@ npm run verify:security
 | `REPLAY_BUNDLE_DIR` | `./local_artifacts/replay_bundle` | Bundled held-out multi-sensor `.npz` replay shards & evaluation reports |
 | `AUTH_MODE` | `local_dev` | Allows local operator model actions (`token` enforces `X-Admin-Token` in prod) |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | Allowed frontend origins |
+| `GEMINI_API_KEY` | *(blank — set locally)* | Optional Gemini API key from [Google AI Studio](https://aistudio.google.com/apikey) for live LLM incident phrasing (`Deterministic System Brief` runs cleanly with no key; omitted from Git for security) |
+| `GEMINI_MODEL` | `gemini-flash-lite-latest` | Target Gemini model when `GEMINI_API_KEY` is supplied locally |
 
 ---
 
