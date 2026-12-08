@@ -184,7 +184,8 @@
   margin: 0;
   color: var(--sf-ink-soft);
   font-size: 0.79rem;
-  line-height: 1.48;
+  line-height: 1.52;
+  white-space: pre-line;
 }
 
 .subNote {

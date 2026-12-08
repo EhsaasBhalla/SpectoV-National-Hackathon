@@ -9,28 +9,88 @@ function _normalizeOverall(inference, sensorStatusMap, domain) {
   const sensorIds = domain.sensorOrder;
   const unitTerm = String(domain.terminology?.unit_label || "system").toLowerCase();
   if (!inference) {
-    const anyFault = sensorIds.some((id) => {
-      const st = String(sensorStatusMap?.[id]?.state || "UNKNOWN").toUpperCase();
-      return !["HEALTHY", "UNKNOWN"].includes(st);
+    const healthyIds = [];
+    const unsyncedIds = [];
+    const faultedIds = [];
+    let minHealthyQ = 1.0;
+
+    sensorIds.forEach((id) => {
+      const st = sensorStatusMap?.[id] || {};
+      const state = String(st.state || "UNKNOWN").toUpperCase();
+      const q = Number(st.quality ?? 0);
+      if (state === "HEALTHY") {
+        healthyIds.push(id);
+        if (q < minHealthyQ) minHealthyQ = q;
+      } else if (state === "UNSYNCED") {
+        unsyncedIds.push(id);
+      } else if (state !== "UNKNOWN") {
+        faultedIds.push(id);
+      }
     });
+
+    const impairedIds = [...unsyncedIds, ...faultedIds];
+    const hasLoadedTelemetry = healthyIds.length + impairedIds.length > 0;
+    const anyFault = impairedIds.length > 0;
+    const fmtPre = (id) => {
+      const st = sensorStatusMap?.[id] || {};
+      const state = String(st.state || "PENDING").toUpperCase();
+      const q = Number(st.quality ?? 0).toFixed(2);
+      const sync = st.synchrony_grade ? `, ${st.synchrony_grade}` : "";
+      return `${domain.getSensorLabel(id)} (${state}, q=${q}${sync})`;
+    };
+
+    const availLines = [
+      `Operational (${healthyIds.length}): ${healthyIds.length > 0 ? healthyIds.map(fmtPre).join(", ") : hasLoadedTelemetry ? "none" : "loading..."}.`,
+    ];
+    if (unsyncedIds.length > 0) {
+      availLines.push(`Unsynced (${unsyncedIds.length}): ${unsyncedIds.map(fmtPre).join(", ")}.`);
+    }
+    if (faultedIds.length > 0) {
+      availLines.push(`Impaired / Offline (${faultedIds.length}): ${faultedIds.map(fmtPre).join(", ")}.`);
+    }
+
+    const lostLines = impairedIds.map((id) => {
+      const st = sensorStatusMap?.[id] || {};
+      const state = String(st.state || "UNAVAILABLE").toUpperCase();
+      const q = Number(st.quality ?? 0).toFixed(2);
+      const reason = st.reason && st.reason !== "ok" ? `, ${st.reason}` : "";
+      const sync = st.synchrony_grade ? `, sync=${st.synchrony_grade}` : "";
+      return `${domain.getSensorLabel(id)} [${state}${sync}, q=${q}${reason}]: pre-fusion telemetry isolated.`;
+    });
+
+    const healthyNames = healthyIds.map((id) => domain.getSensorShortLabel(id)).join(", ");
+    const impairedNames = impairedIds.map((id) => domain.getSensorShortLabel(id)).join(", ");
+    const returnVerb = impairedIds.length === 1 ? "returns" : "return";
+    const minQDisp = healthyIds.length > 0 ? minHealthyQ.toFixed(2) : "—";
+
     return {
       overallState: anyFault ? "INFERRED" : "OBSERVED",
-      headline: anyFault
-        ? "Live Stream Impairment Detected — Ready for Reconstructed Inference"
-        : "Physical Streams Ready — Trigger Normal, Fault, or Recovery Workflow",
-      environmental: anyFault
-        ? `One or more streams in this ${unitTerm} capture are already missing or unsynchronized. Run calibrated inference or trigger any 1-click fault scenario above to inspect how INFERA reconstructs missing information and quantifies uncertainty.`
-        : "All synchronized modalities are standing by for live inspection. Use the interactive scenario controls above to run a baseline observation, disconnect a sensor, inspect reconstruction, and restore it for revalidation.",
-      availability: sensorIds.map((id) => `${domain.getSensorShortLabel(id)}: ${sensorStatusMap?.[id]?.state || "PENDING"}`).join(" · "),
-      lostInfo: anyFault
-        ? "Impaired or unavailable streams are isolated cleanly in Sensor Integrity while surviving streams remain active."
-        : "No stream disconnected in baseline selection yet.",
-      reconstruction:
-        `Run any fault preset (e.g., Disconnect ${domain.getSensorShortLabel(sensorIds[0] || "primary")} or Drop Sensor) to generate temporary cross-modal spatial & scene reconstructions with temporal history.`,
+      headline: !hasLoadedTelemetry
+        ? "Loading Stream Telemetry — Awaiting Sample Pre-Check"
+        : anyFault
+          ? `${impairedIds.length} Pre-Check Impairment(s) Detected (${impairedNames}) — Ready for Fusion & Reconstruction`
+          : `All ${healthyIds.length}/${sensorIds.length} Physical Streams Healthy — Ready for Calibrated Fusion`,
+      environmental: !hasLoadedTelemetry
+        ? `Fetching pre-normalization health and latency checks for ${unitTerm} streams.`
+        : anyFault
+          ? `${impairedIds.length} stream(s) in this ${unitTerm} capture (${impairedNames}) failed pre-norm/sync checks, while ${healthyIds.length} stream(s) (${healthyNames}) remain synchronized. Click Run Calibrated Inference or any scenario above to compute V3 gate weights and cross-modal proxies.`
+          : `All ${sensorIds.length} synchronized streams passed pre-norm checks (min q=${minQDisp}). Run Calibrated Inference or trigger any scenario above to compute gate weights, entropy, and fault counterfactuals.`,
+      availability: availLines.join("\n"),
+      lostInfo: !hasLoadedTelemetry
+        ? "Inspecting physical telemetry quality and synchronization status..."
+        : anyFault
+          ? lostLines.join("\n")
+          : `No degraded or unsynced streams detected in pre-check (${healthyIds.length}/${sensorIds.length} healthy, min q=${minQDisp}).`,
+      reconstruction: !hasLoadedTelemetry
+        ? "Awaiting sensor availability audit before standing by for cross-modal reconstruction."
+        : anyFault
+          ? `Standing by to reconstruct ${impairedIds.length} impaired stream(s) (${impairedNames}) using ${healthyIds.length} surviving feed(s) (${healthyNames}) + V3 MAE upon inference execution (0 proxies computed before run).`
+          : `No missing-modality proxy required for baseline (${healthyIds.length}/${sensorIds.length} observed); run inference to inspect learned gate weights α_m.`,
       confidence:
-        "Awaiting calibrated inference pass to measure normalized Shannon entropy (H) and cross-modal JSD divergence.",
-      revalidation:
-        "After inducing a sensor outage, restore the sensor or probe Recovery Timeline to observe hysteresis revalidation and gain recalibration.",
+        "Awaiting calibrated forward pass to measure normalized Shannon entropy (H), ensemble BALD disagreement, and cross-modal JSD divergence.",
+      revalidation: anyFault
+        ? `When ${impairedNames} ${returnVerb} synchronized within budget, INFERA compares reconstructed 2×2 patterns against physical observations for REVALIDATED handoff.`
+        : "After inducing a sensor outage, restore the sensor or probe Recovery Timeline to observe hysteresis revalidation and gain recalibration.",
       confidencePct: null,
       entropy: null,
       sensorSummary: sensorIds.map((id) => {

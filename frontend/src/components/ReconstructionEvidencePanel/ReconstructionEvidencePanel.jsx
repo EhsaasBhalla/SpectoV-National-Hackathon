@@ -193,14 +193,14 @@ export function ReconstructionEvidencePanel({ inference }) {
                       ) : null}
                       {contribEntries.map(([src, w]) => (
                         <span key={src} className={styles.contribChip}>
-                          {domain.getSensorShortLabel(src)}: {Math.round(Number(w) * 100)}%
+                          {domain.getSensorShortLabel(src)}: {item.contributor_percentages?.[src] ?? Math.round(Number(w) * 100)}%
                         </span>
                       ))}
                       {hist.used ? (
                         <span className={styles.histChip}>
                           <Clock3 size={11} aria-hidden="true" />
                           <span>
-                            History t-{hist.frames_ago} ({Math.round(Number(hist.weight ?? 0) * 100)}%)
+                            History t-{hist.frames_ago} ({hist.display_pct ?? Math.round(Number(hist.weight ?? 0) * 100)}%)
                           </span>
                         </span>
                       ) : null}

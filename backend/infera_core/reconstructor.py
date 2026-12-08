@@ -38,6 +38,25 @@ def _norm_simplex3(r: Sequence[float]) -> List[float]:
     return [round(float(v), 4) for v in arr[:3]]
 
 
+def _rounded_pct_ints(weights: Dict[str, float], history_weight: float = 0.0) -> Tuple[Dict[str, int], int]:
+    """Largest-remainder integer apportionment so contributor + optional history percentages always sum to 100."""
+    include_hist = history_weight > 0.01
+    items: List[Tuple[str, float]] = [(k, max(0.0, float(v))) for k, v in weights.items()]
+    if include_hist:
+        items.append(("__history__", max(0.0, float(history_weight))))
+    total = sum(v for _, v in items)
+    if total <= 1e-9 or not items:
+        return ({k: 0 for k in weights}, 0)
+    scaled = [(k, (v / total) * 100.0) for k, v in items]
+    floors = {k: int(math.floor(val)) for k, val in scaled}
+    rem = 100 - sum(floors.values())
+    if rem > 0:
+        for k, _ in sorted(scaled, key=lambda kv: -(kv[1] - math.floor(kv[1])))[:rem]:
+            floors[k] += 1
+    hist_int = floors.pop("__history__", 0) if include_hist else 0
+    return ({k: floors[k] for k in weights}, hist_int)
+
+
 def extract_sensor_descriptors(
     tensors: Dict[str, np.ndarray],
     health_info: Dict[str, Dict[str, Any]],
@@ -294,11 +313,11 @@ def reconstruct_missing_modalities(
                 "reconstructable": False,
                 "what_was_lost": lost_map.get(target, "Direct sensor telemetry"),
                 "why_inferred": (
-                    f"{t_label} is {target_state}, and no reliable surviving "
-                    f"cross-modal evidence or fresh historical context remains to constrain reconstruction."
+                    f"{t_label} [{target_state}, 0% conf]: reconstruction halted — 0 surviving "
+                    f"streams available to constrain estimation."
                 ),
                 "contributor_weights": {},
-                "historical_context": {"used": False, "frames_ago": None, "sample_id": None, "weight": 0.0},
+                "historical_context": {"used": False, "frames_ago": None, "sample_id": None, "weight": 0.0, "prior_weight": 0.0},
                 "reconstructed_representation": None,
                 "reconstruction_confidence": 0.0,
                 "uncertainty": 1.0,
@@ -312,12 +331,12 @@ def reconstruct_missing_modalities(
         act_acc = 0.0
         mot_acc = 0.0
         pres_acc = 0.0
-        contributor_pcts: Dict[str, float] = {}
+        prior_pcts: Dict[str, float] = {}
         cross_modal_preds: List[float] = []
 
         for src, w in sorted(surv_weights.items(), key=lambda kv: -kv[1]):
             nw = w / denom
-            contributor_pcts[src] = round(nw, 4)
+            prior_pcts[src] = nw
             sd = descriptors[src]
             q_vec = np.asarray(sd.get("spatial_map_2x2") or [0.0, 0.0, 0.0, 0.0], dtype=np.float32)
             r_vec = np.asarray(sd.get("range_profile_3") or [0.33, 0.33, 0.34], dtype=np.float32)
@@ -329,15 +348,15 @@ def reconstruct_missing_modalities(
             pres_acc += nw * pres_src
             cross_modal_preds.append(float(sd.get("activity_scalar", 0.0)))
 
-        hist_pct = 0.0
+        prior_hist = 0.0
         if hist_entry is not None and hist_weight_raw > 0.0:
-            hist_pct = round(hist_weight_raw / denom, 4)
+            prior_hist = hist_weight_raw / denom
             hd = hist_entry["descriptor"]
-            quad_acc += hist_pct * np.asarray(hd.get("spatial_map_2x2") or [0.0, 0.0, 0.0, 0.0], dtype=np.float32)
-            rng_acc += hist_pct * np.asarray(hd.get("range_profile_3") or [0.33, 0.33, 0.34], dtype=np.float32)
-            act_acc += hist_pct * float(hd.get("activity_scalar", 0.0))
-            mot_acc += hist_pct * float(hd.get("motion_scalar", 0.0))
-            pres_acc += hist_pct * float(hd.get("presence_prior", fused_presence))
+            quad_acc += prior_hist * np.asarray(hd.get("spatial_map_2x2") or [0.0, 0.0, 0.0, 0.0], dtype=np.float32)
+            rng_acc += prior_hist * np.asarray(hd.get("range_profile_3") or [0.33, 0.33, 0.34], dtype=np.float32)
+            act_acc += prior_hist * float(hd.get("activity_scalar", 0.0))
+            mot_acc += prior_hist * float(hd.get("motion_scalar", 0.0))
+            pres_acc += prior_hist * float(hd.get("presence_prior", fused_presence))
 
         neural_used = False
         pred_lat_norm = 0.0
@@ -346,17 +365,43 @@ def reconstruct_missing_modalities(
         if raw_neural_lat is not None and np.isfinite(raw_neural_lat).all():
             pred_lat_norm = round(float(np.linalg.norm(raw_neural_lat)), 4)
 
+        w_neural = 0.65
+        w_prior = 0.35
         if raw_neural_desc is not None:
             nd = np.asarray(raw_neural_desc, dtype=np.float32).reshape(-1)
             if nd.size >= 9 and np.isfinite(nd[:9]).all():
                 nd = np.clip(nd[:9], 0.0, 1.0)
-                w_neural = 0.65
-                w_prior = 0.35
                 quad_acc = w_neural * nd[:4] + w_prior * quad_acc
                 rng_acc = w_neural * nd[4:7] + w_prior * rng_acc
                 act_acc = w_neural * float(nd[7]) + w_prior * act_acc
                 mot_acc = w_neural * float(nd[8]) + w_prior * mot_acc
                 neural_used = True
+
+        # Sync contributor attribution with the exact effective blend (65% V3 neural fusion gates α + 35% physical prior/history)
+        if neural_used and prior_pcts:
+            alpha_raw = {src: max(0.0, float(alphas[sensor_order.index(src)])) for src in prior_pcts}
+            alpha_sum = float(sum(alpha_raw.values()))
+            if alpha_sum > 1e-6:
+                alpha_norm = {src: alpha_raw[src] / alpha_sum for src in prior_pcts}
+            else:
+                p_surv_sum = max(float(sum(prior_pcts.values())), 1e-6)
+                alpha_norm = {src: prior_pcts[src] / p_surv_sum for src in prior_pcts}
+            eff_raw = {
+                src: w_neural * alpha_norm[src] + w_prior * prior_pcts[src]
+                for src in prior_pcts
+            }
+            eff_hist = w_prior * prior_hist
+        else:
+            alpha_norm = {}
+            eff_raw = dict(prior_pcts)
+            eff_hist = prior_hist
+
+        contributor_pcts: Dict[str, float] = {
+            src: round(float(val), 4)
+            for src, val in sorted(eff_raw.items(), key=lambda kv: -kv[1])
+        }
+        hist_pct = round(float(eff_hist), 4)
+        pct_ints, hist_int = _rounded_pct_ints(contributor_pcts, hist_pct)
 
         cal_gain = float(calibration_residuals.get(target, {}).get("recalibration_gain", 1.0))
         act_adj = round(float(np.clip(act_acc * cal_gain, 0.0, 1.0)), 4)
@@ -381,6 +426,19 @@ def reconstruct_missing_modalities(
         rep_kind = "neural_masked_latent_ae+temporal" if neural_used else "spatial_grid_and_range_proxy"
         rec_mode = "learned_cross_modal_mae" if neural_used else "cross_modal_prior"
 
+        peak_idx = int(np.argmax(rec_quad)) if len(rec_quad) == 4 else 0
+        peak_lbl = _QUAD_LABELS[peak_idx]
+        peak_val_pct = round(float(rec_quad[peak_idx]) * 100)
+        pres_out = round(float(np.clip(pres_acc, 0.0, 1.0)), 4)
+        contrib_str = ", ".join(f"{display_names.get(k, k)} ({pct_ints[k]}%)" for k in contributor_pcts)
+        hist_str = f"frame memory t-{hist_age_steps} ({hist_int}%)" if hist_entry is not None and hist_int > 0 else ""
+        if contrib_str and hist_str:
+            sources_phrase = f"{contrib_str} + {hist_str}"
+        else:
+            sources_phrase = contrib_str or hist_str or "surviving streams"
+        blend_tag = "65% V3 MAE + 35% prior" if neural_used else "cross-modal prior"
+        lat_str = f", ||z||={pred_lat_norm:.2f}" if neural_used and pred_lat_norm > 0.0 else ""
+
         reconstructed_modalities[target] = {
             "sensor_id": target,
             "sensor_label": t_label,
@@ -390,26 +448,19 @@ def reconstruct_missing_modalities(
             "reconstruction_mode": rec_mode,
             "what_was_lost": lost_map.get(target, "Direct sensor measurements"),
             "why_inferred": (
-                (
-                    f"Neural masked latent decoder + surviving "
-                    if neural_used
-                    else f"Reconstructed temporary {t_label} spatial & scene estimate using "
-                )
-                + ", ".join(f"{display_names.get(k, k)} ({round(v * 100)}%)" for k, v in contributor_pcts.items())
-                + (
-                    f" + frame memory t-{hist_age_steps} ({round(hist_pct * 100)}%)"
-                    if hist_entry is not None and hist_pct > 0.01
-                    else ""
-                )
-                + "."
+                f"{t_label} [{target_state} → {info_state}, {round(conf * 100)}% conf, {blend_tag}]: "
+                f"fused {sources_phrase} → act={act_adj:.2f}, peak {peak_lbl} ({peak_val_pct}%), prior={round(pres_out * 100)}%{lat_str}."
             ),
             "contributor_weights": contributor_pcts,
+            "contributor_percentages": pct_ints,
             "historical_context": {
                 "used": bool(hist_entry is not None and hist_pct > 0.0),
                 "frames_ago": hist_age_steps if hist_entry is not None else None,
                 "sample_id": hist_entry.get("sample_id") if hist_entry else None,
                 "decay_factor": hist_decay,
                 "weight": hist_pct,
+                "display_pct": hist_int,
+                "prior_weight": round(float(prior_hist), 4),
             },
             "reconstructed_representation": {
                 "kind": rep_kind,
@@ -419,7 +470,7 @@ def reconstruct_missing_modalities(
                 "range_profile_3": rec_rng3,
                 "activity_scalar": act_adj,
                 "motion_scalar": round(float(np.clip(mot_acc, 0.0, 1.0)), 4),
-                "presence_prior": round(float(np.clip(pres_acc, 0.0, 1.0)), 4),
+                "presence_prior": pres_out,
                 "recalibration_gain_applied": round(cal_gain, 4),
                 "reconstruction_mode": rec_mode,
                 "predicted_latent_norm": pred_lat_norm,

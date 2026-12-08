@@ -167,70 +167,162 @@ def build_situation_summary(
             f"Calibrated multimodal fusion confirms consistent cross-sensor agreement ({conf_pct}% certainty score)."
         )
 
-    parts = [f"Operational ({len(operational)}): {_format_sensor_list(operational, display_names)}."]
+    row_by_id = {r["sensor_id"]: r for r in sensor_rows}
+
+    def _fmt_row(sid: str) -> str:
+        r = row_by_id[sid]
+        st = sensor_status.get(sid, {})
+        reason = str(st.get("reason") or "")
+        extra = f", {reason}" if reason and reason not in ("ok", "unknown", "unsynced", "missing") else ""
+        return f"{r['label']} ({r['health_state']}, q={r['quality']:.2f}, α={r['gate_weight']*100:.1f}%{extra})"
+
+    op_sorted = sorted(operational, key=lambda sid: -row_by_id[sid]["gate_weight"])
+    unsynced_sids = [s for s in unavailable if str((sensor_status.get(s) or {}).get("state", "")).upper() == "UNSYNCED"]
+    offline_sids = [s for s in unavailable if s not in unsynced_sids]
+
+    parts = [
+        f"Operational ({len(op_sorted)}): {', '.join(_fmt_row(s) for s in op_sorted) if op_sorted else 'none'}."
+    ]
     if recovering:
-        parts.append(f"Recovering ({len(recovering)}): {_format_sensor_list(recovering, display_names)}.")
+        parts.append(f"Recovering ({len(recovering)}): {', '.join(_fmt_row(s) for s in recovering)}.")
     if degraded:
-        parts.append(f"Degraded ({len(degraded)}): {_format_sensor_list(degraded, display_names)}.")
-    if unavailable:
-        parts.append(f"Unavailable ({len(unavailable)}): {_format_sensor_list(unavailable, display_names)}.")
-    availability_narrative = " ".join(parts)
+        parts.append(f"Degraded ({len(degraded)}): {', '.join(_fmt_row(s) for s in degraded)}.")
+    if unsynced_sids:
+        parts.append(f"Unsynced ({len(unsynced_sids)}): {', '.join(_fmt_row(s) for s in unsynced_sids)}.")
+    if offline_sids:
+        parts.append(f"Offline / Missing ({len(offline_sids)}): {', '.join(_fmt_row(s) for s in offline_sids)}.")
+    availability_narrative = "\n".join(parts)
 
     if rec_map:
-        lost_items = [f"{v.get('sensor_label', k)}: {v.get('what_was_lost', 'Direct measurements')}." for k, v in rec_map.items()]
-        lost_narrative = " ".join(lost_items)
+        lost_items: List[str] = []
+        for k, v in rec_map.items():
+            st = sensor_status.get(k, {})
+            st_name = str(v.get("failure_state") or st.get("state", "MISSING")).upper()
+            q_val = float(st.get("quality", 0.0))
+            g_pct = float(st.get("gate_weight", 0.0)) * 100.0
+            sync_grade = str(st.get("synchrony_grade") or "")
+            reason = str(st.get("reason") or "")
+            raw_what = str(v.get("what_was_lost") or "Direct measurements").strip()
+            what_lower = raw_what[0].lower() + raw_what[1:] if len(raw_what) > 1 and raw_what[1:2].islower() else raw_what
+            if st_name == "UNSYNCED":
+                sync_txt = f", sync={sync_grade}" if sync_grade else ""
+                tag = f"UNSYNCED{sync_txt}, q={q_val:.2f}, α=0.0%"
+                action = "excluded"
+            elif st_name == "DEGRADED":
+                reason_txt = f", {reason}" if reason and reason != "ok" else ""
+                tag = f"DEGRADED, q={q_val:.2f}, α={g_pct:.1f}%{reason_txt}"
+                action = "attenuated"
+            else:
+                reason_txt = f", {reason}" if reason and reason not in ("ok", "unknown", "missing") else ""
+                tag = f"{st_name}, q={q_val:.2f}, α=0.0%{reason_txt}"
+                action = "lost"
+            lost_items.append(f"{v.get('sensor_label', k)} [{tag}]: {action} {what_lower}.")
+        lost_narrative = "\n".join(lost_items)
     else:
-        lost_narrative = "No direct sensor information lost; physical telemetry streams meet pre-normalization health and latency budgets."
+        min_q = min((r["quality"] for r in sensor_rows), default=1.0)
+        sum_alpha = sum(r["gate_weight"] for r in sensor_rows) * 100.0
+        if rev_sensors:
+            rev_names_txt = _format_sensor_list(list(rev_sensors.keys()), display_names)
+            lost_narrative = (
+                f"No direct sensor streams currently lost — restored {rev_names_txt} re-synced cleanly "
+                f"(min q={min_q:.2f}, active gate sum α={sum_alpha:.1f}%)."
+            )
+        else:
+            lost_narrative = (
+                f"No direct sensor information lost — all {len(op_sorted)}/{n_sensors} physical feeds "
+                f"passed pre-norm checks (min q={min_q:.2f}, active gate sum α={sum_alpha:.1f}%)."
+            )
 
-    if rec_map:
+    if is_abstain:
+        live_cnt = len(operational) + len(recovering) + len(degraded)
+        rec_target_cnt = len(rec_map) or len(unavailable) or n_sensors
+        reconstruction_narrative = (
+            f"Abstain Guard Active across {rec_target_cnt} impaired streams ({live_cnt}/{n_sensors} eligible, "
+            f"0% proxy confidence) — reconstruction halted with zero surviving evidence to constrain estimation."
+        )
+    elif rec_map:
         rec_sentences = [v.get("why_inferred", "") for v in rec_map.values() if v.get("why_inferred")]
-        hist_n = int(reconstruction.get("history_frames_available", 0))
-        if hist_n > 0:
-            sample_lbl = pack.terminology.get("sample_label", "frame").lower()
-            rec_sentences.append(f"Temporal context window incorporates up to {hist_n} recent {sample_lbl} snapshot(s) with adaptive decay.")
-        reconstruction_narrative = " ".join(rec_sentences)
+        hist_used_items = [
+            f"{display_names.get(k, k)} t-{v['historical_context']['frames_ago']} ({v['historical_context'].get('display_pct') if v['historical_context'].get('display_pct') is not None else round(float(v['historical_context'].get('weight', 0.0)) * 100)}%)"
+            for k, v in rec_map.items()
+            if (v.get("historical_context") or {}).get("used")
+        ]
+        if hist_used_items:
+            rec_sentences.append(f"Temporal context applied: {', '.join(hist_used_items)} blended with adaptive decay.")
+        elif int(reconstruction.get("history_frames_available", 0)) > 0:
+            rec_sentences.append("Temporal context: 0% weight active (impaired streams had no prior observed snapshots in buffer).")
+        else:
+            rec_sentences.append("Temporal context: 0% weight active (single-frame inference using live surviving streams).")
+        reconstruction_narrative = "\n".join(rec_sentences)
     elif rev_sensors:
-        reconstruction_narrative = "No temporary proxy required now: incoming physical telemetry matches live hardware observation, and prior reconstructions have been revalidated."
+        rev_sum = "; ".join(v.get("summary", "") for v in rev_sensors.values() if v.get("summary"))
+        reconstruction_narrative = f"No temporary proxy active now: incoming telemetry matches physical observation ({rev_sum})."
     else:
-        reconstruction_narrative = "No missing-modality proxy needed because all sensors remain operational."
+        gate_str = ", ".join(f"{row_by_id[s]['label']} {row_by_id[s]['gate_weight']*100:.1f}%" for s in op_sorted)
+        reconstruction_narrative = (
+            f"No missing-modality proxy needed — {len(op_sorted)}/{n_sensors} physical streams fused directly "
+            f"via learned gates ({gate_str})."
+        )
+
+    epistemic = uncertainty_decomposition.get("epistemic_uncertainty")
+    aleatoric = uncertainty_decomposition.get("aleatoric_uncertainty")
+    ens_n = uncertainty_decomposition.get("ensemble_members")
+    if epistemic is not None and aleatoric is not None:
+        ens_txt = f" across {int(ens_n)} models" if ens_n else ""
+        h_detail = (
+            f"H = {float(uncertainty_score):.3f} [aleatoric {float(aleatoric):.3f} + "
+            f"epistemic BALD {float(epistemic):.3f}{ens_txt}], support tier: {support_tier}"
+        )
+    else:
+        h_detail = f"normalized Shannon entropy H = {float(uncertainty_score):.3f}, support tier: {support_tier}"
 
     conflict_note = (
-        f" Cross-modal divergence is {float(conflict):.3f}"
-        + (f" (highest divergence: {display_names.get(uncertainty_decomposition['highest_conflict_sensor'], uncertainty_decomposition['highest_conflict_sensor'])})" if uncertainty_decomposition.get("highest_conflict_sensor") else "")
+        f" Cross-modal JSD divergence is {float(conflict):.3f}"
+        + (
+            f" (highest: {display_names.get(uncertainty_decomposition['highest_conflict_sensor'], uncertainty_decomposition['highest_conflict_sensor'])})"
+            if uncertainty_decomposition.get("highest_conflict_sensor")
+            else ""
+        )
         + "."
-        if conflict is not None
+        if conflict is not None and not is_abstain
         else ""
     )
-    if rec_map:
-        limits = " ".join(v.get("limitations", "") for v in rec_map.values() if v.get("limitations"))
+    if is_abstain:
         unknowns_narrative = (
-            f"Calibrated scene certainty is {conf_pct}% (normalized Shannon entropy H = {float(uncertainty_score):.3f}, support tier: {support_tier}).{conflict_note} "
-            f"Unknowns remaining: {limits}"
+            f"Calibrated certainty is {conf_pct}% ({h_detail}), exceeding the safety gate threshold. "
+            f"{abstain_reason or 'Evidence collapsed.'} Exact target states remain ABSTAINED until valid streams reconnect."
         )
-    elif is_abstain:
+    elif rec_map:
+        limit_lines = [
+            f"{v.get('sensor_label', k)} ({v.get('information_state', 'UNCERTAIN')} {round(float(v.get('reconstruction_confidence', 0.0)) * 100)}% conf): {v.get('limitations', '')}"
+            for k, v in rec_map.items()
+            if v.get("limitations")
+        ]
+        limits_txt = "\n".join(limit_lines)
         unknowns_narrative = (
-            f"Calibrated uncertainty peaked at H = {float(uncertainty_score):.3f}, exceeding the safety gate threshold. "
-            f"Exact target states and spatial dynamics remain unknown until valid streams reconnect."
+            f"Calibrated scene certainty is {conf_pct}% ({h_detail}).{conflict_note}\n"
+            f"Unknowns remaining:\n{limits_txt}"
         )
     else:
         unknowns_narrative = (
-            f"Calibrated certainty is {conf_pct}% (H = {float(uncertainty_score):.3f}, support tier: {support_tier}).{conflict_note} "
-            f"Note that predicted buckets remain AI classification inferences derived from observed raw streams — never raw sensor facts."
+            f"Calibrated certainty is {conf_pct}% ({h_detail}).{conflict_note} "
+            f"Active scene estimates ({scene_entities}) remain calibrated AI inferences derived from observed raw streams."
         )
 
     if rev_sensors:
         rev_lines = [v.get("summary", "") for v in rev_sensors.values()]
         revalidation_narrative = " ".join(rev_lines)
     elif unavailable or degraded or recovering:
-        faulted = _format_sensor_list(unavailable + degraded + recovering, display_names)
+        faulted_list = unavailable + degraded + recovering
+        faulted = _format_sensor_list(faulted_list, display_names)
+        verb_ret = "return" if len(faulted_list) > 1 else "returns"
         revalidation_narrative = (
-            f"When {faulted} returns, INFERA enforces Recovery hysteresis, compares its "
+            f"When {faulted} {verb_ret}, INFERA enforces Recovery hysteresis, compares its "
             f"temporary reconstruction directly against newly observed sensor patterns, marks confirmed outputs REVALIDATED, and adjusts reconstruction gain."
         )
     else:
         revalidation_narrative = (
-            "If any stream disconnects or degrades, INFERA shifts fusion gates dynamically to surviving healthy sensors, synthesizes a temporary "
-            "reconstructed representation, and validates accuracy upon return."
+            "Recovery hysteresis stands ready (1.00x baseline gain): if any stream drops or degrades, gates shift to surviving sensors, build a temporary proxy, and verify agreement upon return."
         )
 
     return {
